@@ -1,0 +1,61 @@
+package bd.shrutisathi.users;
+
+import jakarta.persistence.*;
+import java.time.Instant;
+import java.util.UUID;
+
+@Entity
+@Table(name = "users")
+public class User {
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    @Column(name = "full_name", nullable = false, length = 120)
+    private String fullName;
+
+    @Column(nullable = false, unique = true, length = 160)
+    private String email;
+
+    @Column(name = "password_hash", nullable = false, length = 255)
+    private String passwordHash;
+
+    @Column(name = "phone_masked", length = 32)
+    private String phoneMasked;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 32)
+    private UserRole role;
+
+    @Column(nullable = false)
+    private boolean verified;
+
+    @Column(name = "demo_account", nullable = false)
+    private boolean demoAccount;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt = Instant.now();
+
+    public User() {}
+
+    public User(String fullName, String email, String passwordHash, String phoneMasked,
+                UserRole role, boolean verified, boolean demoAccount) {
+        this.fullName = fullName;
+        this.email = email;
+        this.passwordHash = passwordHash;
+        this.phoneMasked = phoneMasked;
+        this.role = role;
+        this.verified = verified;
+        this.demoAccount = demoAccount;
+    }
+
+    public UUID getId() { return id; }
+    public String getFullName() { return fullName; }
+    public String getEmail() { return email; }
+    public String getPasswordHash() { return passwordHash; }
+    public String getPhoneMasked() { return phoneMasked; }
+    public UserRole getRole() { return role; }
+    public boolean isVerified() { return verified; }
+    public boolean isDemoAccount() { return demoAccount; }
+    public Instant getCreatedAt() { return createdAt; }
+}

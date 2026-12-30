@@ -1,0 +1,295 @@
+package bd.shrutisathi.matching;
+
+import bd.shrutisathi.audit.AuditService;
+import bd.shrutisathi.common.exception.ApiException;
+import bd.shrutisathi.examinations.ExaminationRequest;
+import bd.shrutisathi.examinations.ExaminationRequestRepository;
+import bd.shrutisathi.policies.EligibilityPolicyService;
+import bd.shrutisathi.policies.PolicyEvaluationResult;
+import bd.shrutisathi.readiness.ReadinessTrackerService;
+import bd.shrutisathi.safeguarding.GuardianConsentService;
+import bd.shrutisathi.scribes.ScribeProfile;
+import bd.shrutisathi.scribes.ScribeProfileRepository;
+import bd.shrutisathi.users.User;
+import bd.shrutisathi.users.UserRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.*;
+
+@Service
+public class ScribeMatchingService {
+
+    private final ScribeProfileRepository scribeProfileRepository;
+    private final ScribeMatchRepository scribeMatchRepository;
+    private final ExaminationRequestRepository requestRepository;
+    private final UserRepository userRepository;
+    private final EligibilityPolicyService policyService;
+    private final ReadinessTrackerService readinessTrackerService;
+    private final GuardianConsentService guardianConsentService;
+    private final AuditService auditService;
+
+    public ScribeMatchingService(ScribeProfileRepository scribeProfileRepository,
+                                 ScribeMatchRepository scribeMatchRepository,
+                                 ExaminationRequestRepository requestRepository,
+                                 UserRepository userRepository,
+                                 EligibilityPolicyService policyService,
+                                 ReadinessTrackerService readinessTrackerService,
+                                 GuardianConsentService guardianConsentService,
+                                 AuditService auditService) {
+        this.scribeProfileRepository = scribeProfileRepository;
+        this.scribeMatchRepository = scribeMatchRepository;
+        this.requestRepository = requestRepository;
+        this.userRepository = userRepository;
+        this.policyService = policyService;
+        this.readinessTrackerService = readinessTrackerService;
+        this.guardianConsentService = guardianConsentService;
+        this.auditService = auditService;
+    }
+
+    public List<Map<String, Object>> findCandidates(ExaminationRequest request) {
+        Instant windowStart = request.getExamStartsAt();
+        Instant windowEnd = windowStart.plus(Duration.ofMinutes(request.getDurationMinutes() + request.getExtraTimeMinutes()));
+        var examDate = windowStart.atZone(ZoneOffset.UTC).toLocalDate();
+
+        List<Map<String, Object>> results = new ArrayList<>();
+        for (ScribeProfile sp : scribeProfileRepository.findByActiveTrue()) {
+            PolicyEvaluationResult policyEval = policyService.evaluateCandidate(
+                    request.getPolicyVersion(), request.getExamLevel(), sp.getGradeLevel(), request.getDurationMinutes());
+
+            List<ScribeMatch> conflicts = scribeMatchRepository.findConflictingAssignments(
+                    sp.getUser().getId(), windowStart, windowEnd);
+            boolean hasConflict = !conflicts.isEmpty();
+            boolean verified = "VERIFIED".equalsIgnoreCase(sp.getVerificationStatus());
+            boolean languageFit = sp.getLanguages().toLowerCase().contains(request.getPreferredLanguage().toLowerCase());
+            boolean areaFit = sp.getServiceArea().equalsIgnoreCase(request.getLocationArea());
+            boolean subjectFit = sp.getSubjects().toLowerCase().contains(request.getSubject().toLowerCase());
+
+            List<String> hardFilterFailures = new ArrayList<>();
+            if (!verified) hardFilterFailures.add("Profile verification pending");
+            if ("REJECTED".equals(policyEval.outcome())) hardFilterFailures.add(policyEval.explanationEn());
+            if (hasConflict) hardFilterFailures.add("Schedule conflict with an overlapping confirmed exam");
+
+            boolean eligible = hardFilterFailures.isEmpty() && !"REJECTED".equals(policyEval.outcome());
+
+            int score = 0;
+            List<String> scoreReasons = new ArrayList<>();
+            if (eligible) {
+                score += 35; // Available & no schedule conflict
+                scoreReasons.add("Schedule clear (+35)");
+                if (areaFit) {
+                    score += 25;
+                    scoreReasons.add("Same service area: " + sp.getServiceArea() + " (+25)");
+                } else {
+                    score += 10;
+                    scoreReasons.add("Nearby area: " + sp.getServiceArea() + " (+10)");
+                }
+                if (languageFit) {
+                    score += 15;
+                    scoreReasons.add("Language match: " + request.getPreferredLanguage() + " (+15)");
+                }
+                if (subjectFit) {
+                    score += 10;
+                    scoreReasons.add("Subject familiarity (+10)");
+                }
+                int reliabilityPts = Math.min(15, (int) Math.round(sp.getReliabilityScore() * 0.15));
+                score += reliabilityPts;
+                scoreReasons.add("Platform reliability history (+" + reliabilityPts + ")");
+            }
+
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("scribeUserId", sp.getUser().getId());
+            item.put("fullName", sp.getUser().getFullName());
+            item.put("academicLevel", sp.getAcademicLevel());
+            item.put("gradeLevel", sp.getGradeLevel());
+            item.put("institution", sp.getInstitution());
+            item.put("languages", sp.getLanguages());
+            item.put("subjects", sp.getSubjects());
+            item.put("serviceArea", sp.getServiceArea());
+            item.put("availabilitySummary", sp.getAvailabilitySummary());
+            item.put("verificationStatus", sp.getVerificationStatus());
+            item.put("completedExams", sp.getCompletedExams());
+            item.put("reliabilityScore", sp.getReliabilityScore());
+            item.put("under18", sp.isUnder18At(examDate));
+            item.put("eligible", eligible);
+            item.put("policyOutcome", policyEval.outcome());
+            item.put("policyReasonCode", policyEval.reasonCode());
+            item.put("policyVersion", policyEval.policyVersion());
+            item.put("policyExplanationBn", policyEval.explanationBn());
+            item.put("policyExplanationEn", policyEval.explanationEn());
+            item.put("hardFilterFailures", hardFilterFailures);
+            item.put("matchScore", score);
+            item.put("scoreExplanation", eligible ? String.join(" • ", scoreReasons) : String.join(" • ", hardFilterFailures));
+            results.add(item);
+        }
+
+        results.sort(Comparator
+                .comparing((Map<String, Object> m) -> !(Boolean) m.get("eligible"))
+                .thenComparing((Map<String, Object> m) -> -(Integer) m.get("matchScore")));
+        return results;
+    }
+
+    @Transactional
+    public ScribeMatch nominate(UUID requestId, UUID scribeUserId, String slotType, String chaperoneName, User actor) {
+        ExaminationRequest req = requestRepository.findById(requestId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "REQUEST_NOT_FOUND", "Examination request not found."));
+
+        if (!req.getExaminee().getId().equals(actor.getId()) && actor.getRole().name().equals("EXAMINEE")) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "REQUEST_NOT_FOUND", "Examination request not found.");
+        }
+
+        String normalizedSlot = slotType == null ? "PRIMARY" : slotType.toUpperCase();
+        if (!"PRIMARY".equals(normalizedSlot) && !"BACKUP".equals(normalizedSlot)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_SLOT", "Slot type must be PRIMARY or BACKUP.");
+        }
+
+        List<ScribeMatch> existing = scribeMatchRepository.findByRequestIdOrderBySlotTypeAsc(requestId);
+        long activeCount = existing.stream().filter(m -> !"WITHDRAWN".equals(m.getStatus()) && !"REJECTED".equals(m.getStatus())).count();
+        if (activeCount >= 2 && existing.stream().noneMatch(m -> m.getScribe().getId().equals(scribeUserId))) {
+            throw new ApiException(HttpStatus.CONFLICT, "MAX_NOMINATIONS_REACHED",
+                    "Active policy allows up to 2 distinct nominations (1 primary + 1 backup).");
+        }
+        if (existing.stream().anyMatch(m -> m.getScribe().getId().equals(scribeUserId) && !"WITHDRAWN".equals(m.getStatus()))) {
+            throw new ApiException(HttpStatus.CONFLICT, "DUPLICATE_SCRIBE", "This scribe is already nominated for this request.");
+        }
+
+        User scribeUser = userRepository.findById(scribeUserId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SCRIBE_NOT_FOUND", "Scribe not found."));
+        ScribeProfile profile = scribeProfileRepository.findByUserId(scribeUserId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SCRIBE_PROFILE_MISSING", "Scribe profile not found."));
+
+        PolicyEvaluationResult eval = policyService.evaluateCandidate(
+                req.getPolicyVersion(), req.getExamLevel(), profile.getGradeLevel(), req.getDurationMinutes());
+        if ("REJECTED".equals(eval.outcome())) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, eval.reasonCode(), eval.explanationEn());
+        }
+
+        Instant windowStart = req.getExamStartsAt();
+        Instant windowEnd = windowStart.plus(Duration.ofMinutes(req.getDurationMinutes() + req.getExtraTimeMinutes()));
+        if (!scribeMatchRepository.findConflictingAssignments(scribeUserId, windowStart, windowEnd).isEmpty()) {
+            throw new ApiException(HttpStatus.CONFLICT, "TIME_CONFLICT", "This scribe already has a confirmed overlapping exam.");
+        }
+
+        ScribeMatch match = new ScribeMatch();
+        match.setRequest(req);
+        match.setScribe(scribeUser);
+        match.setSlotType(normalizedSlot);
+        match.setStatus("NOMINATED");
+        match.setMatchScore(profile.getServiceArea().equalsIgnoreCase(req.getLocationArea()) ? 92 : 76);
+        match.setMatchExplanation(eval.explanationEn() + " | Area: " + profile.getServiceArea() + " | Language: " + profile.getLanguages());
+        match.setChaperoneName(chaperoneName != null && !chaperoneName.isBlank() ? chaperoneName.trim() : "Assigned Adult Supervisor (Demo)");
+        boolean under18 = profile.isUnder18At(windowStart.atZone(ZoneOffset.UTC).toLocalDate());
+        match.setSafeguardingRequired(under18);
+        match.setSafeguardingCleared(!under18);
+        match.setExamWindowStart(windowStart);
+        match.setExamWindowEnd(windowEnd);
+        match = scribeMatchRepository.save(match);
+
+        if (under18) {
+            guardianConsentService.createConsentLink(match);
+        } else {
+            readinessTrackerService.markCompleted(requestId, "GUARDIAN_CONSENT", "Not required (adult scribe)");
+        }
+
+        readinessTrackerService.markCompleted(requestId, "PRIMARY".equals(normalizedSlot) ? "PRIMARY_MATCH" : "BACKUP_MATCH",
+                normalizedSlot + " nominated: " + scribeUser.getFullName());
+        req.setStatus("MATCHING");
+        requestRepository.save(req);
+
+        auditService.record(actor, "SCRIBE_NOMINATED", "ScribeMatch", match.getId().toString(),
+                "Nominated " + normalizedSlot + " scribe for request " + requestId + " (policy " + eval.policyVersion() + ")");
+        return match;
+    }
+
+    @Transactional
+    public ScribeMatch acceptMatch(UUID matchId, User actor) {
+        ScribeMatch match = scribeMatchRepository.findById(matchId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "MATCH_NOT_FOUND", "Match not found."));
+
+        if (!match.getScribe().getId().equals(actor.getId()) && actor.getRole().name().equals("SCRIBE")) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Only the nominated scribe can accept this invitation.");
+        }
+
+        List<ScribeMatch> conflicts = scribeMatchRepository.findConflictingAssignments(
+                match.getScribe().getId(), match.getExamWindowStart(), match.getExamWindowEnd());
+        boolean hasOtherConflict = conflicts.stream().anyMatch(c -> !c.getId().equals(matchId));
+        if (hasOtherConflict) {
+            throw new ApiException(HttpStatus.CONFLICT, "TIME_CONFLICT", "Schedule conflict with another confirmed assignment.");
+        }
+
+        match.setStatus("ACCEPTED");
+        match = scribeMatchRepository.save(match);
+        readinessTrackerService.markCompleted(match.getRequest().getId(), "SCRIBE_ACCEPTANCE",
+                match.getScribe().getFullName() + " accepted (" + match.getSlotType() + ")");
+
+        auditService.record(actor, "SCRIBE_ACCEPTED", "ScribeMatch", match.getId().toString(),
+                "Scribe accepted " + match.getSlotType() + " assignment");
+        return match;
+    }
+
+    /**
+     * Atomic withdrawal & automatic backup promotion.
+     */
+    @Transactional
+    public Map<String, Object> withdrawAndPromote(UUID matchId, String reason, User actor) {
+        ScribeMatch match = scribeMatchRepository.findById(matchId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "MATCH_NOT_FOUND", "Match not found."));
+
+        if (actor.getRole().name().equals("SCRIBE") && !match.getScribe().getId().equals(actor.getId())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "You can only withdraw your own assignment.");
+        }
+        if (actor.getRole().name().equals("EXAMINEE") && !match.getRequest().getExaminee().getId().equals(actor.getId())) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "MATCH_NOT_FOUND", "Match not found.");
+        }
+
+        String previousSlot = match.getSlotType();
+        match.setStatus("WITHDRAWN");
+        match.setAuthorityReason(reason != null && !reason.isBlank() ? reason : "Withdrawn before exam");
+        scribeMatchRepository.save(match);
+
+        auditService.record(actor, "SCRIBE_WITHDRAWN", "ScribeMatch", match.getId().toString(),
+                previousSlot + " scribe withdrew. Reason: " + match.getAuthorityReason());
+
+        ScribeMatch promoted = null;
+        if ("PRIMARY".equals(previousSlot)) {
+            List<ScribeMatch> siblings = scribeMatchRepository.findByRequestIdOrderBySlotTypeAsc(match.getRequest().getId());
+            Optional<ScribeMatch> backupOpt = siblings.stream()
+                    .filter(s -> "BACKUP".equals(s.getSlotType()) && !s.getId().equals(matchId))
+                    .filter(s -> Set.of("NOMINATED", "ACCEPTED", "APPROVED").contains(s.getStatus()))
+                    .findFirst();
+
+            if (backupOpt.isPresent()) {
+                ScribeMatch backup = backupOpt.get();
+                List<ScribeMatch> conflicts = scribeMatchRepository.findConflictingAssignments(
+                        backup.getScribe().getId(), backup.getExamWindowStart(), backup.getExamWindowEnd());
+                boolean free = conflicts.stream().allMatch(c -> c.getId().equals(backup.getId()));
+                if (free) {
+                    backup.setSlotType("PRIMARY");
+                    backup.setStatus("PROMOTED");
+                    promoted = scribeMatchRepository.save(backup);
+                    readinessTrackerService.markCompleted(match.getRequest().getId(), "PRIMARY_MATCH",
+                            "Backup promoted atomically: " + promoted.getScribe().getFullName());
+                    auditService.record(actor, "BACKUP_PROMOTED_TO_PRIMARY", "ScribeMatch", promoted.getId().toString(),
+                            "Promoted backup scribe " + promoted.getScribe().getFullName() + " to PRIMARY after withdrawal");
+                }
+            } else {
+                readinessTrackerService.markAtRisk(match.getRequest().getId(), "PRIMARY_MATCH",
+                        "Primary withdrew; no backup available. Use SOS link.");
+            }
+        }
+
+        Map<String, Object> resp = new LinkedHashMap<>();
+        resp.put("withdrawnMatchId", match.getId());
+        resp.put("previousSlot", previousSlot);
+        resp.put("backupPromoted", promoted != null);
+        if (promoted != null) {
+            resp.put("promotedMatchId", promoted.getId());
+            resp.put("promotedScribeName", promoted.getScribe().getFullName());
+        }
+        return resp;
+    }
+}

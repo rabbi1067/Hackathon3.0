@@ -1,0 +1,83 @@
+/* Centralized design tokens for ShrutiSathi (Light, Dark, High-Contrast 7:1 Yellow/Black) */
+
+:root,
+[data-theme="dark"] {
+  --color-bg: #070d18;
+  --color-bg-elevated: #0d1728;
+  --color-surface: rgba(15, 27, 46, 0.72);
+  --color-surface-solid: #111f36;
+  --color-surface-hover: rgba(24, 42, 68, 0.85);
+  --color-border: rgba(148, 163, 184, 0.16);
+  --color-border-strong: rgba(56, 189, 248, 0.35);
+
+  --color-text-primary: #f1f5f9;
+  --color-text-secondary: #cbd5e1;
+  --color-text-muted: #94a3b8;
+
+  --color-brand-primary: #00b8be;
+  --color-brand-secondary: #22d3ee;
+  --color-brand-accent: #f2b544;
+  --color-brand-navy: #153a5b;
+  --color-brand-gradient: linear-gradient(135deg, #00a3a8 0%, #22d3ee 60%, #f2b544 100%);
+
+  --color-success: #22c55e;
+  --color-warning: #f59e0b;
+  --color-danger: #ef4444;
+  --color-focus: #f2b544;
+  --color-pill-bg: rgba(7, 13, 24, 0.86);
+  --shadow-glass: 0 20px 50px rgba(2, 6, 23, 0.55);
+}
+
+[data-theme="light"] {
+  --color-bg: #f5f8fa;
+  --color-bg-elevated: #eaf1f6;
+  --color-surface: rgba(255, 255, 255, 0.92);
+  --color-surface-solid: #ffffff;
+  --color-surface-hover: #f0f6fa;
+  --color-border: rgba(21, 58, 91, 0.15);
+  --color-border-strong: rgba(0, 107, 112, 0.4);
+
+  --color-text-primary: #172b3a;
+  --color-text-secondary: #334e68;
+  --color-text-muted: #52677d;
+
+  --color-brand-primary: #006b70;
+  --color-brand-secondary: #245b8f;
+  --color-brand-accent: #d97706;
+  --color-brand-navy: #153a5b;
+  --color-brand-gradient: linear-gradient(135deg, #153a5b 0%, #006b70 70%, #245b8f 100%);
+
+  --color-success: #176b45;
+  --color-warning: #b45309;
+  --color-danger: #b42318;
+  --color-focus: #153a5b;
+  --color-pill-bg: rgba(15, 23, 42, 0.95);
+  --shadow-glass: 0 12px 32px rgba(21, 58, 91, 0.10);
+}
+
+[data-theme="high-contrast"] {
+  --color-bg: #000000;
+  --color-bg-elevated: #0a0a0a;
+  --color-surface: #000000;
+  --color-surface-solid: #000000;
+  --color-surface-hover: #1a1a00;
+  --color-border: #ffe600;
+  --color-border-strong: #ffe600;
+
+  --color-text-primary: #ffe600;
+  --color-text-secondary: #ffffff;
+  --color-text-muted: #ffe600;
+
+  --color-brand-primary: #ffe600;
+  --color-brand-secondary: #ffffff;
+  --color-brand-accent: #ffe600;
+  --color-brand-navy: #000000;
+  --color-brand-gradient: linear-gradient(90deg, #ffe600, #ffffff);
+
+  --color-success: #7dff8b;
+  --color-warning: #ffe600;
+  --color-danger: #ff6b6b;
+  --color-focus: #ffffff;
+  --color-pill-bg: #000000;
+  --shadow-glass: none;
+}

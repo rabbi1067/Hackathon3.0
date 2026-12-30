@@ -1,0 +1,94 @@
+package bd.shrutisathi.auth;
+
+import bd.shrutisathi.audit.AuditService;
+import bd.shrutisathi.common.exception.ApiException;
+import bd.shrutisathi.users.User;
+import bd.shrutisathi.users.UserRepository;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/v1/auth")
+public class AuthController {
+
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final AuditService auditService;
+
+    public AuthController(UserRepository userRepository, PasswordEncoder passwordEncoder, AuditService auditService) {
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.auditService = auditService;
+    }
+
+    public record LoginRequest(@Email @NotBlank String email, @NotBlank String password) {}
+
+    @PostMapping("/login")
+    public Map<String, Object> login(@Valid @RequestBody LoginRequest body, HttpServletRequest request) {
+        User user = userRepository.findByEmailIgnoreCase(body.email().trim())
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", "Invalid email or password."));
+
+        if (!passwordEncoder.matches(body.password(), user.getPasswordHash())) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", "Invalid email or password.");
+        }
+
+        // Regenerate session ID on login to prevent session fixation.
+        HttpSession existing = request.getSession(false);
+        if (existing != null) existing.invalidate();
+
+        var auth = new UsernamePasswordAuthenticationToken(
+                user.getId().toString(),
+                null,
+                List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name()))
+        );
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(auth);
+        SecurityContextHolder.setContext(context);
+
+        HttpSession newSession = request.getSession(true);
+        newSession.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
+
+        auditService.record(user, "LOGIN_SUCCESS", "User", user.getId().toString(), "Authenticated session created");
+        return toUserDto(user);
+    }
+
+    @PostMapping("/logout")
+    public Map<String, Object> logout(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        if (session != null) session.invalidate();
+        SecurityContextHolder.clearContext();
+        return Map.of("loggedOut", true);
+    }
+
+    @GetMapping("/me")
+    public Map<String, Object> me() {
+        User user = CurrentUserResolver.require(userRepository);
+        return toUserDto(user);
+    }
+
+    static Map<String, Object> toUserDto(User u) {
+        return Map.of(
+                "id", u.getId(),
+                "fullName", u.getFullName(),
+                "email", u.getEmail(),
+                "phoneMasked", u.getPhoneMasked() != null ? u.getPhoneMasked() : "",
+                "role", u.getRole().name(),
+                "verified", u.isVerified(),
+                "demoAccount", u.isDemoAccount()
+        );
+    }
+}
