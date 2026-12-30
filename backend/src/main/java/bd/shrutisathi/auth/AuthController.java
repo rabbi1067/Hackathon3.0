@@ -28,11 +28,14 @@ public class AuthController {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuditService auditService;
+    private final bd.shrutisathi.common.security.ClientIpResolver clientIpResolver;
 
-    public AuthController(UserRepository userRepository, PasswordEncoder passwordEncoder, AuditService auditService) {
+    public AuthController(UserRepository userRepository, PasswordEncoder passwordEncoder, AuditService auditService,
+                          bd.shrutisathi.common.security.ClientIpResolver clientIpResolver) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.auditService = auditService;
+        this.clientIpResolver = clientIpResolver;
     }
 
     public record LoginRequest(@Email @NotBlank String email, @NotBlank String password) {}
@@ -67,7 +70,7 @@ public class AuthController {
         newSession.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
 
         auditService.record(user, "LOGIN_SUCCESS", "User", user.getId().toString(),
-                "Authenticated session created", bd.shrutisathi.common.security.ClientIpResolver.resolve(request));
+                "Authenticated session created", clientIpResolver.resolve(request));
         return toUserDto(user);
     }
 

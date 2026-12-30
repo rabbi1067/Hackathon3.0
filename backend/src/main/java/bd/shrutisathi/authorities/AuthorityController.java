@@ -105,7 +105,6 @@ public class AuthorityController {
                         "resourceType", l.getResourceType(),
                         "resourceId", l.getResourceId() != null ? l.getResourceId() : "",
                         "details", l.getDetailsRedacted() != null ? l.getDetailsRedacted() : "",
-                        "ipAddress", l.getIpAddress(),
                         "createdAt", l.getCreatedAt().toString()
                 )).toList()
         );

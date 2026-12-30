@@ -21,17 +21,20 @@ import java.util.UUID;
 public class SosService {
 
     private final SosLinkRepository sosLinkRepository;
+    private final SosVolunteerInterestRepository volunteerInterestRepository;
     private final ExaminationRequestRepository requestRepository;
     private final NotificationService notificationService;
     private final AuditService auditService;
     private final String publicBaseUrl;
 
     public SosService(SosLinkRepository sosLinkRepository,
+                      SosVolunteerInterestRepository volunteerInterestRepository,
                       ExaminationRequestRepository requestRepository,
                       NotificationService notificationService,
                       AuditService auditService,
                       @Value("${app.public-base-url:http://localhost:3000}") String publicBaseUrl) {
         this.sosLinkRepository = sosLinkRepository;
+        this.volunteerInterestRepository = volunteerInterestRepository;
         this.requestRepository = requestRepository;
         this.notificationService = notificationService;
         this.auditService = auditService;
@@ -105,6 +108,11 @@ public class SosService {
         link.incrementUseCount();
         sosLinkRepository.save(link);
 
+        // Persist the submission itself (synthetic/demo fields only) so an
+        // admin can review it; previously it existed only as an audit line.
+        SosVolunteerInterest interest = volunteerInterestRepository.save(
+                new SosVolunteerInterest(link, link.getRequest(), fullName, gradeLevel, institution));
+
         String smsNotice = notificationService.sendSimulated(
                 "SMS",
                 "Platform Coordinator (Demo)",
@@ -117,6 +125,9 @@ public class SosService {
 
         return Map.of(
                 "received", true,
+                "interestId", interest.getId(),
+                "status", interest.getStatus(),
+                "syntheticDemo", true,
                 "message", "Thank you! Your volunteer interest has been logged for policy eligibility verification before matching.",
                 "volunteerName", fullName,
                 "verificationRequired", true,

@@ -46,6 +46,10 @@ app:
   cookie-secure: ${APP_COOKIE_SECURE:false}
   demo-mode: ${APP_DEMO_MODE:true}
   public-base-url: ${APP_PUBLIC_BASE_URL:http://localhost:3000}
+  security:
+    # Only enable behind a trusted reverse proxy that strips/overwrites
+    # X-Forwarded-For; otherwise clients could spoof IPs past rate limits.
+    trust-forwarded-headers: ${APP_TRUST_FORWARDED_HEADERS:false}
   rate-limit:
     enabled: true
     default-requests-per-minute: 120

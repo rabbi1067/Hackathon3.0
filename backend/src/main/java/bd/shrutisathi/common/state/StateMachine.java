@@ -29,6 +29,9 @@ public final class StateMachine {
         "COMPLETED", Set.of()
     );
 
+    /** Valid examination-request statuses (single source of truth). */
+    public static Set<String> requestStatuses() { return REQUEST.keySet(); }
+
     public static void guardRequest(String from, String to) { guard(REQUEST, from, to); }
     public static void guardMatch(String from, String to) { guard(MATCH, from, to); }
 

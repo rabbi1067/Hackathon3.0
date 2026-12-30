@@ -28,16 +28,19 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     private final ConcurrentHashMap<String, Deque<Long>> buckets = new ConcurrentHashMap<>();
 
+    private final ClientIpResolver clientIpResolver;
     private final boolean enabled;
     private final int defaultLimit;
     private final int authLimit;
     private final int sosLimit;
 
     public RateLimitFilter(
+            ClientIpResolver clientIpResolver,
             @Value("${app.rate-limit.enabled:true}") boolean enabled,
             @Value("${app.rate-limit.default-requests-per-minute:120}") int defaultLimit,
             @Value("${app.rate-limit.auth-requests-per-minute:20}") int authLimit,
             @Value("${app.rate-limit.sos-requests-per-minute:10}") int sosLimit) {
+        this.clientIpResolver = clientIpResolver;
         this.enabled = enabled;
         this.defaultLimit = defaultLimit;
         this.authLimit = authLimit;
@@ -54,11 +57,13 @@ public class RateLimitFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
         String path = request.getRequestURI();
-        String clientIp = extractClientIp(request);
+        String clientIp = clientIpResolver.resolve(request);
 
         int limit = defaultLimit;
         String bucketGroup = "default";
-        if (path.startsWith("/api/v1/auth/")) {
+        // /auth/me is polled by the SPA on every navigation: it must not burn
+        // the strict 20/min credential bucket, so it uses the default bucket.
+        if (path.startsWith("/api/v1/auth/") && !"/api/v1/auth/me".equals(path)) {
             limit = authLimit;
             bucketGroup = "auth";
         } else if (path.startsWith("/api/v1/sos/")) {
@@ -90,13 +95,5 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
         response.setHeader("X-RateLimit-Limit", String.valueOf(limit));
         filterChain.doFilter(request, response);
-    }
-
-    private String extractClientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
-        return request.getRemoteAddr();
     }
 }
