@@ -23,6 +23,9 @@ public class User {
     @Column(name = "phone_masked", length = 32)
     private String phoneMasked;
 
+    @Column(name = "avatar_url", columnDefinition = "TEXT")
+    private String avatarUrl;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 32)
     private UserRole role;
@@ -56,6 +59,8 @@ public class User {
     public String getPasswordHash() { return passwordHash; }
     public String getPhoneMasked() { return phoneMasked; }
     public void setPhoneMasked(String phoneMasked) { this.phoneMasked = phoneMasked; }
+    public String getAvatarUrl() { return avatarUrl; }
+    public void setAvatarUrl(String avatarUrl) { this.avatarUrl = avatarUrl; }
     public UserRole getRole() { return role; }
     public void setRole(UserRole role) { this.role = role; }
     public boolean isVerified() { return verified; }

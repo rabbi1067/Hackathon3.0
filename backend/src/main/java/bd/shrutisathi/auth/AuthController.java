@@ -62,7 +62,8 @@ public class AuthController {
         HttpSession newSession = request.getSession(true);
         newSession.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
 
-        auditService.record(user, "LOGIN_SUCCESS", "User", user.getId().toString(), "Authenticated session created");
+        auditService.record(user, "LOGIN_SUCCESS", "User", user.getId().toString(),
+                "Authenticated session created", bd.shrutisathi.common.security.ClientIpResolver.resolve(request));
         return toUserDto(user);
     }
 
@@ -81,14 +82,15 @@ public class AuthController {
     }
 
     static Map<String, Object> toUserDto(User u) {
-        return Map.of(
-                "id", u.getId(),
-                "fullName", u.getFullName(),
-                "email", u.getEmail(),
-                "phoneMasked", u.getPhoneMasked() != null ? u.getPhoneMasked() : "",
-                "role", u.getRole().name(),
-                "verified", u.isVerified(),
-                "demoAccount", u.isDemoAccount()
-        );
+        Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("id", u.getId());
+        m.put("fullName", u.getFullName());
+        m.put("email", u.getEmail());
+        m.put("phoneMasked", u.getPhoneMasked() != null ? u.getPhoneMasked() : "");
+        m.put("role", u.getRole().name());
+        m.put("verified", u.isVerified());
+        m.put("demoAccount", u.isDemoAccount());
+        m.put("avatarUrl", u.getAvatarUrl() != null ? u.getAvatarUrl() : "");
+        return m;
     }
 }

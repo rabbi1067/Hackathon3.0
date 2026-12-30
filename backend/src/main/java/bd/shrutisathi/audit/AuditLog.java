@@ -29,6 +29,9 @@ public class AuditLog {
     @Column(name = "details_redacted", columnDefinition = "TEXT")
     private String detailsRedacted;
 
+    @Column(name = "ip_address", length = 64)
+    private String ipAddress;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -36,12 +39,18 @@ public class AuditLog {
 
     public AuditLog(UUID actorId, String actorEmail, String action, String resourceType,
                     String resourceId, String detailsRedacted) {
+        this(actorId, actorEmail, action, resourceType, resourceId, detailsRedacted, "internal");
+    }
+
+    public AuditLog(UUID actorId, String actorEmail, String action, String resourceType,
+                    String resourceId, String detailsRedacted, String ipAddress) {
         this.actorId = actorId;
         this.actorEmail = actorEmail;
         this.action = action;
         this.resourceType = resourceType;
         this.resourceId = resourceId;
         this.detailsRedacted = detailsRedacted;
+        this.ipAddress = ipAddress;
     }
 
     public UUID getId() { return id; }
@@ -51,5 +60,6 @@ public class AuditLog {
     public String getResourceType() { return resourceType; }
     public String getResourceId() { return resourceId; }
     public String getDetailsRedacted() { return detailsRedacted; }
+    public String getIpAddress() { return ipAddress != null ? ipAddress : "internal"; }
     public Instant getCreatedAt() { return createdAt; }
 }

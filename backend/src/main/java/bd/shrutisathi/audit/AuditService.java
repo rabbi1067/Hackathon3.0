@@ -13,13 +13,18 @@ public class AuditService {
     }
 
     public void record(User actor, String action, String resourceType, String resourceId, String detailsRedacted) {
+        record(actor, action, resourceType, resourceId, detailsRedacted, "internal");
+    }
+
+    public void record(User actor, String action, String resourceType, String resourceId, String detailsRedacted, String ipAddress) {
         auditLogRepository.save(new AuditLog(
                 actor != null ? actor.getId() : null,
                 actor != null ? actor.getEmail() : "system",
                 action,
                 resourceType,
                 resourceId,
-                detailsRedacted
+                detailsRedacted,
+                ipAddress != null && !ipAddress.isBlank() ? ipAddress : "unknown"
         ));
     }
 

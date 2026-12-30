@@ -9,6 +9,8 @@ import bd.shrutisathi.users.User;
 import bd.shrutisathi.users.UserRepository;
 import bd.shrutisathi.users.UserRole;
 import jakarta.validation.Valid;
+import bd.shrutisathi.common.security.ClientIpResolver;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
@@ -60,15 +62,13 @@ public class AdminController {
 
     @PatchMapping("/users/{id}")
     @Transactional
-    public Map<String, Object> updateUser(@PathVariable UUID id, @Valid @RequestBody UpdateUserDto dto) {
+    public Map<String, Object> updateUser(@PathVariable UUID id, @RequestBody UpdateUserDto dto, HttpServletRequest request) {
         User admin = CurrentUserResolver.require(userRepository);
         User target = userRepository.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User not found."));
 
-        // Email is strictly immutable and never accepted in UpdateUserDto.
-        if (dto.fullName() != null && !dto.fullName().isBlank()) {
-            target.setFullName(dto.fullName().trim());
-        }
+        // Members/Examinees own their personal profile & email is permanently immutable.
+        // Super Admin manages governance fields (role & verification status) only.
         if (dto.role() != null && !dto.role().isBlank()) {
             try {
                 target.setRole(UserRole.valueOf(dto.role().trim().toUpperCase()));
@@ -79,13 +79,11 @@ public class AdminController {
         if (dto.verified() != null) {
             target.setVerified(dto.verified());
         }
-        if (dto.phoneMasked() != null) {
-            target.setPhoneMasked(dto.phoneMasked().trim());
-        }
         target = userRepository.save(target);
 
-        auditService.record(admin, "ADMIN_USER_UPDATED", "User", target.getId().toString(),
-                "Updated user " + target.getEmail() + " (role=" + target.getRole() + ", verified=" + target.isVerified() + "; email immutable)");
+        auditService.record(admin, "ADMIN_USER_GOVERNANCE_UPDATED", "User", target.getId().toString(),
+                "Updated governance for " + target.getEmail() + " (role=" + target.getRole() + ", verified=" + target.isVerified() + ")",
+                ClientIpResolver.resolve(request));
         return toUserDto(target);
     }
 
@@ -142,6 +140,7 @@ public class AdminController {
             m.put("resourceType", l.getResourceType());
             m.put("resourceId", l.getResourceId() != null ? l.getResourceId() : "");
             m.put("details", l.getDetailsRedacted() != null ? l.getDetailsRedacted() : "");
+            m.put("ipAddress", l.getIpAddress());
             m.put("createdAt", l.getCreatedAt().toString());
             return m;
         }).toList();

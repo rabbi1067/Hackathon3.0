@@ -37,7 +37,8 @@ export function Footer() {
   if (
     pathname.startsWith("/examinee") ||
     pathname.startsWith("/scribe") ||
-    pathname.startsWith("/authority")
+    pathname.startsWith("/authority") ||
+    pathname.startsWith("/profile")
   ) {
     return null;
   }

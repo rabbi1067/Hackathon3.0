@@ -8,7 +8,8 @@ export function MainContainer({ children }: { children: React.ReactNode }) {
   const isDashboard =
     pathname.startsWith("/examinee") ||
     pathname.startsWith("/scribe") ||
-    pathname.startsWith("/authority");
+    pathname.startsWith("/authority") ||
+    pathname.startsWith("/profile");
 
   return (
     <main

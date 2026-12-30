@@ -54,4 +54,5 @@ export interface AuthUser {
   role: "EXAMINEE" | "SCRIBE" | "AUTHORITY" | "ADMIN";
   verified: boolean;
   demoAccount: boolean;
+  avatarUrl?: string;
 }
