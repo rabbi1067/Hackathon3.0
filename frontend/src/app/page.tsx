@@ -145,11 +145,7 @@ export default function HomePage() {
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 text-xs font-medium text-[var(--color-text-muted)]">
             <span className="inline-flex items-center gap-1.5">
               <CheckCircle2 className="h-3.5 w-3.5 text-[var(--color-success)]" />
-              {t("রেজিস্ট্রেশন ছাড়াই ডেমো লগইন", "Instant judge demo login")}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="h-3.5 w-3.5 text-[var(--color-success)]" />
-              {t("WCAG 2.2 AA লক্ষ্য করে বানানো", "Designed towards WCAG 2.2 AA")}
+              {t("রেজিস্ট্রেশন ছাড়াই ডেমো লগইন", "Instant demo login")}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <CheckCircle2 className="h-3.5 w-3.5 text-[var(--color-success)]" />
@@ -424,7 +420,7 @@ export default function HomePage() {
             ],
             [
               t("অভিভাবক কীভাবে সম্মতি দেবেন?", "How does guardian consent work?"),
-              t("আবেদন থেকে ব্যক্তিগত সম্মতির লিংক তৈরি করে অভিভাবককে দিন। এই ডেমো সংস্করণে SMS অনুকরণ করা হয়।", "Share the private time-limited consent link directly with the guardian. SMS delivery is simulated."),
+              t("সম্মতি বাকি থাকলে অ্যাডমিন সিমুলেটেড অভিভাবক SMS (ডেমো) তৈরি করেন; পরীক্ষার্থী/শ্রুতিলেখক লিংক দেখেন না। আসল SMS পাঠানো হয় না।", "When consent is pending, an admin creates the simulated guardian SMS (demo); examinees and scribes never see the link. No real SMS is sent."),
             ],
             [
               t("লেখার আকার ও কনট্রাস্ট কীভাবে বদলাব?", "How can I change text size or contrast?"),
@@ -457,8 +453,8 @@ export default function HomePage() {
             {t("লগইন করুন", "Open Demo Login")}
             <ArrowRight className="h-4 w-4" />
           </Link>
-          <Link href="/roadmap" className="btn-secondary px-5 py-2.5 text-sm">
-            {t("রোডম্যাপ দেখুন", "View Roadmap")}
+          <Link href="/features" className="btn-secondary px-5 py-2.5 text-sm">
+            {t("সুবিধাগুলো দেখুন", "View features")}
           </Link>
         </div>
       </section>

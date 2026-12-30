@@ -8,24 +8,17 @@ export interface RegisteredAsset {
   license: string;
 }
 
+// Only assets that actually exist in frontend/public are registered here.
+// See docs/ASSET_SOURCES.md for provenance.
 export const ASSET_REGISTRY = {
   heroExamSupport: {
-    src: "/brand/hero-exam-support.jpg",
-    altBn: "একজন দৃষ্টিপ্রতিবন্ধী শিক্ষার্থী শান্তভাবে শ্রুতিলিপিকারের সাথে পরীক্ষার প্রস্তুতি নিচ্ছেন",
-    altEn: "A visually impaired student calmly dictating from braille notes to an attentive peer scribe with a glowing policy verification panel",
-    width: 1280,
-    height: 720,
-    source: "Project-generated editorial artwork (stored locally, no external hotlink)",
-    license: "Original project asset",
-  },
-  trustSafeguarding: {
-    src: "/brand/trust-safeguarding.jpg",
-    altBn: "সুরক্ষা, আস্থা এবং যাচাইকৃত সংযোগের প্রতীকী গ্লাসমরফিক সেতু ও ঢাল",
-    altEn: "Abstract glassmorphic bridge arches symbolizing trust, safeguarding, and verified connection",
-    width: 1024,
+    src: "/brand/exam.webp",
+    altBn: "পরীক্ষার্থী উত্তর বলছেন আর পাশের শ্রুতিলেখক লিখছেন",
+    altEn: "A student dictating answers to a scribe",
+    width: 1536,
     height: 1024,
-    source: "Project-generated editorial artwork (stored locally, no external hotlink)",
-    license: "Original project asset",
+    source: "Created for this project with OpenAI ImageGen; stored locally, no external hotlink",
+    license: "Original project asset (AI-generated, disclosed in docs/AI_DISCLOSURE.md)",
   },
 } as const satisfies Record<string, RegisteredAsset>;
 

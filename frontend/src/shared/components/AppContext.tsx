@@ -41,6 +41,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  // Pick up server-side role/block changes when the tab regains focus.
+  useEffect(() => {
+    let last = 0;
+    const onFocus = () => {
+      if (Date.now() - last < 15000) return;
+      last = Date.now();
+      void refreshUser();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
+    };
+  }, [refreshUser]);
+
   useEffect(() => {
     try {
       const savedTheme = localStorage.getItem("ss-theme") as AppTheme | null;

@@ -40,8 +40,7 @@ export function Footer() {
     pathname.startsWith("/authority") ||
     pathname.startsWith("/profile") ||
     pathname.startsWith("/settings") ||
-    pathname.startsWith("/docs") ||
-    pathname.startsWith("/roadmap")
+    pathname.startsWith("/docs")
   ) {
     return null;
   }
@@ -129,8 +128,8 @@ export function Footer() {
               <Lock className="h-3 w-3" aria-hidden="true" />
               {isBn ? "সিন্থেটিক DEMO DATA" : "Synthetic DEMO DATA"}
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#86d8a6]/30 bg-[#86d8a6]/10 px-2.5 py-1 text-[11px] font-semibold text-[#86d8a6]">
-              {isBn ? "WCAG 2.2 AA লক্ষ্য করে বানানো" : "Designed towards WCAG 2.2 AA"}
+            <span className="text-[11px] text-slate-400">
+              {isBn ? "WCAG 2.2 AA লক্ষ্য করে বানানো (সার্টিফাইড নয়)" : "Designed towards WCAG 2.2 AA (not certified)"}
             </span>
           </div>
         </div>
@@ -184,7 +183,7 @@ export function Footer() {
                 rel="noreferrer"
                 className="inline-flex items-center gap-1.5 transition hover:text-white"
               >
-                <span>W3C WCAG 2.2 AA</span>
+                <span>W3C WCAG 2.2 (reference)</span>
                 <ExternalLink className="h-3 w-3 opacity-70" aria-hidden="true" />
               </a>
             </li>
@@ -202,7 +201,6 @@ export function Footer() {
             {isBn ? "ইঞ্জিনিয়ারিং ও স্বচ্ছতা" : "Engineering & Transparency"}
           </h2>
           <ul className="mt-4 space-y-2.5 text-sm">
-            <li><Link href="/roadmap" className="transition hover:text-white">{isBn ? "ShomotaSetu ভবিষ্যৎ রোডম্যাপ" : "ShomotaSetu Future Roadmap"}</Link></li>
             <li>
               <a
                 href="https://github.com/rabbi1067/Hackathon3.0"

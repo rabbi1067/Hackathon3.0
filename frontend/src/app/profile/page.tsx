@@ -16,6 +16,7 @@ interface ProfileDto {
   phoneMasked: string;
   role: string;
   verified: boolean;
+  demoAccount?: boolean;
   avatarUrl: string;
 }
 
@@ -28,6 +29,7 @@ export default function ProfilePage() {
   const [fullName, setFullName] = useState("");
   const [phoneMasked, setPhoneMasked] = useState("");
   const [saving, setSaving] = useState(false);
+  const demoProtected = Boolean(user?.demoAccount);
 
   useEffect(() => {
     if (!user) return;
@@ -144,15 +146,20 @@ export default function ProfilePage() {
               </span>
             </div>
 
+            {demoProtected && (
+              <p role="note" className="mt-4 rounded-xl border border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] p-3 text-xs text-[var(--color-warning)]">
+                {isBn ? "ডেমো অ্যাকাউন্ট সুরক্ষিত — প্রোফাইল ও ছবি বদলানো যাবে না।" : "Demo account protected — profile and photo cannot be changed."}
+              </p>
+            )}
             <div className="mt-6 flex w-full flex-wrap justify-center gap-2">
-              <label className="btn-primary cursor-pointer px-4 py-2 text-xs">
+              <label className={`btn-primary px-4 py-2 text-xs ${demoProtected ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`} aria-disabled={demoProtected}>
                 <Camera className="h-4 w-4" />
                 <span>{profile.avatarUrl ? (isBn ? "ছবি পরিবর্তন" : "Change Photo") : (isBn ? "ছবি আপলোড" : "Upload Photo")}</span>
-                <input type="file" accept="image/png,image/jpeg,image/webp" onChange={handleAvatarChange} className="hidden" />
+                <input type="file" accept="image/png,image/jpeg,image/webp" disabled={demoProtected} onChange={handleAvatarChange} className="hidden" />
               </label>
               <button
                 type="button"
-                disabled={!profile.avatarUrl}
+                disabled={!profile.avatarUrl || demoProtected}
                 onClick={() => void handleRemoveAvatar()}
                 className="btn-secondary px-4 py-2 text-xs text-[var(--color-danger)] disabled:opacity-40"
               >
@@ -176,18 +183,18 @@ export default function ProfilePage() {
               </label>
               <label className="block text-xs font-semibold">
                 {isBn ? "নাম / ছদ্মনাম" : "Display Name"}
-                <input required value={fullName} onChange={(e) => setFullName(e.target.value)} className="input-field mt-1.5" />
+                <input required disabled={demoProtected} value={fullName} onChange={(e) => setFullName(e.target.value)} className="input-field mt-1.5" />
               </label>
               <label className="block text-xs font-semibold">
                 {isBn ? "ফোন নম্বর (মাস্কড)" : "Phone (masked demo)"}
-                <input value={phoneMasked} onChange={(e) => setPhoneMasked(e.target.value)} className="input-field mt-1.5" />
+                <input disabled={demoProtected} value={phoneMasked} onChange={(e) => setPhoneMasked(e.target.value)} className="input-field mt-1.5" />
               </label>
             </div>
             <div className="flex items-center justify-between border-t border-[var(--color-border)] pt-5">
               <span className="text-xs text-[var(--color-text-muted)]">
                 {isBn ? "সব পরিবর্তন অ্যাক্টিভিটি লগে রেকর্ড হয়।" : "All profile changes are recorded in the audit trail."}
               </span>
-              <button type="submit" disabled={saving} className="btn-primary">
+              <button type="submit" disabled={saving || demoProtected} className="btn-primary disabled:opacity-50">
                 {saving ? "…" : isBn ? "সংরক্ষণ করুন" : "Save Changes"}
               </button>
             </div>

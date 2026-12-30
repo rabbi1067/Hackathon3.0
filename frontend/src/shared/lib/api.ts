@@ -34,6 +34,20 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
     } catch {
       // non-JSON fallback
     }
+    // Session ended server-side (blocked/deleted/expired): go back to login.
+    // Ordinary 403s (forbidden action, demo-account protection) stay in place.
+    const sessionEnded =
+      res.status === 401 ||
+      (res.status === 403 && /BLOCKED|SESSION|UNAUTHORIZED|ACCOUNT_DISABLED/.test(payload.code ?? ""));
+    if (
+      sessionEnded &&
+      typeof window !== "undefined" &&
+      !path.includes("/auth/login") &&
+      !path.includes("/auth/me") &&
+      window.location.pathname !== "/login"
+    ) {
+      window.location.assign("/login?session=ended");
+    }
     throw new ApiClientError(
       res.status,
       payload.code ?? "REQUEST_FAILED",

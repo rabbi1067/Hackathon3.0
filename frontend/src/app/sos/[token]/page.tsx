@@ -38,11 +38,23 @@ export default function PublicSosPage() {
     e.preventDefault();
     setError(null);
     try {
-      const res = await apiRequest<{ message: string; simulatedNotice: string }>(
-        `/api/v1/sos/${params.token}/interest`,
-        { method: "POST", body: JSON.stringify(form) }
-      );
-      setSubmitted(`${res.message} — ${res.simulatedNotice}`);
+      const res = await apiRequest<{
+        message?: string;
+        simulatedNotice?: string;
+        interestId?: string;
+        status?: string;
+        syntheticDemo?: boolean;
+      }>(`/api/v1/sos/${params.token}/interest`, {
+        method: "POST",
+        body: JSON.stringify(form),
+      });
+      const parts = [
+        res.message ?? t("আগ্রহ জমা হয়েছে।", "Interest submitted."),
+        res.status ? `${t("অবস্থা", "Status")}: ${res.status}` : "",
+        res.syntheticDemo ? t("[সিন্থেটিক ডেমো — আসল বার্তা পাঠানো হয়নি]", "[Synthetic demo — no real message was sent]") : "",
+        res.simulatedNotice ?? "",
+      ].filter(Boolean);
+      setSubmitted(parts.join(" — "));
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : t("জমা দেওয়া যায়নি", "Submission failed"));
     }
