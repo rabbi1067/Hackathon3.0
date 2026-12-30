@@ -20,7 +20,7 @@ const ACCOUNTS = [
 ];
 
 const ENDPOINTS = [
-  ["POST", "/api/v1/auth/login", "Session login (HttpOnly cookie, IP logged, blocked check)"],
+  ["POST", "/api/v1/auth/login", "Session login (HttpOnly cookie, blocked check)"],
   ["GET", "/api/v1/authority/dashboard", "Queue summary + RBAC-scoped audit logs"],
   ["POST", "/api/v1/authority/matches/{id}/decision", "Approve / reject match with reason"],
   ["GET", "/api/v1/admin/users", "Admin-only user directory"],
@@ -28,6 +28,8 @@ const ENDPOINTS = [
   ["GET", "/api/v1/admin/activity-logs", "Admin-only full system audit trail"],
   ["GET", "/api/v1/examination-requests/{id}/eligible-scribes", "Policy-aware scribe ranking"],
   ["POST", "/api/v1/matches/{id}/withdraw", "Atomic withdrawal & backup promotion"],
+  ["POST", "/api/v1/admin/guardian-consents/{matchId}/simulated-sms-link", "Admin-only simulated guardian SMS (demo); examinees/scribes get status only, never the link"],
+  ["GET", "/api/v1/admin/sos-volunteer-interests", "Admin SOS volunteer interests (synthetic demo)"],
   ["POST", "/api/v1/examination-requests/{id}/practice", "Confirm practice meeting (examinee, primary accepted + consent cleared)"],
   ["GET", "/api/v1/examination-requests/{id}/readiness", "Readiness tasks (also embedded in request detail used by UI)"],
   ["GET/POST", "/api/v1/reports", "Feedback & safety reports (submit in UI; admin resolves)"],
@@ -113,13 +115,22 @@ export default function DocsPage() {
             </div>
 
             <section className="saas-card space-y-3 p-6">
+              <h2 className="text-base font-bold">Setup</h2>
+              <ol className="list-decimal space-y-1.5 pl-5 text-xs text-[var(--color-text-secondary)]">
+                <li>Backend: <code>cd backend</code>, set <code>JAVA_HOME</code> to a JDK 21, then <code>mvn spring-boot:run -Dspring-boot.run.profiles=local</code> (API on port 8080, local H2 database).</li>
+                <li>Frontend: <code>cd frontend</code>, <code>npm ci</code>, then <code>npm run dev</code> (app on port 3000). The frontend proxies <code>/api/v1/*</code> to the backend.</li>
+                <li>Sign in with a demo account from the Demo Accounts tab. All data is synthetic; use fictional data only.</li>
+              </ol>
+            </section>
+
+            <section className="saas-card space-y-3 p-6">
               <h2 className="text-base font-bold">Core Workflow</h2>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {[
                   ["1. Request", "Examinee creates exam request"],
                   ["2. Policy Match", "Rule engine filters eligible scribes"],
                   ["3. Consent & Review", "Safeguarding + Authority decision"],
-                  ["4. Backup & Audit", "Atomic promotion + IP audit trail"],
+                  ["4. Backup & Audit", "Atomic promotion + audit trail"],
                 ].map(([h, d]) => (
                   <div key={h} className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4">
                     <div className="text-sm font-bold">{h}</div>
@@ -130,7 +141,6 @@ export default function DocsPage() {
               <div className="flex flex-wrap gap-2 pt-2">
                 <Link href="/login" className="btn-primary text-xs">Open Demo Login</Link>
                 <Link href="/authority" className="btn-secondary text-xs">Open Admin Console</Link>
-                <Link href="/roadmap" className="btn-secondary text-xs">View Roadmap</Link>
               </div>
             </section>
           </div>
@@ -187,11 +197,11 @@ export default function DocsPage() {
             <div className="grid gap-4 md:grid-cols-2">
               <div className="saas-card p-5">
                 <h2 className="text-sm font-bold">Frontend</h2>
-                <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Next.js 15, React 19, TypeScript, Tailwind CSS v4, Lucide Icons, Zod. Same-origin `/api/v1/*` proxy rewrite.</p>
+                <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Next.js 15, React 19, TypeScript, Tailwind CSS v4, Lucide Icons, qrcode. Fonts: Inter + Noto Sans Bengali (Google Fonts via next/font). Same-origin `/api/v1/*` proxy rewrite.</p>
               </div>
               <div className="saas-card p-5">
                 <h2 className="text-sm font-bold">Backend</h2>
-                <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Java 21 LTS, Spring Boot 3.4.5, Spring Security, JPA, Flyway, PostgreSQL / H2, OpenAPI.</p>
+                <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Java 21 LTS, Spring Boot 3.4.5, Spring Security, Spring Data JPA, Validation, Actuator, Flyway, PostgreSQL / H2, springdoc OpenAPI 2.8.6.</p>
               </div>
             </div>
             <div className="saas-card overflow-x-auto">
@@ -245,14 +255,16 @@ export default function DocsPage() {
           <section className="saas-card space-y-3 p-6 text-xs leading-relaxed text-[var(--color-text-secondary)]">
             <h2 className="text-sm font-bold text-[var(--color-text-primary)]">AI, Libraries &amp; Synthetic Data</h2>
             <p>All accounts, exam requests, SMS/OTP notices, and centre alerts in this build are synthetic demo data. Printed Bengali applications carry a draft watermark and are not official approvals.</p>
-            <p>AI coding tools (Antigravity / Gemini, OpenAI Codex) assisted with scaffolding, UI polish, documentation, and tests. Matching and policy decisions are deterministic backend Java rules reviewed by humans.</p>
+            <p><strong>Team work:</strong> problem definition, policy interpretation, product decisions, review, testing and submission are the registered team&apos;s responsibility. <strong>Tool contributions:</strong> Antigravity / Gemini assisted with scaffolding, documentation drafts and initial artwork; OpenAI Codex assisted with implementation, tests and documentation; OpenAI ImageGen created the illustration at <code>frontend/public/brand/exam.webp</code>; Muse (Meta) assisted with implementation, testing and documentation; Claude assisted with code review and a frontend/docs honesty-hardening pass. Matching and policy decisions are deterministic backend Java rules reviewed by humans — no AI model decides eligibility or approval, and no AI API is called at runtime for voice intake (browser Web Speech API, user confirms).</p>
+            <p><strong>Libraries &amp; assets:</strong> frontend Next.js 15, React 19, TypeScript, Tailwind CSS v4, Lucide React and qrcode; backend Java 21, Spring Boot 3.4.5 (Web, Security, Data JPA, Validation, Actuator), Flyway, PostgreSQL/H2 and springdoc OpenAPI 2.8.6. Fonts are Inter and Noto Sans Bengali from Google Fonts via next/font. The only bundled image is <code>/brand/exam.webp</code>; icons are Lucide. Full lists: <code>docs/AI_DISCLOSURE.md</code> and <code>docs/ASSET_SOURCES.md</code> in the repository.</p>
             <h2 className="text-sm font-bold text-[var(--color-text-primary)]">Feature status — what is real, simulated, or prototype</h2>
             <ul className="list-disc space-y-1.5 pl-4">
-              <li><strong>Working in UI + API:</strong> role dashboards (examinee / scribe / authority / admin), exam request create with real date-time, language and accommodations, scribe nomination, accept/withdraw with backup promotion, authority approve/reject, readiness checklist with practice confirmation, guardian consent link, zero-PII SOS link, printable Bangla draft, profile/settings, support reports, scribe availability, admin scribe roster (verify/pause), audit activity log.</li>
-              <li><strong>Simulated (labelled in UI):</strong> SMS/consent notices and centre notification are simulated messages — no real SMS or email is sent. SOS volunteer interest returns a simulated notice. All accounts and exam data are synthetic demo data.</li>
-              <li><strong>Prototype / demo only (labelled):</strong> the /features page (compatibility, counterfactual, panic shield, QR pass, certificate, voice intake, coordination chat, pacing, accommodation bundle, policy simulator, supply–demand analytics, notice reader, centre profiles) runs on synthetic in-browser data unless a section says otherwise; roadmap previews are prototypes. Chat does not message a real person; the notice reader never uploads or stores the image and does no OCR.</li>
+              <li><strong>Working in UI + API:</strong> role dashboards (examinee / scribe / authority / admin), exam request create with real date-time, language and accommodations, scribe nomination, accept/withdraw with backup promotion, authority approve/reject, readiness checklist with practice confirmation, guardian consent status (admin-only simulated SMS, labelled demo), zero-PII SOS link, printable Bangla draft, profile/settings, support reports, scribe availability, admin scribe roster (verify/pause), audit activity log.</li>
+              <li><strong>Simulated (labelled in UI):</strong> guardian SMS/consent notices (admin-only, labelled &quot;Simulated guardian SMS (demo)&quot; — examinees and scribes never see the consent link) and centre notification are simulated messages — no real SMS or email is sent. SOS volunteer interest returns a simulated notice. All accounts and exam data are synthetic demo data.</li>
+              <li><strong>Prototype / demo only (labelled):</strong> the /features page (compatibility, counterfactual, panic shield, QR pass, certificate, voice intake, coordination chat, pacing, accommodation bundle, policy simulator, supply–demand analytics, notice reader, centre profiles) runs on synthetic in-browser data unless a section says otherwise. Chat does not message a real person; the notice reader never uploads or stores the image and does no OCR.</li>
               <li><strong>API-only:</strong> readiness list endpoint (the UI reads the same tasks embedded in request detail); health probe.</li>
-              <li><strong>Not claimed:</strong> this build is designed towards WCAG 2.2 AA (লক্ষ্য করে বানানো) — it is not WCAG certified. AI never decides eligibility or approval.</li>
+              <li><strong>Limitations:</strong> alias registration has no verified identity or password recovery; guardian links do not independently authenticate guardians; simulated notifications do not guarantee a replacement scribe; printed letters are drafts, not official approvals; a school must validate the configured policy rules before real use.</li>
+              <li><strong>Not claimed:</strong> this build is designed towards WCAG 2.2 AA (লক্ষ্য করে বানানো) — it is not WCAG certified and no accessibility badge is claimed. AI never decides eligibility or approval.</li>
             </ul>
             <p>Source repository: <a href="https://github.com/rabbi1067/Hackathon3.0" className="font-semibold text-[var(--color-brand-primary)] underline">github.com/rabbi1067/Hackathon3.0</a></p>
           </section>
