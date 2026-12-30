@@ -14,6 +14,7 @@ export function Navbar() {
   const [panel,open]=useState("");
   const [motion,reduce]=useState(false);
   const [spacing,space]=useState(false);
+  const [activeNav,setActiveNav]=useState("home");
   const [message,setMessage]=useState("");
   useEffect(()=>{
     try {
@@ -32,6 +33,23 @@ export function Navbar() {
       localStorage.setItem("ss-spacing",String(spacing));
     } catch {}
   },[motion,spacing]);
+  useEffect(()=>{
+    if(pathname!=="/"){setActiveNav("");return;}
+    const onScroll=()=>{
+      const y=window.scrollY+140;
+      const helpEl=document.getElementById("help");
+      const simEl=document.getElementById("policy-simulator");
+      const stepsEl=document.getElementById("steps");
+      if(helpEl&&y>=helpEl.offsetTop) setActiveNav("help");
+      else if(simEl&&y>=simEl.offsetTop) setActiveNav("eligibility");
+      else if(stepsEl&&y>=stepsEl.offsetTop) setActiveNav("steps");
+      else setActiveNav("home");
+    };
+    onScroll();
+    window.addEventListener("scroll",onScroll,{passive:true});
+    window.addEventListener("hashchange",onScroll);
+    return ()=>{window.removeEventListener("scroll",onScroll);window.removeEventListener("hashchange",onScroll);};
+  },[pathname]);
   function speak(){
     if(!window.speechSynthesis) return setMessage(t("এই ব্রাউজারে ভয়েস নেই","Speech unavailable"));
     const speech=window.speechSynthesis;
@@ -43,11 +61,14 @@ export function Navbar() {
   }
   const dashboard=user?.role==="SCRIBE"?"/scribe":user?.role==="EXAMINEE"?"/examinee":"/authority";
   if(pathname.startsWith("/examinee")||pathname.startsWith("/scribe")||pathname.startsWith("/authority")||pathname.startsWith("/profile")||pathname.startsWith("/settings")||pathname.startsWith("/docs")||pathname.startsWith("/roadmap")) return null;
+  const navCls=(id:string)=>activeNav===id
+    ? "relative text-[var(--color-brand-primary)] after:absolute after:-bottom-1.5 after:left-0 after:right-0 after:h-0.5 after:rounded-full after:bg-[var(--color-brand-primary)]"
+    : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition";
   const links=<>
-    <Link href="/">{t("হোম","Home")}</Link>
-    <Link href="/#steps">{t("কীভাবে কাজ করে","How it works")}</Link>
-    <Link href="/#policy-simulator">{t("যোগ্যতা যাচাই","Eligibility")}</Link>
-    <Link href="/#help">{t("সহায়তা","Help")}</Link>
+    <Link href="/" onClick={()=>setActiveNav("home")} aria-current={activeNav==="home"?"page":undefined} className={navCls("home")}>{t("হোম","Home")}</Link>
+    <Link href="/#steps" onClick={()=>setActiveNav("steps")} className={navCls("steps")}>{t("কীভাবে কাজ করে","How it works")}</Link>
+    <Link href="/#policy-simulator" onClick={()=>setActiveNav("eligibility")} className={navCls("eligibility")}>{t("যোগ্যতা যাচাই","Eligibility")}</Link>
+    <Link href="/#help" onClick={()=>setActiveNav("help")} className={navCls("help")}>{t("সহায়তা","Help")}</Link>
 
   </>;
   return <header className="site-head no-print" onClick={e=>{if((e.target as Element).closest("a")) open("")}}>
