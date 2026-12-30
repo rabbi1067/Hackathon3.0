@@ -105,14 +105,14 @@ export function Footer() {
         {/* Brand column */}
         <div className="space-y-4 lg:col-span-4">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-600 text-white shadow-sm">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0e5c45] text-[#f5b82e] shadow-sm">
               <ShieldCheck className="h-5 w-5" aria-hidden="true" />
             </span>
             <div>
               <div className="text-base font-bold text-white">
                 {isBn ? "শ্রুতিসাথী (ShrutiSathi)" : "ShrutiSathi (শ্রুতিসাথী)"}
               </div>
-              <div className="text-[11px] font-medium text-teal-400">
+              <div className="text-[11px] font-medium text-[#86d8a6]">
                 Domain B • UN SDG 10, Target 10.2
               </div>
             </div>
@@ -129,7 +129,7 @@ export function Footer() {
               <Lock className="h-3 w-3" aria-hidden="true" />
               {isBn ? "সিন্থেটিক DEMO DATA" : "Synthetic DEMO DATA"}
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-400/30 bg-teal-400/10 px-2.5 py-1 text-[11px] font-semibold text-teal-300">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#86d8a6]/30 bg-[#86d8a6]/10 px-2.5 py-1 text-[11px] font-semibold text-[#86d8a6]">
               WCAG 2.2 AA
             </span>
           </div>
