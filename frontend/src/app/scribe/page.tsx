@@ -7,6 +7,7 @@ import { useApp } from "@/shared/components/AppContext";
 import { useToast } from "@/components/ToastProvider";
 import { DashboardShell } from "@/components/DashboardShell";
 import { DashboardSkeleton } from "@/components/Skeleton";
+import { DonutRingChart, StatusBarChart } from "@/components/AnalyticsCharts";
 import { RoleFeatureGrid, RoleHero, StatCards } from "@/components/RoleHome";
 import { apiRequest, ApiClientError } from "@/shared/lib/api";
 
@@ -99,7 +100,7 @@ export default function ScribePortalPage() {
       title={isBn ? "শ্রুতিলিপিকার ড্যাশবোর্ড" : "Scribe Dashboard"}
       subtitle={isBn ? "আমন্ত্রণ গ্রহণ/প্রত্যাহার ও সেফগার্ডিং অবস্থা" : "Invitations, conflict checks & safeguarding status"}
     >
-      <div className="space-y-6">
+      <div id="overview" className="scroll-mt-24 space-y-6">
       <RoleHero
         isBn={isBn}
         name={user.fullName}
@@ -162,6 +163,32 @@ export default function ScribePortalPage() {
           </div>
         </section>
       )}
+
+      {/* Scribe Analytics Section */}
+      <section id="analytics" className="grid scroll-mt-24 gap-6 lg:grid-cols-12">
+        <div className="lg:col-span-5">
+          <DonutRingChart
+            title={isBn ? "নির্ভরযোগ্যতা স্কোর" : "Reliability Score"}
+            centerValue={`${data?.profile?.reliabilityScore ?? 0}%`}
+            centerLabel={isBn ? "স্কোর" : "Score"}
+            segments={[
+              { label: isBn ? "নির্ভরযোগ্য" : "Reliable", value: data?.profile?.reliabilityScore ?? 0, color: "var(--color-success)" },
+              { label: isBn ? "বাকি" : "Remaining", value: Math.max(0, 100 - (data?.profile?.reliabilityScore ?? 0)), color: "var(--color-bg-elevated)" },
+            ]}
+          />
+        </div>
+        <div className="lg:col-span-7">
+          <StatusBarChart
+            title={isBn ? "আমন্ত্রণের অবস্থা" : "Invitation Status Breakdown"}
+            data={[
+              { label: isBn ? "মোট" : "Total", value: (data?.assignments ?? []).length, color: "var(--color-brand-primary)" },
+              { label: isBn ? "অপেক্ষমাণ" : "Pending", value: (data?.assignments ?? []).filter((a) => a.status === "NOMINATED").length, color: "var(--color-warning)" },
+              { label: isBn ? "গৃহীত" : "Accepted", value: (data?.assignments ?? []).filter((a) => a.status === "ACCEPTED" || a.status === "APPROVED").length, color: "var(--color-success)" },
+              { label: isBn ? "প্রত্যাহার" : "Withdrawn", value: (data?.assignments ?? []).filter((a) => a.status === "WITHDRAWN").length, color: "var(--color-danger)" },
+            ]}
+          />
+        </div>
+      </section>
 
       <section id="invitations" className="scroll-mt-24 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">

@@ -200,20 +200,20 @@ export interface SidebarItem {
  *  /features; the rest open working dashboard views. No dead links. */
 export const ROLE_SIDEBAR: Record<RoleKey, SidebarItem[]> = {
   EXAMINEE: [
-    { href: "/examinee", icon: LayoutDashboard, bn: "আমার ড্যাশবোর্ড", en: "My dashboard" },
-    { href: "/features#voice", icon: FilePlus2, bn: "নতুন আবেদন (ভয়েস)", en: "New request (voice)", demo: true },
+    { href: "/examinee?tab=overview", icon: LayoutDashboard, bn: "ওভারভিউ", en: "Overview" },
+    { href: "/examinee?tab=analytics", icon: BarChart3, bn: "অ্যানালিটিক্স", en: "Analytics" },
     { href: "/examinee?tab=scribes", icon: Search, bn: "শ্রুতিলেখক খুঁজুন", en: "Find scribes" },
-    { href: "/features#counterfactual", icon: Sparkles, bn: "কেন ম্যাচ হলো না", en: "Why no match?", demo: true },
     { href: "/examinee?tab=checklist", icon: ListChecks, bn: "প্রস্তুতি ও প্র্যাকটিস", en: "Readiness & practice" },
-    { href: "/features#panic", icon: ShieldAlert, bn: "পরীক্ষার দিন", en: "Exam day", demo: true },
+    { href: "/features#voice", icon: FilePlus2, bn: "নতুন আবেদন (ভয়েস)", en: "New request (voice)", demo: true },
+    { href: "/features#counterfactual", icon: Sparkles, bn: "কেন ম্যাচ হলো না", en: "Why no match?", demo: true },
     { href: "/features#bundle", icon: Wand2, bn: "সুবিধাসমূহ", en: "Accommodations", demo: true },
-    { href: "/examinee?tab=overview", icon: LifeBuoyIcon, bn: "SOS", en: "SOS" },
+    { href: "/features#panic", icon: ShieldAlert, bn: "পরীক্ষার দিন", en: "Exam day", demo: true },
   ],
   SCRIBE: [
-    { href: "/scribe", icon: LayoutDashboard, bn: "আমার ড্যাশবোর্ড", en: "My dashboard" },
+    { href: "/scribe#overview", icon: LayoutDashboard, bn: "ওভারভিউ", en: "Overview" },
+    { href: "/scribe#analytics", icon: BarChart3, bn: "অ্যানালিটিক্স", en: "Analytics" },
     { href: "/scribe#invitations", icon: ClipboardList, bn: "আমন্ত্রণ", en: "Invitations" },
     { href: "/support", icon: CalendarClock, bn: "উপলব্ধতা", en: "Availability" },
-    { href: "/features#panic", icon: CalendarCheck2, bn: "চেক-ইন", en: "Check-in", demo: true },
     { href: "/features#pacing", icon: Volume2, bn: "প্র্যাকটিস", en: "Practice", demo: true },
     { href: "/features#certificate", icon: Award, bn: "সার্টিফিকেট (ECA)", en: "Certificate (ECA)", demo: true },
     { href: "/features#chat", icon: MessageSquare, bn: "বার্তা (AAC)", en: "Messages (AAC)", demo: true },
@@ -224,7 +224,7 @@ export const ROLE_SIDEBAR: Record<RoleKey, SidebarItem[]> = {
     { href: "/features#policy", icon: SlidersHorizontal, bn: "পলিসি", en: "Policy", demo: true },
     { href: "/authority?view=analytics", icon: BarChart3, bn: "অ্যানালিটিক্স", en: "Analytics" },
     { href: "/authority?view=activity", icon: Activity, bn: "অডিট লেজার", en: "Audit ledger" },
-    { href: "/features#panic", icon: HeartHandshake, bn: "SOS আগ্রহ", en: "SOS interests", demo: true },
+    { href: "/authority?view=sos", icon: HeartHandshake, bn: "SOS আগ্রহ", en: "SOS interests" },
   ],
   ADMIN: [
     { href: "/authority?view=overview", icon: LayoutDashboard, bn: "ওভারভিউ", en: "Overview" },

@@ -19,6 +19,7 @@ import { useApp } from "@/shared/components/AppContext";
 import { useToast } from "@/components/ToastProvider";
 import { DashboardShell } from "@/components/DashboardShell";
 import { DashboardSkeleton } from "@/components/Skeleton";
+import { DonutRingChart, HorizontalMeterList, StatusBarChart } from "@/components/AnalyticsCharts";
 import { RoleFeatureGrid, RoleHero } from "@/components/RoleHome";
 import { apiRequest, ApiClientError } from "@/shared/lib/api";
 
@@ -100,7 +101,7 @@ interface CandidateDto {
   scoreExplanation: string;
 }
 
-type TabKey = "overview" | "scribes" | "checklist";
+type TabKey = "overview" | "analytics" | "scribes" | "checklist";
 
 export default function ExamineePortalPage() {
   const { lang, user, authLoading } = useApp();
@@ -109,8 +110,13 @@ export default function ExamineePortalPage() {
 
   const [tab, setTab] = useState<TabKey>("overview");
   useEffect(() => {
-    const t = new URLSearchParams(window.location.search).get("tab");
-    if (t === "scribes" || t === "checklist" || t === "overview") setTab(t);
+    const syncTab = () => {
+      const t = new URLSearchParams(window.location.search).get("tab");
+      if (t === "scribes" || t === "checklist" || t === "overview" || t === "analytics") setTab(t);
+    };
+    syncTab();
+    window.addEventListener("popstate", syncTab);
+    return () => window.removeEventListener("popstate", syncTab);
   }, []);
   const [requests, setRequests] = useState<ExamRequestDto[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -515,7 +521,8 @@ export default function ExamineePortalPage() {
           {/* Clean Progressive-Disclosure Tabs */}
           <div role="tablist" aria-label="Dashboard sections" className="flex gap-1 border-b border-[var(--color-border)]">
             {([
-              { id: "overview", bn: "সারসংক্ষেপ", en: "Overview" },
+              { id: "overview", bn: "ওভারভিউ", en: "Overview" },
+              { id: "analytics", bn: "অ্যানালিটিক্স", en: "Analytics" },
               { id: "scribes", bn: `শ্রুতিলিপিকার (${candidates.length})`, en: `Find Scribes (${candidates.length})` },
               { id: "checklist", bn: `প্রস্তুতি (${completedTasks}/${totalTasks})`, en: `Checklist (${completedTasks}/${totalTasks})` },
             ] as const).map((t) => (
@@ -535,6 +542,45 @@ export default function ExamineePortalPage() {
               </button>
             ))}
           </div>
+
+          {/* TAB: ANALYTICS */}
+          {tab === "analytics" && (
+            <div className="space-y-6">
+              <div className="grid gap-6 lg:grid-cols-12">
+                <div className="lg:col-span-5">
+                  <DonutRingChart
+                    title={isBn ? "প্রস্তুতির অগ্রগতি" : "Readiness Progress"}
+                    centerValue={`${readinessPct}%`}
+                    centerLabel={isBn ? "সম্পন্ন" : "Complete"}
+                    segments={[
+                      { label: isBn ? "সম্পন্ন" : "Completed", value: completedTasks, color: "var(--color-success)" },
+                      { label: isBn ? "অপেক্ষমাণ" : "Pending", value: (detail.readiness ?? []).filter((t) => t.status === "PENDING").length, color: "var(--color-warning)" },
+                      { label: isBn ? "সময়োত্তীর্ণ" : "Overdue", value: (detail.readiness ?? []).filter((t) => t.status === "OVERDUE").length, color: "var(--color-danger)" },
+                    ]}
+                  />
+                </div>
+                <div className="lg:col-span-7">
+                  <StatusBarChart
+                    title={isBn ? "পরীক্ষার সময় বনাম অতিরিক্ত সময় (মিনিট)" : "Exam Duration vs Extra Time (min)"}
+                    data={[
+                      { label: isBn ? "মূল সময়" : "Base", value: detail.durationMinutes, color: "var(--color-brand-primary)" },
+                      { label: isBn ? "অতিরিক্ত" : "Extra", value: detail.extraTimeMinutes, color: "var(--color-brand-accent)" },
+                      { label: isBn ? "মোট সময়" : "Total", value: detail.durationMinutes + detail.extraTimeMinutes, color: "var(--color-success)" },
+                    ]}
+                  />
+                </div>
+              </div>
+              <HorizontalMeterList
+                title={isBn ? "শ্রুতিলেখক পুলের বিশ্লেষণ" : "Candidate Pool Breakdown"}
+                total={Math.max(1, candidates.length)}
+                items={[
+                  { label: isBn ? "নীতিমালায় যোগ্য" : "Policy Eligible", value: candidates.filter((c) => c.eligible && c.policyOutcome !== "REJECTED").length, color: "var(--color-success)" },
+                  { label: isBn ? "নির্বাচিত" : "Assigned", value: assignedMatches.length, color: "var(--color-brand-primary)" },
+                  { label: isBn ? "অযোগ্য" : "Ineligible", value: candidates.filter((c) => c.policyOutcome === "REJECTED").length, color: "var(--color-danger)" },
+                ]}
+              />
+            </div>
+          )}
 
           {/* TAB 1: Clean Overview */}
           {tab === "overview" && (
