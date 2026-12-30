@@ -11,6 +11,7 @@ export function MainContainer({ children }: { children: React.ReactNode }) {
     pathname.startsWith("/authority") ||
     pathname.startsWith("/profile") ||
     pathname.startsWith("/settings") ||
+    pathname.startsWith("/support") ||
     pathname.startsWith("/docs") ||
     pathname.startsWith("/roadmap");
 

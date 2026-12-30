@@ -109,6 +109,12 @@ export default function ExamineePortalPage() {
   const [scribeFilter, setScribeFilter] = useState<"ALL" | "ELIGIBLE" | "INELIGIBLE" | "ASSIGNED">("ALL");
 
   const [form, setForm] = useState({
+    examStartsAt: (() => {
+      const d = new Date(Date.now() + 9 * 24 * 60 * 60 * 1000);
+      d.setHours(10, 0, 0, 0);
+      const pad = (n: number) => String(n).padStart(2, "0");
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    })(),
     examLevel: "SSC",
     examName: "SSC Board Examination 2026 (Demo)",
     subject: "Bangla 1st Paper",
@@ -155,11 +161,25 @@ export default function ExamineePortalPage() {
 
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
+    const startsAt = new Date(form.examStartsAt);
+    if (Number.isNaN(startsAt.getTime()) || startsAt.getTime() <= Date.now()) {
+      pushToast(isBn ? "পরীক্ষার তারিখ ও সময় ভবিষ্যতে হতে হবে।" : "Exam date and time must be in the future.", "error");
+      return;
+    }
     try {
-      const futureIso = new Date(Date.now() + 9 * 24 * 60 * 60 * 1000).toISOString();
       const created = await apiRequest<ExamRequestDto>("/api/v1/examination-requests", {
         method: "POST",
-        body: JSON.stringify({ ...form, examStartsAt: futureIso }),
+        body: JSON.stringify({
+          examLevel: form.examLevel,
+          examName: form.examName,
+          subject: form.subject,
+          examStartsAt: startsAt.toISOString(),
+          durationMinutes: form.durationMinutes,
+          centreName: form.centreName,
+          locationArea: form.locationArea,
+          preferredLanguage: form.preferredLanguage,
+          requiredAccommodations: form.requiredAccommodations,
+        }),
       });
       setShowCreate(false);
       pushToast(isBn ? "নতুন আবেদন তৈরি হয়েছে।" : "Exam request created.", "success");
@@ -206,6 +226,21 @@ export default function ExamineePortalPage() {
       await loadDetail(selectedId);
     } catch (e) {
       pushToast(e instanceof ApiClientError ? e.message : "Withdraw failed", "error");
+    }
+  };
+
+  const [practiceBusy, setPracticeBusy] = useState(false);
+  const handleConfirmPractice = async () => {
+    if (!selectedId) return;
+    setPracticeBusy(true);
+    try {
+      await apiRequest(`/api/v1/examination-requests/${selectedId}/practice`, { method: "POST" });
+      pushToast(isBn ? "অনুশীলনী বৈঠক নিশ্চিত হয়েছে।" : "Practice meeting confirmed.", "success");
+      await loadDetail(selectedId);
+    } catch (e) {
+      pushToast(e instanceof ApiClientError ? e.message : "Practice confirmation failed", "error");
+    } finally {
+      setPracticeBusy(false);
     }
   };
 
@@ -313,6 +348,31 @@ export default function ExamineePortalPage() {
         </button>
       </div>
 
+      {user.role !== "EXAMINEE" && user.role !== "ADMIN" && (
+        <div className="saas-card flex flex-wrap items-center justify-between gap-3 border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] p-4 text-sm">
+          <span>{isBn ? "এটি পরীক্ষার্থীদের ড্যাশবোর্ড। আপনার নিজের ড্যাশবোর্ড আলাদা।" : "This is the examinee dashboard. Your own dashboard is separate."}</span>
+          <Link href={user.role === "SCRIBE" ? "/scribe" : "/authority"} className="btn-primary px-4 py-1.5 text-xs">
+            {isBn ? "আমার ড্যাশবোর্ড খুলুন" : "Open My Dashboard"}
+          </Link>
+        </div>
+      )}
+
+      {requests.length === 0 && !showCreate && (
+        <section className="saas-card p-10 text-center">
+          <FileText className="mx-auto h-10 w-10 text-[var(--color-brand-primary)]" aria-hidden="true" />
+          <h2 className="mt-4 text-xl font-bold">{isBn ? "এখনো কোনো পরীক্ষার আবেদন নেই" : "No exam request yet"}</h2>
+          <p className="mx-auto mt-2 max-w-md text-sm text-[var(--color-text-secondary)]">
+            {isBn
+              ? "প্রথম আবেদন তৈরি করলেই এখানে অবস্থা, শ্রুতিলিপিকার ও প্রস্তুতির তালিকা দেখা যাবে।"
+              : "Create your first request to see its status, scribes and readiness checklist here."}
+          </p>
+          <button type="button" onClick={() => setShowCreate(true)} className="btn-primary mt-6">
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>{isBn ? "নতুন আবেদন তৈরি করুন" : "Create a request"}</span>
+          </button>
+        </section>
+      )}
+
       {/* Collapsible New Request Form */}
       {showCreate && (
         <form onSubmit={handleCreate} className="saas-card grid gap-4 p-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -344,6 +404,34 @@ export default function ExamineePortalPage() {
           <label className="text-xs font-semibold">
             {isBn ? "এলাকা" : "Area"}
             <input required value={form.locationArea} onChange={(e) => setForm({ ...form, locationArea: e.target.value })} className="input-field mt-1" />
+          </label>
+          <label className="text-xs font-semibold">
+            {isBn ? "পরীক্ষার তারিখ ও সময়" : "Exam date & time"}
+            <input
+              required
+              type="datetime-local"
+              value={form.examStartsAt}
+              onChange={(e) => setForm({ ...form, examStartsAt: e.target.value })}
+              className="input-field mt-1"
+            />
+          </label>
+          <label className="text-xs font-semibold">
+            {isBn ? "পছন্দের ভাষা" : "Preferred language"}
+            <select value={form.preferredLanguage} onChange={(e) => setForm({ ...form, preferredLanguage: e.target.value })} className="input-field mt-1">
+              <option value="Bangla">{isBn ? "বাংলা" : "Bangla"}</option>
+              <option value="English">English</option>
+              <option value="Bangla + English">{isBn ? "বাংলা + English" : "Bangla + English"}</option>
+            </select>
+          </label>
+          <label className="text-xs font-semibold sm:col-span-2 lg:col-span-3">
+            {isBn ? "প্রয়োজনীয় সুবিধা (accommodations)" : "Required accommodations"}
+            <textarea
+              rows={2}
+              value={form.requiredAccommodations}
+              onChange={(e) => setForm({ ...form, requiredAccommodations: e.target.value })}
+              placeholder={isBn ? "যেমন: বড় হরফের প্রশ্নপত্র, শান্ত বসার জায়গা" : "e.g. Large-print question paper, quiet seating"}
+              className="input-field mt-1"
+            />
           </label>
           <div className="flex gap-2 sm:col-span-2 lg:col-span-3">
             <button type="submit" className="btn-primary">{isBn ? "সংরক্ষণ করুন" : "Save Request"}</button>
@@ -429,6 +517,10 @@ export default function ExamineePortalPage() {
                   <h2 className="text-lg font-bold">{detail.centreName}</h2>
                   <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
                     {detail.locationArea} • {detail.preferredLanguage} • {detail.durationMinutes} min (+{detail.extraTimeMinutes}m extra)
+                    <br />
+                    {isBn ? "পরীক্ষা: " : "Exam: "}
+                    {new Date(detail.examStartsAt).toLocaleString(isBn ? "bn-BD" : "en-GB", { dateStyle: "medium", timeStyle: "short" })}
+                    {detail.requiredAccommodations ? ` • ${detail.requiredAccommodations}` : ""}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -613,28 +705,78 @@ export default function ExamineePortalPage() {
             </div>
           )}
 
-          {/* TAB 3: Clean 7-Day Checklist */}
+          {/* TAB 3: Readiness checklist — actionable where an endpoint exists.
+              There is no generic "complete task" API: tasks complete through
+              their real workflow actions, except practice, which has its own
+              POST /examination-requests/{id}/practice endpoint. */}
           {tab === "checklist" && (
-            <div className="saas-card divide-y divide-[var(--color-border)]">
-              {(detail.readiness ?? []).map((t) => (
-                <div key={t.id} className="flex items-center justify-between gap-4 px-5 py-4">
-                  <div className="min-w-0">
-                    <div className="text-sm font-semibold">{isBn ? t.titleBn : t.titleEn}</div>
-                    <div className="text-xs text-[var(--color-text-muted)]">{t.ownerRole}{t.evidenceNote ? ` • ${t.evidenceNote}` : ""}</div>
-                  </div>
-                  <span className={`status-badge shrink-0 ${
-                    t.status === "COMPLETED"
-                      ? "status-success"
-                      : t.status === "OVERDUE"
-                        ? "status-danger"
-                        : t.status === "AT_RISK"
-                          ? "status-warning"
-                          : "border-[var(--color-border)] text-[var(--color-text-muted)]"
-                  }`}>
-                    {t.status}
-                  </span>
-                </div>
-              ))}
+            <div className="space-y-3">
+              <p className="text-xs text-[var(--color-text-muted)]">
+                {isBn
+                  ? "প্রতিটি ধাপ সংশ্লিষ্ট কাজ শেষ হলেই নিজে থেকে সম্পন্ন হয়। অনুশীলনী বৈঠক এখান থেকে নিশ্চিত করা যায়।"
+                  : "Each step completes automatically when its real action happens. The practice meeting can be confirmed here."}
+              </p>
+              <div className="saas-card divide-y divide-[var(--color-border)]">
+                {(detail.readiness ?? []).map((t) => {
+                  const done = t.status === "COMPLETED";
+                  const primary = assignedMatches.find((m) => m.slotType === "PRIMARY");
+                  const practiceReady =
+                    !!primary &&
+                    (primary.status === "ACCEPTED" || primary.status === "APPROVED") &&
+                    (!primary.safeguardingRequired || primary.safeguardingCleared);
+                  return (
+                    <div key={t.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold">{isBn ? t.titleBn : t.titleEn}</div>
+                        <div className="text-xs text-[var(--color-text-muted)]">
+                          {t.ownerRole}
+                          {t.dueAt ? ` • ${isBn ? "শেষ সময়" : "Due"} ${new Date(t.dueAt).toLocaleDateString(isBn ? "bn-BD" : "en-GB")}` : ""}
+                          {t.evidenceNote ? ` • ${t.evidenceNote}` : ""}
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 flex-wrap items-center gap-2">
+                        {!done && t.taskKey === "PRACTICE_MEETING" && (
+                          <button
+                            type="button"
+                            disabled={practiceBusy || !practiceReady}
+                            title={practiceReady ? undefined : isBn ? "আগে মূল শ্রুতিলিপিকার গ্রহণ ও সম্মতি শেষ করুন" : "Primary scribe must accept and consent must clear first"}
+                            onClick={() => void handleConfirmPractice()}
+                            className="btn-primary px-3 py-1.5 text-xs disabled:opacity-50"
+                          >
+                            {practiceBusy ? "…" : isBn ? "অনুশীলনী নিশ্চিত করুন" : "Confirm practice"}
+                          </button>
+                        )}
+                        {!done && (t.taskKey === "PRIMARY_MATCH" || t.taskKey === "BACKUP_MATCH") && (
+                          <button type="button" onClick={() => setTab("scribes")} className="btn-secondary px-3 py-1.5 text-xs">
+                            {isBn ? "শ্রুতিলিপিকার বাছুন" : "Choose scribe"}
+                          </button>
+                        )}
+                        {!done && t.taskKey === "GUARDIAN_CONSENT" && (
+                          <button type="button" onClick={() => setTab("overview")} className="btn-secondary px-3 py-1.5 text-xs">
+                            {isBn ? "সম্মতির লিংক দেখুন" : "See consent link"}
+                          </button>
+                        )}
+                        {!done && t.taskKey === "APPLICATION_DRAFT" && (
+                          <Link href={`/print/${detail.id}`} className="btn-secondary px-3 py-1.5 text-xs">
+                            {isBn ? "বাংলা খসড়া খুলুন" : "Open Bangla draft"}
+                          </Link>
+                        )}
+                        <span className={`status-badge shrink-0 ${
+                          done
+                            ? "status-success"
+                            : t.status === "OVERDUE"
+                              ? "status-danger"
+                              : t.status === "AT_RISK"
+                                ? "status-warning"
+                                : "border-[var(--color-border)] text-[var(--color-text-muted)]"
+                        }`}>
+                          {done ? (isBn ? "সম্পন্ন" : "Completed") : t.status}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>

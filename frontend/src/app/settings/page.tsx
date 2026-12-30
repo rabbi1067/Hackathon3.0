@@ -21,6 +21,12 @@ export default function SettingsPage() {
   return (
     <DashboardShell title={isBn ? "সেটিংস" : "Settings"}>
       <div className="space-y-6">
+        {!user && (
+          <section className="saas-card flex flex-wrap items-center justify-between gap-3 border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] p-5 text-sm">
+            <span>{isBn ? "আপনি লগইন করেননি। থিম ও ভাষা বদলানো যাবে, কিন্তু প্রোফাইল ও ড্যাশবোর্ডের জন্য লগইন লাগবে।" : "You are not signed in. Theme and language still work, but profile and dashboard need sign-in."}</span>
+            <Link href="/login" className="btn-primary px-4 py-2 text-xs">{isBn ? "লগইন করুন" : "Sign in"}</Link>
+          </section>
+        )}
         {/* Account Summary Row */}
         {user && (
           <section className="saas-card flex flex-wrap items-center justify-between gap-4 p-5">

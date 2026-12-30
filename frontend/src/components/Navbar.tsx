@@ -60,7 +60,7 @@ export function Navbar() {
     speech.speak(reading);
   }
   const dashboard=user?.role==="SCRIBE"?"/scribe":user?.role==="EXAMINEE"?"/examinee":"/authority";
-  if(pathname.startsWith("/examinee")||pathname.startsWith("/scribe")||pathname.startsWith("/authority")||pathname.startsWith("/profile")||pathname.startsWith("/settings")||pathname.startsWith("/docs")||pathname.startsWith("/roadmap")) return null;
+  if(pathname.startsWith("/examinee")||pathname.startsWith("/scribe")||pathname.startsWith("/authority")||pathname.startsWith("/profile")||pathname.startsWith("/settings")||pathname.startsWith("/support")||pathname.startsWith("/docs")||pathname.startsWith("/roadmap")) return null;
   const navCls=(id:string)=>activeNav===id
     ? "relative text-[var(--color-brand-primary)] after:absolute after:-bottom-1.5 after:left-0 after:right-0 after:h-0.5 after:rounded-full after:bg-[var(--color-brand-primary)]"
     : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition";

@@ -98,22 +98,40 @@ export default function ScribePortalPage() {
       title={isBn ? "শ্রুতিলিপিকার ড্যাশবোর্ড" : "Scribe Dashboard"}
       subtitle={isBn ? "আমন্ত্রণ গ্রহণ/প্রত্যাহার ও সেফগার্ডিং অবস্থা" : "Invitations, conflict checks & safeguarding status"}
     >
+      {user.role !== "SCRIBE" && user.role !== "ADMIN" && (
+        <div className="saas-card flex flex-wrap items-center justify-between gap-3 border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] p-4 text-sm">
+          <span>{isBn ? "এটি শ্রুতিলিপিকারদের ড্যাশবোর্ড। আপনার নিজের ড্যাশবোর্ড আলাদা।" : "This is the scribe dashboard. Your own dashboard is separate."}</span>
+          <Link href={user.role === "EXAMINEE" ? "/examinee" : "/authority"} className="btn-primary px-4 py-1.5 text-xs">
+            {isBn ? "আমার ড্যাশবোর্ড খুলুন" : "Open My Dashboard"}
+          </Link>
+        </div>
+      )}
+      {!data?.profile && (
+        <section className="saas-card p-8 text-center">
+          <Users className="mx-auto h-9 w-9 text-[var(--color-brand-primary)]" aria-hidden="true" />
+          <h2 className="mt-3 text-lg font-bold">{isBn ? "শ্রুতিলিপিকার প্রোফাইল পাওয়া যায়নি" : "No scribe profile found"}</h2>
+          <p className="mx-auto mt-1 max-w-md text-sm text-[var(--color-text-secondary)]">
+            {isBn ? "আমন্ত্রণ এলে এখানেই দেখা যাবে। সময়সূচি ঠিক করতে সহায়তা পেজে যান।" : "Invitations will appear here. Set your availability on the support page."}
+          </p>
+          <Link href="/support" className="btn-primary mt-5">{isBn ? "সময়সূচি ও সহায়তা" : "Availability & support"}</Link>
+        </section>
+      )}
       {data?.profile && (
         <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <div className="saas-card p-5">
-            <div className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">Qualification</div>
+            <div className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">{isBn ? "যোগ্যতা" : "Qualification"}</div>
             <div className="mt-1.5 text-2xl font-bold text-[var(--color-brand-primary)]">Class {data.profile.gradeLevel}</div>
           </div>
           <div className="saas-card p-5">
-            <div className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">Institution</div>
+            <div className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">{isBn ? "প্রতিষ্ঠান" : "Institution"}</div>
             <div className="mt-1.5 text-sm font-bold">{data.profile.institution}</div>
           </div>
           <div className="saas-card p-5">
-            <div className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">Service Area</div>
+            <div className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">{isBn ? "সেবা এলাকা" : "Service Area"}</div>
             <div className="mt-1.5 text-sm font-bold">{data.profile.serviceArea}</div>
           </div>
           <div className="saas-card p-5">
-            <div className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">Verification</div>
+            <div className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">{isBn ? "যাচাই" : "Verification"}</div>
             <div className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-bold text-[var(--color-success)]">
               <ShieldCheck className="h-4 w-4" />
               {data.profile.verificationStatus} ({data.profile.reliabilityScore}%)
@@ -131,7 +149,7 @@ export default function ScribePortalPage() {
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[var(--color-text-muted)]" />
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search exam or centre..." className="input-field py-1.5 pl-8 text-xs" />
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={isBn ? "পরীক্ষা বা কেন্দ্র খুঁজুন..." : "Search exam or centre..."} className="input-field py-1.5 pl-8 text-xs" />
             </div>
             {(["ALL", "NOMINATED", "ACCEPTED", "WITHDRAWN"] as const).map((st) => (
               <button
@@ -190,7 +208,7 @@ export default function ScribePortalPage() {
                 <div className="mt-4 flex flex-wrap gap-2">
                   {a.status === "NOMINATED" && (
                     <button type="button" onClick={() => void act(`/api/v1/matches/${a.matchId}/accept`, undefined, "Assignment accepted.")} className="btn-primary px-4 py-1.5 text-xs">
-                      <CheckCircle2 className="h-3.5 w-3.5" /> Accept Invitation
+                      <CheckCircle2 className="h-3.5 w-3.5" /> {isBn ? "আমন্ত্রণ গ্রহণ করুন" : "Accept Invitation"}
                     </button>
                   )}
                   {a.status !== "WITHDRAWN" && a.status !== "REJECTED" && (
@@ -199,7 +217,7 @@ export default function ScribePortalPage() {
                       onClick={() => void act(`/api/v1/matches/${a.matchId}/withdraw`, { reason: "Unavailable (scribe portal)" }, "Withdrawn & backup promotion checked.")}
                       className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-4 py-1.5 text-xs font-semibold text-[var(--color-danger)]"
                     >
-                      Decline / Withdraw
+                      {isBn ? "প্রত্যাখ্যান / প্রত্যাহার" : "Decline / Withdraw"}
                     </button>
                   )}
                 </div>

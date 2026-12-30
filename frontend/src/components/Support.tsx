@@ -21,12 +21,18 @@ export function Support(){
   const [notice,notify]=useState("");
   const [busy,setBusy]=useState(false);
   async function load(){
-    setReports(await apiRequest<Report[]>("/api/v1/reports"));
-    if(admin) setMembers(await apiRequest<Member[]>("/api/v1/admin/scribes"));
-    if(scribe){
-      const window=await apiRequest<Schedule>("/api/v1/scribe/availability");
+    // Each section loads independently so one failing endpoint cannot
+    // blank the others.
+    const jobs: Promise<unknown>[] = [
+      apiRequest<Report[]>("/api/v1/reports").then(setReports),
+    ];
+    if(admin) jobs.push(apiRequest<Member[]>("/api/v1/admin/scribes").then(setMembers));
+    if(scribe) jobs.push(apiRequest<Schedule>("/api/v1/scribe/availability").then(window=>{
       start(localTime(window.from)); end(localTime(window.until));
-    }
+    }));
+    const results=await Promise.allSettled(jobs);
+    const failed=results.find(r=>r.status==="rejected") as PromiseRejectedResult|undefined;
+    if(failed) notify(failed.reason instanceof Error?failed.reason.message:t("কিছু তথ্য লোড হয়নি","Some data could not load"));
   }
   useEffect(()=>{void load().catch(e=>notify(e.message))},[user?.id]);
   async function save(path:string,body:unknown){
@@ -39,7 +45,7 @@ export function Support(){
     finally{setBusy(false)}
   }
   return <section className="space-y-4 no-print">
-    {scribe&&<details id="availability" className="glass-card p-5">
+    {scribe&&<details open id="availability" className="glass-card p-5">
       <summary className="text-lg font-semibold">{t("সময় নির্ধারণ (ঢাকা)","Availability (Dhaka)")}</summary>
       <p className="my-3">{t("নতুন পরীক্ষার পুরো সময় এই সীমার মধ্যে থাকতে হবে।","New exams must fit entirely within this window.")}</p>
       <form className="flex flex-wrap items-end gap-4" onSubmit={e=>{e.preventDefault();void save("scribe/availability",{from:from+":00+06:00",until:until+":00+06:00"})}}>
@@ -49,8 +55,9 @@ export function Support(){
         <button type="button" disabled={busy} className="btn-secondary" onClick={()=>save("scribe/availability",{from:null,until:null})}>{t("সময়সীমা সরান","Clear window")}</button>
       </form>
     </details>}
-    {admin&&<details id="roster" className="glass-card p-5">
+    {admin&&<details open id="roster" className="glass-card p-5">
       <summary className="font-semibold">{t("শ্রুতিলেখক যাচাই ও তালিকা","Scribe verification and roster")}</summary>
+      {members.length===0&&<p className="py-3 text-sm text-[var(--color-text-muted)]">{t("তালিকায় এখনো কোনো শ্রুতিলিপিকার নেই।","No scribes on the roster yet.")}</p>}
       {members.map(m=>{
         const update=(active:boolean,verified:boolean)=>save("admin/scribes/"+m.id,{active,verified});
         return <div key={m.id} className="flex flex-wrap items-center gap-3 border-b border-[var(--color-border)] py-3">
@@ -60,7 +67,7 @@ export function Support(){
         </div>
       })}
     </details>}
-    <details id="reports" className="glass-card p-5">
+    <details open id="reports" className="glass-card p-5">
       <summary className="text-lg font-semibold">{t("মতামত ও অভিযোগ","Feedback and reports")} ({reports.filter(r=>r.status==="OPEN").length})</summary>
       <form className="my-4 grid gap-3" onSubmit={e=>{e.preventDefault();void save("reports",{category,description})}}>
         <label>{t("ধরন","Category")}<select value={category} onChange={e=>select(e.target.value)} className="input-field">
@@ -71,8 +78,9 @@ export function Support(){
         </label>
         <button className="btn-primary justify-self-start" disabled={busy||!description.trim()}>{t("জমা দিন","Submit")}</button>
       </form>
+      {reports.length===0&&<p className="border-t border-[var(--color-border)] py-3 text-sm text-[var(--color-text-muted)]">{t("এখনো কোনো মতামত বা অভিযোগ নেই।","No feedback or reports yet.")}</p>}
       {reports.map(r=><article key={r.id} className="border-t border-[var(--color-border)] py-3">
-        <strong>{r.category} · {r.status}</strong><p>{r.description}</p>
+        <strong>{r.category} · {r.status==="OPEN"?t("খোলা আছে","Open"):r.status==="RESOLVED"?t("সমাধান হয়েছে","Resolved"):r.status}</strong><p>{r.description}</p>
         {admin&&r.status==="OPEN"&&<button className="btn-secondary" disabled={busy} onClick={()=>save("admin/reports/"+r.id+"/resolve",{})}>{t("সমাধান হয়েছে","Mark resolved")}</button>}
       </article>)}
     </details>

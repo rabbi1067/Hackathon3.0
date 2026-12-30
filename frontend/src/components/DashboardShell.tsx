@@ -11,9 +11,10 @@ import {
   ClipboardCheck,
   Compass,
   Edit3,
-  FileText,
   Home,
   LayoutDashboard,
+  LifeBuoy,
+  LogIn,
   LogOut,
   Moon,
   PanelLeftClose,
@@ -52,6 +53,40 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
   const currentView = searchParams?.get("view") ?? "overview";
   const isAdmin = user?.role === "ADMIN";
   const isStaff = user?.role === "AUTHORITY" || user?.role === "ADMIN";
+  const linkClass = (active: boolean) =>
+    `flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold transition ${
+      active
+        ? "bg-[var(--color-brand-primary)] text-[var(--color-brand-primary-text)] shadow-sm"
+        : "text-[var(--color-sidebar-text)] hover:bg-[var(--color-sidebar-surface)] hover:text-white"
+    }`;
+  // Every signed-in role gets one clearly labelled home: its own dashboard.
+  const myDashboard =
+    user?.role === "SCRIBE"
+      ? { href: "/scribe", bn: "আমার ড্যাশবোর্ড (শ্রুতিলিপিকার)", en: "My Dashboard (Scribe)" }
+      : user?.role === "AUTHORITY"
+        ? { href: "/authority?view=overview", bn: "আমার ড্যাশবোর্ড (কর্তৃপক্ষ)", en: "My Dashboard (Authority)" }
+        : user?.role === "ADMIN"
+          ? { href: "/authority?view=overview", bn: "আমার ড্যাশবোর্ড (অ্যাডমিন)", en: "My Dashboard (Admin)" }
+          : { href: "/examinee", bn: "আমার ড্যাশবোর্ড (পরীক্ষার্থী)", en: "My Dashboard (Examinee)" };
+  const navLink = (href: string, label: string, Icon: typeof Home, active: boolean) => (
+    <Link
+      key={href + label}
+      href={href}
+      aria-label={label}
+      title={collapsed ? label : undefined}
+      aria-current={active ? "page" : undefined}
+      className={linkClass(active)}
+    >
+      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+      {!collapsed && <span>{label}</span>}
+    </Link>
+  );
+  const sectionLabel = (bn: string, en: string, first = false) =>
+    !collapsed ? (
+      <div className={`px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 ${first ? "pt-2" : "pt-3"}`}>
+        {isBn ? bn : en}
+      </div>
+    ) : null;
 
   useEffect(() => {
     const close = (e: MouseEvent) => {
@@ -84,12 +119,6 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
     router.push("/");
   };
 
-  const linkClass = (active: boolean) =>
-    `flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold transition ${
-      active
-        ? "bg-[var(--color-brand-primary)] text-[var(--color-brand-primary-text)] shadow-sm"
-        : "text-[var(--color-sidebar-text)] hover:bg-[var(--color-sidebar-surface)] hover:text-white"
-    }`;
 
   const initial = (user?.fullName?.[0] ?? user?.email?.[0] ?? "U").toUpperCase();
 
@@ -103,7 +132,7 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
         }`}
       >
         <div className="flex items-center justify-between border-b border-[var(--color-sidebar-border)] px-3.5 py-3.5">
-          <Link href="/" className="flex items-center gap-2.5 overflow-hidden">
+          <Link href="/" aria-label={isBn ? "শ্রুতিসাথী হোম" : "ShrutiSathi home"} title={collapsed ? (isBn ? "শ্রুতিসাথী হোম" : "ShrutiSathi home") : undefined} className="flex items-center gap-2.5 overflow-hidden">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0e5c45] text-[#f5b82e]">
               <ShieldCheck className="h-4 w-4" aria-hidden="true" />
             </span>
@@ -117,96 +146,59 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
             type="button"
             onClick={() => setCollapsed(!collapsed)}
             className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={collapsed ? (isBn ? "সাইডবার বড় করুন" : "Expand sidebar") : isBn ? "সাইডবার ছোট করুন" : "Collapse sidebar"}
           >
             {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
           </button>
         </div>
 
-        <nav className="mt-2 flex-1 space-y-0.5 px-2.5">
-          {isStaff && (
+        <nav aria-label={isBn ? "ড্যাশবোর্ড মেনু" : "Dashboard menu"} className="mt-2 flex-1 space-y-0.5 px-2.5">
+          {user ? (
             <>
-              {!collapsed && (
-                <div className="px-2 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                  {isBn ? "ওভারভিউ" : "Overview"}
-                </div>
-              )}
-              <Link href="/authority?view=overview" className={linkClass(pathname === "/authority" && currentView === "overview")}>
-                <LayoutDashboard className="h-4 w-4 shrink-0" />
-                {!collapsed && <span>{isBn ? "ওভারভিউ" : "Overview"}</span>}
-              </Link>
-              <Link href="/authority?view=analytics" className={linkClass(pathname === "/authority" && currentView === "analytics")}>
-                <BarChart3 className="h-4 w-4 shrink-0" />
-                {!collapsed && <span>{isBn ? "রিপোর্ট" : "Reports"}</span>}
-              </Link>
+              {sectionLabel("আমার অ্যাকাউন্ট", "My account", true)}
+              {navLink(myDashboard.href, isBn ? myDashboard.bn : myDashboard.en, LayoutDashboard,
+                pathname === myDashboard.href.split("?")[0] && (!isStaff || currentView === "overview"))}
+              {navLink("/profile", isBn ? "আমার প্রোফাইল" : "My Profile", UserCircle2, pathname === "/profile")}
+              {navLink("/settings", isBn ? "সেটিংস" : "Settings", Settings, pathname === "/settings")}
+              {navLink("/support", isBn ? "সহায়তা ও অভিযোগ" : "Support & Reports", LifeBuoy, pathname === "/support")}
+            </>
+          ) : (
+            <>
+              {sectionLabel("অ্যাকাউন্ট", "Account", true)}
+              {navLink("/login", isBn ? "লগইন করে ড্যাশবোর্ড খুলুন" : "Sign in to open your dashboard", LogIn, pathname === "/login")}
+              {navLink("/settings", isBn ? "সেটিংস" : "Settings", Settings, pathname === "/settings")}
             </>
           )}
 
-          {!collapsed && (
-            <div className={`px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500 ${isStaff ? "pt-3" : "pt-2"}`}>
-              {isBn ? "ওয়ার্কস্পেস" : "Workspace"}
-            </div>
-          )}
-          <Link href="/examinee" className={linkClass(pathname === "/examinee")}>
-            <FileText className="h-4 w-4 shrink-0" />
-            {!collapsed && <span>{isBn ? "পরীক্ষার্থী" : "Examinee"}</span>}
-          </Link>
-          <Link href="/scribe" className={linkClass(pathname === "/scribe")}>
-            <Users className="h-4 w-4 shrink-0" />
-            {!collapsed && <span>{isBn ? "শ্রুতিলিপিকার" : "Scribe"}</span>}
-          </Link>
-
           {isStaff && (
             <>
-              {!collapsed && (
-                <div className="px-2 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                  {isBn ? "অ্যাডমিন" : "Admin"}
-                </div>
-              )}
-              <Link href="/authority?view=review" className={linkClass(pathname === "/authority" && currentView === "review")}>
-                <ClipboardCheck className="h-4 w-4 shrink-0" />
-                {!collapsed && <span>{isBn ? "রিভিউ" : "Reviews"}</span>}
-              </Link>
-              {isAdmin && (
-                <>
-                  <Link href="/authority?view=requests" className={linkClass(pathname === "/authority" && currentView === "requests")}>
-                    <Edit3 className="h-4 w-4 shrink-0" />
-                    {!collapsed && <span>{isBn ? "রিকোয়েস্ট" : "Requests"}</span>}
-                  </Link>
-                  <Link href="/authority?view=users" className={linkClass(pathname === "/authority" && currentView === "users")}>
-                    <Users className="h-4 w-4 shrink-0" />
-                    {!collapsed && <span>{isBn ? "ইউজার" : "Users"}</span>}
-                  </Link>
-                </>
-              )}
-              <Link href="/authority?view=activity" className={linkClass(pathname === "/authority" && currentView === "activity")}>
-                <Activity className="h-4 w-4 shrink-0" />
-                {!collapsed && <span>{isBn ? "অ্যাক্টিভিটি লগ" : "Activity Log"}</span>}
-              </Link>
+              {sectionLabel("কর্তৃপক্ষ", "Authority")}
+              {navLink("/authority?view=analytics", isBn ? "রিপোর্ট" : "Reports", BarChart3, pathname === "/authority" && currentView === "analytics")}
+              {navLink("/authority?view=review", isBn ? "রিভিউ" : "Reviews", ClipboardCheck, pathname === "/authority" && currentView === "review")}
+              {isAdmin && navLink("/authority?view=requests", isBn ? "রিকোয়েস্ট" : "Requests", Edit3, pathname === "/authority" && currentView === "requests")}
+              {isAdmin && navLink("/authority?view=users", isBn ? "ইউজার" : "Users", Users, pathname === "/authority" && currentView === "users")}
+              {navLink("/authority?view=activity", isBn ? "অ্যাক্টিভিটি লগ" : "Activity Log", Activity, pathname === "/authority" && currentView === "activity")}
             </>
           )}
 
-          {!collapsed && (
-            <div className="px-2 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-              {isBn ? "সিস্টেম" : "System"}
-            </div>
-          )}
-          <Link href="/settings" className={linkClass(pathname === "/settings")}>
-            <Settings className="h-4 w-4 shrink-0" />
-            {!collapsed && <span>{isBn ? "সেটিংস" : "Settings"}</span>}
-          </Link>
-          <Link href="/roadmap" className={linkClass(pathname === "/roadmap")}>
-            <Compass className="h-4 w-4 shrink-0" />
-            {!collapsed && <span>{isBn ? "রোডম্যাপ" : "Roadmap"}</span>}
-          </Link>
-          <Link href="/docs" className={linkClass(pathname === "/docs")}>
-            <BookOpen className="h-4 w-4 shrink-0" />
-            {!collapsed && <span>{isBn ? "ডক্স" : "Docs"}</span>}
-          </Link>
+          {sectionLabel("আরও", "More")}
+          {navLink("/roadmap", isBn ? "রোডম্যাপ" : "Roadmap", Compass, pathname === "/roadmap")}
+          {navLink("/docs", isBn ? "ডক্স" : "Docs", BookOpen, pathname === "/docs")}
         </nav>
 
+        {user && !collapsed && (
+          <div className="mx-2.5 mt-4 flex items-center gap-2.5 rounded-xl bg-[var(--color-sidebar-surface)] px-3 py-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--color-brand-primary)] text-xs font-bold text-[var(--color-brand-primary-text)]">
+              {user.avatarUrl ? <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : initial}
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-xs font-bold text-white">{user.fullName}</span>
+              <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-400">{user.role}</span>
+            </span>
+          </div>
+        )}
         <div className="mt-4 border-t border-[var(--color-sidebar-border)] p-3">
-          <Link href="/" className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-300 hover:bg-white/10 hover:text-white">
+          <Link href="/" aria-label={isBn ? "হোম পেজ" : "Public site"} title={collapsed ? (isBn ? "হোম পেজ" : "Public site") : undefined} className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-300 hover:bg-white/10 hover:text-white">
             <Home className="h-4 w-4 shrink-0" />
             {!collapsed && <span>{isBn ? "হোম পেজ" : "Public Site"}</span>}
           </Link>
@@ -264,37 +256,31 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
                 <button
                   type="button"
                   onClick={() => { setNotifOpen(!notifOpen); setProfileOpen(false); }}
-                  aria-label="Notifications"
+                  aria-label={isBn ? "নোটিফিকেশন" : "Notifications"}
+                  aria-expanded={notifOpen}
                   className="relative inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] hover:border-[var(--color-brand-primary)]"
                 >
                   <Bell className="h-3.5 w-3.5" />
-                  <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[var(--color-brand-accent)]" />
                 </button>
                 {notifOpen && (
                   <div className="absolute right-0 top-10 z-50 w-72 rounded-2xl border border-[var(--color-border-strong)] bg-[var(--color-surface)] p-3 shadow-[var(--shadow-elevated)]">
-                    <div className="flex items-center justify-between border-b border-[var(--color-border)] pb-2 text-xs font-bold">
-                      <span>{isBn ? "নোটিফিকেশন" : "Notifications"}</span>
-                      <span className="status-badge status-success text-[10px]">Live</span>
+                    <div className="border-b border-[var(--color-border)] pb-2 text-xs font-bold">
+                      {isBn ? "নোটিফিকেশন" : "Notifications"}
                     </div>
-                    <ul className="mt-2 space-y-2 text-xs">
-                      <li className="rounded-xl bg-[var(--color-bg-elevated)] p-2.5">
-                        <div className="font-semibold text-[var(--color-text-primary)]">Policy 2025 Active</div>
-                        <div className="mt-0.5 text-[var(--color-text-muted)]">SSC max Class 8 &amp; extra time 15m/hr enabled.</div>
-                      </li>
-                      <li className="rounded-xl bg-[var(--color-bg-elevated)] p-2.5">
-                        <div className="font-semibold text-[var(--color-text-primary)]">Security Audit Active</div>
-                        <div className="mt-0.5 text-[var(--color-text-muted)]">RBAC-scoped activity logging with IP detection.</div>
-                      </li>
-                    </ul>
-                    {isStaff && (
-                      <Link
-                        href="/authority?view=activity"
-                        onClick={() => setNotifOpen(false)}
-                        className="mt-2.5 block rounded-xl bg-[var(--color-brand-primary)] py-1.5 text-center text-xs font-semibold text-[var(--color-brand-primary-text)]"
-                      >
-                        {isBn ? "অ্যাক্টিভিটি লগ দেখুন" : "Open Activity Log"}
-                      </Link>
-                    )}
+                    <p className="mt-2 rounded-xl bg-[var(--color-bg-elevated)] p-2.5 text-xs text-[var(--color-text-secondary)]">
+                      {isBn
+                        ? "এই ডেমো সেশনে নতুন কোনো নোটিফিকেশন নেই। আপডেট আপনার ড্যাশবোর্ডেই দেখা যাবে।"
+                        : "No new notifications in this demo session. Updates appear on your dashboard."}
+                    </p>
+                    <Link
+                      href={isStaff ? "/authority?view=activity" : myDashboard.href}
+                      onClick={() => setNotifOpen(false)}
+                      className="mt-2.5 block rounded-xl bg-[var(--color-brand-primary)] py-1.5 text-center text-xs font-semibold text-[var(--color-brand-primary-text)]"
+                    >
+                      {isStaff
+                        ? isBn ? "অ্যাক্টিভিটি লগ দেখুন" : "Open Activity Log"
+                        : isBn ? "আমার ড্যাশবোর্ড খুলুন" : "Open My Dashboard"}
+                    </Link>
                   </div>
                 )}
               </div>
@@ -338,6 +324,14 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
                         <Settings className="h-4 w-4 text-[var(--color-brand-primary)]" />
                         <span>{isBn ? "সেটিংস" : "Settings"}</span>
                       </Link>
+                      <Link href={myDashboard.href} role="menuitem" onClick={() => setProfileOpen(false)} className="flex items-center gap-2.5 rounded-xl px-3 py-2 hover:bg-[var(--color-surface-hover)]">
+                        <LayoutDashboard className="h-4 w-4 text-[var(--color-brand-primary)]" />
+                        <span>{isBn ? myDashboard.bn : myDashboard.en}</span>
+                      </Link>
+                      <Link href="/support" role="menuitem" onClick={() => setProfileOpen(false)} className="flex items-center gap-2.5 rounded-xl px-3 py-2 hover:bg-[var(--color-surface-hover)]">
+                        <LifeBuoy className="h-4 w-4 text-[var(--color-brand-primary)]" />
+                        <span>{isBn ? "সহায়তা ও অভিযোগ" : "Support & Reports"}</span>
+                      </Link>
                       <button type="button" role="menuitem" onClick={() => void handleLogout()} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[var(--color-danger)] hover:bg-[var(--color-danger-bg)]">
                         <LogOut className="h-4 w-4" />
                         <span>{isBn ? "সাইন আউট" : "Sign out"}</span>
@@ -353,20 +347,33 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
         {children}
       </div>
 
-      {/* Mobile Bottom Nav */}
-      <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-[var(--color-border)] bg-[var(--color-surface)]/95 px-2 py-2 shadow-lg backdrop-blur-md lg:hidden no-print">
-        <Link href="/examinee" className={`flex flex-col items-center gap-0.5 text-[10px] font-semibold ${pathname === "/examinee" ? "text-[var(--color-brand-primary)]" : "text-[var(--color-text-muted)]"}`}>
-          <FileText className="h-5 w-5" /><span>{isBn ? "পরীক্ষার্থী" : "Examinee"}</span>
-        </Link>
-        <Link href="/scribe" className={`flex flex-col items-center gap-0.5 text-[10px] font-semibold ${pathname === "/scribe" ? "text-[var(--color-brand-primary)]" : "text-[var(--color-text-muted)]"}`}>
-          <Users className="h-5 w-5" /><span>{isBn ? "স্রাইব" : "Scribe"}</span>
-        </Link>
-        <Link href="/authority" className={`flex flex-col items-center gap-0.5 text-[10px] font-semibold ${pathname === "/authority" ? "text-[var(--color-brand-primary)]" : "text-[var(--color-text-muted)]"}`}>
-          <LayoutDashboard className="h-5 w-5" /><span>{isBn ? "অ্যাডমিন" : "Admin"}</span>
-        </Link>
-        <Link href="/settings" className={`flex flex-col items-center gap-0.5 text-[10px] font-semibold ${pathname === "/settings" ? "text-[var(--color-brand-primary)]" : "text-[var(--color-text-muted)]"}`}>
-          <Settings className="h-5 w-5" /><span>{isBn ? "সেটিংস" : "Settings"}</span>
-        </Link>
+      {/* Mobile Bottom Nav: same account links as the sidebar, role-correct */}
+      <nav aria-label={isBn ? "মোবাইল মেনু" : "Mobile navigation"} className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-[var(--color-border)] bg-[var(--color-surface)]/95 px-2 py-2 shadow-lg backdrop-blur-md lg:hidden no-print">
+        {(user
+          ? [
+              { href: myDashboard.href, bn: "ড্যাশবোর্ড", en: "Dashboard", Icon: LayoutDashboard, active: pathname === myDashboard.href.split("?")[0] },
+              { href: "/profile", bn: "প্রোফাইল", en: "Profile", Icon: UserCircle2, active: pathname === "/profile" },
+              { href: "/support", bn: "সহায়তা", en: "Support", Icon: LifeBuoy, active: pathname === "/support" },
+              { href: "/settings", bn: "সেটিংস", en: "Settings", Icon: Settings, active: pathname === "/settings" },
+            ]
+          : [
+              { href: "/", bn: "হোম", en: "Home", Icon: Home, active: pathname === "/" },
+              { href: "/login", bn: "লগইন", en: "Sign in", Icon: LogIn, active: pathname === "/login" },
+              { href: "/docs", bn: "ডক্স", en: "Docs", Icon: BookOpen, active: pathname === "/docs" },
+              { href: "/settings", bn: "সেটিংস", en: "Settings", Icon: Settings, active: pathname === "/settings" },
+            ]
+        ).map(({ href, bn, en, Icon, active }) => (
+          <Link
+            key={href + en}
+            href={href}
+            aria-label={isBn ? bn : en}
+            aria-current={active ? "page" : undefined}
+            className={`flex min-h-12 min-w-14 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[10px] font-semibold ${active ? "text-[var(--color-brand-primary)]" : "text-[var(--color-text-muted)]"}`}
+          >
+            <Icon className="h-5 w-5" aria-hidden="true" />
+            <span>{isBn ? bn : en}</span>
+          </Link>
+        ))}
       </nav>
     </div>
   );
