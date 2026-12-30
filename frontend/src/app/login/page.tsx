@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowRight,
-  CheckCircle2,
   Eye,
   EyeOff,
   Lock,
@@ -130,44 +129,19 @@ export default function LoginPage() {
   return (
     <div className="mx-auto my-6 max-w-5xl">
       <div className="saas-card grid overflow-hidden lg:grid-cols-12">
-        {/* Balanced Brand Panel (Zero awkward image crop) */}
-        <aside className="flex flex-col justify-between gap-6 bg-[#0c1a17] p-6 text-[#f3f5ef] sm:p-8 lg:col-span-5">
-          <div className="space-y-4">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#86d8a6]/30 bg-[#86d8a6]/10 px-3 py-1 text-[11px] font-semibold text-[#86d8a6]">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              <span>SDG 10 • Target 10.2</span>
-            </div>
-            <h2 className="text-2xl font-bold leading-snug">
-              {t("পরীক্ষায় সমান সুযোগ, সবার অধিকার।", "Accessible exams, coordinated with care.")}
+        {/* Full-bleed Tall Image Panel with Minimal Overlay Text */}
+        <aside className="relative min-h-[260px] overflow-hidden bg-[#0c1a17] lg:col-span-5 lg:min-h-[540px]">
+          <img
+            src="/brand/exam.webp"
+            alt={t("পরীক্ষার্থী ও শ্রুতিলেখক", "Examinee and scribe")}
+            className="absolute inset-0 h-full w-full object-cover object-center"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#081310]/90 via-[#081310]/25 to-transparent" />
+          <div className="relative flex h-full flex-col justify-end p-6 sm:p-8">
+            <h2 className="text-xl font-bold leading-snug text-white sm:text-2xl">
+              {t("আপনার কথা, সাথীর কলম।", "Equal access to every exam.")}
             </h2>
-            <p className="text-xs leading-relaxed text-[#b5c6be]">
-              {t(
-                "নীতিমালা-সচেতন শ্রুতিলেখক নির্বাচন, ব্যাকআপ সুরক্ষা ও অডিটযোগ্য অনুমোদনের একীভূত প্ল্যাটফর্ম।",
-                "Policy-aware scribe matching, backup swap protection, safeguarding and auditable approvals."
-              )}
-            </p>
           </div>
-
-          <div className="overflow-hidden rounded-2xl border border-[#86d8a6]/20 bg-[#112420] p-1.5">
-            <img
-              src="/brand/exam.webp"
-              alt={t("পরীক্ষার্থী ও শ্রুতিলেখক", "Examinee and scribe collaborating on campus")}
-              className="aspect-[3/2] w-full rounded-xl object-cover"
-            />
-          </div>
-
-          <ul className="space-y-2 text-xs text-[#d4dfd9]">
-            {[
-              t("২০২৫ নীতিমালা ইঞ্জিন (SSC সর্বোচ্চ শ্রেণি ৮)", "Policy 2025 engine (SSC max Class 8)"),
-              t("রোল-ভিত্তিক সিকিউরিটি ও অডিট লগ", "RBAC security & audit trail"),
-              t("জিরো-PII জরুরি SOS লিংক", "Zero-PII emergency SOS link"),
-            ].map((item) => (
-              <li key={item} className="flex items-center gap-2">
-                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#86d8a6]" />
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
         </aside>
 
         {/* Form Panel */}
