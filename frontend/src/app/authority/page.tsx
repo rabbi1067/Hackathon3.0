@@ -4,8 +4,12 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import {
+  Activity,
+  Ban,
   Bell,
   CheckCircle2,
+  ClipboardCheck,
+  Download,
   Edit3,
   ExternalLink,
   Eye,
@@ -13,7 +17,9 @@ import {
   Lock,
   Search,
   ShieldAlert,
+  ShieldCheck,
   Trash2,
+  Users,
   XCircle,
 } from "lucide-react";
 import { useApp } from "@/shared/components/AppContext";
@@ -66,6 +72,7 @@ interface AdminUserDto {
   email: string;
   role: "EXAMINEE" | "SCRIBE" | "AUTHORITY" | "ADMIN";
   verified: boolean;
+  blocked: boolean;
   phoneMasked: string;
   demoAccount: boolean;
   createdAt: string;
@@ -77,25 +84,50 @@ function logDeepLink(l: AuditEntry): { href: string; label: string } {
   return { href: "/authority?view=review", label: "Review" };
 }
 
+function logCategory(action: string): "AUTH" | "ADMIN" | "REQUEST" | "DESTRUCTIVE" {
+  const a = action.toUpperCase();
+  if (a.includes("BLOCKED") || a.includes("DELETE") || a.includes("REJECT") || a.includes("WITHDRAW")) return "DESTRUCTIVE";
+  if (a.includes("LOGIN") || a.includes("LOGOUT") || a.includes("PASSWORD") || a.includes("AUTH") || a.includes("SIGN")) return "AUTH";
+  if (a.includes("REQUEST") || a.includes("MATCH") || a.includes("SCRIBE") || a.includes("CENTRE") || a.includes("SOS") || a.includes("CONSENT")) return "REQUEST";
+  return "ADMIN";
+}
+
+function logResourceLabel(resourceType: string): string {
+  if (resourceType === "User") return "Users";
+  if (resourceType === "ExaminationRequest") return "Requests";
+  if (resourceType === "ScribeMatch") return "Matches";
+  return resourceType || "System";
+}
+
+function actionBadgeClass(action: string): string {
+  if (action.includes("APPROVED") || action.includes("LOGIN") || action.includes("UNBLOCKED")) return "status-success";
+  if (action.includes("BLOCKED") || action.includes("DELETED") || action.includes("REJECTED") || action.includes("WITHDRAWN")) return "status-danger";
+  return "status-warning";
+}
+
 function AuthorityContent() {
   const searchParams = useSearchParams();
   const { lang, user, authLoading } = useApp();
   const { pushToast } = useToast();
   const isBn = lang === "bn";
   const isAdmin = user?.role === "ADMIN";
-  const rawView = searchParams?.get("view") ?? "review";
-  const view = isAdmin || rawView === "review" || rawView === "activity" ? rawView : "review";
+  const rawView = searchParams?.get("view") ?? "overview";
+  const view = isAdmin || ["overview", "analytics", "review", "activity"].includes(rawView) ? rawView : "overview";
 
   const [data, setData] = useState<AuthorityDashboardDto | null>(null);
   const [users, setUsers] = useState<AdminUserDto[]>([]);
   const [logs, setLogs] = useState<AuditEntry[]>([]);
-  const [logQuery, setLogQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [blindMode, setBlindMode] = useState(false);
 
+  const [logQuery, setLogQuery] = useState("");
+  const [logFilter, setLogFilter] = useState<"ALL" | "ADMIN" | "AUTH" | "REQUEST" | "DESTRUCTIVE">("ALL");
+  const [logActor, setLogActor] = useState<string>("ALL");
+  const [userQuery, setUserQuery] = useState("");
+  const [userFilter, setUserFilter] = useState<"ALL" | "EXAMINEE" | "SCRIBE" | "STAFF" | "BLOCKED">("ALL");
+
   const [decisionModal, setDecisionModal] = useState<{ matchId: string; decision: "APPROVED" | "REJECTED" } | null>(null);
   const [reason, setReason] = useState("Policy 2025 Class 8 qualification verified; safeguarding noted.");
-
   const [editingUser, setEditingUser] = useState<AdminUserDto | null>(null);
   const [editingReq, setEditingReq] = useState<{ id: string; status: string; centreName: string } | null>(null);
 
@@ -154,13 +186,31 @@ function AuthorityContent() {
     try {
       await apiRequest(`/api/v1/admin/users/${editingUser.id}`, {
         method: "PATCH",
-        body: JSON.stringify({ role: editingUser.role, verified: editingUser.verified }),
+        body: JSON.stringify({
+          fullName: editingUser.fullName,
+          phoneMasked: editingUser.phoneMasked,
+          role: editingUser.role,
+          verified: editingUser.verified,
+        }),
       });
-      pushToast("Role & verification updated (personal profile & email remain locked).", "success");
+      pushToast("User updated (email remains fixed).", "success");
       setEditingUser(null);
       await load();
     } catch (e) {
       pushToast(e instanceof ApiClientError ? e.message : "Update failed", "error");
+    }
+  };
+
+  const toggleBlock = async (u: AdminUserDto) => {
+    try {
+      await apiRequest(`/api/v1/admin/users/${u.id}/block`, {
+        method: "PATCH",
+        body: JSON.stringify({ blocked: !u.blocked }),
+      });
+      pushToast(u.blocked ? `Unblocked ${u.email}` : `Blocked ${u.email}`, u.blocked ? "success" : "warning");
+      await load();
+    } catch (e) {
+      pushToast(e instanceof ApiClientError ? e.message : "Block action failed", "error");
     }
   };
 
@@ -201,85 +251,256 @@ function AuthorityContent() {
     }
   };
 
-  const titles: Record<string, { bn: string; en: string; sub: string }> = {
-    review: { bn: "রিভিউ কিউ", en: "Review Queue", sub: "Human verification & Blind Review mode" },
-    users: { bn: "ইউজার ম্যানেজমেন্ট", en: "User Management", sub: "Governance only — email & personal profile are user-owned" },
-    requests: { bn: "আবেদন ম্যানেজমেন্ট", en: "Manage Requests", sub: "Update status/centre or remove demo records" },
-    activity: { bn: "অ্যাক্টিভিটি লগ", en: "Activity Log", sub: "Immutable audit trail with IP detection & deep links" },
+  const exportCsv = () => {
+    if (!data) return;
+    const rows = [
+      ["Exam", "Subject", "Centre", "Status", "ExtraTimeMin", "CentreNotified"].join(","),
+      ...data.requests.map((r) => [r.examName, r.subject, r.centreName, r.status, r.extraTimeMinutes, r.centreNotified].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")),
+    ].join("\n");
+    const blob = new Blob([rows], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "shrutisathi-report.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+    pushToast("Report exported as CSV.", "success");
   };
-  const currentTitle = titles[view] ?? titles.review;
+
+  const titles: Record<string, { bn: string; en: string; sub: string }> = {
+    overview: { bn: "এক্সিকিউটিভ ওভারভিউ", en: "Executive Overview", sub: "Real-time operations & pending action items" },
+    analytics: { bn: "রিপোর্ট ও অ্যানালিটিক্স", en: "Reports & Analytics", sub: "Request distribution, RBAC health & CSV export" },
+    review: { bn: "রিভিউ কিউ", en: "Review Queue", sub: "Human verification & Blind Review mode" },
+    users: { bn: "ইউজার ও RBAC", en: "User Directory & RBAC", sub: "Edit, block, verify & delete accounts (emails remain fixed)" },
+    requests: { bn: "ম্যানেজ রিকোয়েস্ট", en: "Manage Requests", sub: "Update status/centre or remove demo records" },
+    activity: { bn: "অ্যাক্টিভিটি ও সিকিউরিটি লগ", en: "Security & Activity Logs", sub: "Immutable audit trail with IP detection & deep links" },
+  };
+  const currentTitle = titles[view] ?? titles.overview;
 
   if (authLoading || loading) {
-    return (
-      <DashboardShell title={isBn ? currentTitle.bn : currentTitle.en}>
-        <DashboardSkeleton />
-      </DashboardShell>
-    );
+    return <DashboardShell title={isBn ? currentTitle.bn : currentTitle.en}><DashboardSkeleton /></DashboardShell>;
   }
 
   if (!user || (user.role !== "AUTHORITY" && user.role !== "ADMIN")) {
     return (
-      <DashboardShell title="Authority Console">
+      <DashboardShell title="Executive Console">
         <div className="saas-card mx-auto max-w-md p-10 text-center">
           <ShieldAlert className="mx-auto h-10 w-10 text-[var(--color-warning)]" />
-          <h2 className="mt-4 text-xl font-bold">{isBn ? "অ্যাডমিন / কর্তৃপক্ষ অ্যাক্সেস প্রয়োজন" : "Authority / Admin Required"}</h2>
+          <h2 className="mt-4 text-xl font-bold">Authority / Admin Access Required</h2>
           <Link href="/login" className="btn-primary mt-6">Sign in</Link>
         </div>
       </DashboardShell>
     );
   }
 
-  const filteredLogs = logs.filter((l) => {
-    const q = logQuery.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      l.action.toLowerCase().includes(q) ||
-      l.actorEmail.toLowerCase().includes(q) ||
-      l.details.toLowerCase().includes(q) ||
-      (l.ipAddress ?? "").toLowerCase().includes(q)
-    );
+  const totalReq = Math.max(1, data?.summary.totalRequests ?? 1);
+  const approvedPct = Math.round(((data?.summary.approved ?? 0) / totalReq) * 100);
+  const pendingPct = Math.round(((data?.summary.pendingReview ?? 0) / totalReq) * 100);
+  const strokeDash = 2 * Math.PI * 42;
+  const approvedDash = (approvedPct / 100) * strokeDash;
+
+  const examineeCount = users.filter((u) => u.role === "EXAMINEE").length;
+  const scribeCount = users.filter((u) => u.role === "SCRIBE").length;
+  const staffCount = users.filter((u) => u.role === "AUTHORITY" || u.role === "ADMIN").length;
+  const blockedCount = users.filter((u) => u.blocked).length;
+
+  const filteredUsers = users.filter((u) => {
+    const q = userQuery.trim().toLowerCase();
+    const matchesQ = !q || u.fullName.toLowerCase().includes(q) || u.email.toLowerCase().includes(q);
+    if (!matchesQ) return false;
+    if (userFilter === "EXAMINEE") return u.role === "EXAMINEE";
+    if (userFilter === "SCRIBE") return u.role === "SCRIBE";
+    if (userFilter === "STAFF") return u.role === "AUTHORITY" || u.role === "ADMIN";
+    if (userFilter === "BLOCKED") return u.blocked;
+    return true;
   });
 
-  const total = Math.max(1, data?.summary.totalRequests ?? 1);
-  const approvedPct = Math.round(((data?.summary.approved ?? 0) / total) * 100);
-  const pendingPct = Math.round(((data?.summary.pendingReview ?? 0) / total) * 100);
+  const logActors = Array.from(new Set(logs.map((l) => l.actorEmail))).sort();
+  const signInCount = logs.filter((l) => logCategory(l.action) === "AUTH").length;
+  const destructiveCount = logs.filter((l) => logCategory(l.action) === "DESTRUCTIVE").length;
+  const adminActionCount = logs.filter((l) => logCategory(l.action) === "ADMIN").length;
+  const requestActionCount = logs.filter((l) => logCategory(l.action) === "REQUEST").length;
+  const changesCount = logs.filter((l) => l.action.includes("UPDATE") || l.action.includes("APPROV") || l.action.includes("CREAT") || l.action.includes("NOTIF")).length;
+
+  const filteredLogs = logs.filter((l) => {
+    if (logActor !== "ALL" && l.actorEmail !== logActor) return false;
+    if (logFilter !== "ALL" && logCategory(l.action) !== logFilter) return false;
+    const q = logQuery.trim().toLowerCase();
+    return !q || l.action.toLowerCase().includes(q) || l.actorEmail.toLowerCase().includes(q) || l.details.toLowerCase().includes(q) || (l.ipAddress ?? "").toLowerCase().includes(q);
+  });
+
+  const exportLogsCsv = () => {
+    const rows = [
+      ["Time", "Actor", "Action", "ResourceType", "Details", "IPAddress"].join(","),
+      ...filteredLogs.map((l) =>
+        [new Date(l.createdAt).toISOString(), l.actorEmail, l.action, l.resourceType, l.details, l.ipAddress ?? "internal"]
+          .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+          .join(","),
+      ),
+    ].join("\n");
+    const blob = new Blob([rows], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "shrutisathi-activity-log.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+    pushToast("Activity log exported as CSV.", "success");
+  };
+
+  const actorRoleMap = new Map(users.map((u) => [u.email, u.role]));
 
   return (
-    <DashboardShell
-      title={isBn ? currentTitle.bn : currentTitle.en}
-      subtitle={currentTitle.sub}
-    >
+    <DashboardShell title={isBn ? currentTitle.bn : currentTitle.en} subtitle={currentTitle.sub}>
       {data && (
         <div className="space-y-6">
-          {/* Calm KPI Summary Row */}
+          {/* Action Banner on Overview */}
+          {view === "overview" && data.summary.pendingReview > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] px-5 py-3.5">
+              <div className="flex items-center gap-3 text-sm">
+                <ShieldAlert className="h-5 w-5 shrink-0 text-[var(--color-warning)]" />
+                <span>
+                  <strong>{data.summary.pendingReview} action item(s)</strong> awaiting authority review.
+                </span>
+              </div>
+              <Link href="/authority?view=review" className="btn-primary px-4 py-1.5 text-xs">
+                Review Queue ({data.summary.pendingReview})
+              </Link>
+            </div>
+          )}
+
+          {/* Global KPI Row */}
           <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <div className="saas-card p-5">
-              <div className="text-xs font-medium text-[var(--color-text-muted)]">Total Requests</div>
+              <div className="text-xs font-medium uppercase text-[var(--color-text-muted)]">Total Requests</div>
               <div className="mt-2 text-3xl font-bold">{data.summary.totalRequests}</div>
             </div>
             <div className="saas-card p-5">
-              <div className="text-xs font-medium text-[var(--color-text-muted)]">Pending Review</div>
+              <div className="text-xs font-medium uppercase text-[var(--color-text-muted)]">Pending Review</div>
               <div className="mt-2 text-3xl font-bold text-[var(--color-warning)]">{data.summary.pendingReview}</div>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--color-bg-elevated)]">
-                <div className="h-full bg-[var(--color-warning)]" style={{ width: `${pendingPct}%` }} />
-              </div>
             </div>
             <div className="saas-card p-5">
-              <div className="text-xs font-medium text-[var(--color-text-muted)]">Approved</div>
+              <div className="text-xs font-medium uppercase text-[var(--color-text-muted)]">Approved</div>
               <div className="mt-2 text-3xl font-bold text-[var(--color-success)]">{data.summary.approved}</div>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--color-bg-elevated)]">
-                <div className="h-full bg-[var(--color-success)]" style={{ width: `${approvedPct}%` }} />
-              </div>
             </div>
             <div className="saas-card p-5">
-              <div className="text-xs font-medium text-[var(--color-text-muted)]">{isAdmin ? "Accounts" : "Centres Notified"}</div>
+              <div className="text-xs font-medium uppercase text-[var(--color-text-muted)]">{isAdmin ? "Accounts / Blocked" : "Centres Notified"}</div>
               <div className="mt-2 text-3xl font-bold text-[var(--color-brand-primary)]">
-                {isAdmin ? users.length : data.summary.centresNotified}
+                {isAdmin ? `${users.length}` : data.summary.centresNotified}
+                {isAdmin && blockedCount > 0 && <span className="ml-2 text-xs text-[var(--color-danger)]">({blockedCount} blocked)</span>}
               </div>
             </div>
           </section>
 
-          {/* VIEW 1: Review Queue */}
+          {/* VIEW: OVERVIEW */}
+          {view === "overview" && (
+            <div className="grid gap-6 lg:grid-cols-12">
+              <section className="saas-card p-6 lg:col-span-7">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-base font-bold">Quick Actions Hub</h2>
+                  <span className="status-badge status-success">{isAdmin ? "SUPER ADMIN" : "AUTHORITY"}</span>
+                </div>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <Link href="/authority?view=review" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4 transition hover:border-[var(--color-brand-primary)]">
+                    <ClipboardCheck className="h-5 w-5 text-[var(--color-brand-primary)]" />
+                    <div className="mt-2 font-bold text-sm">Review Queue</div>
+                    <div className="text-xs text-[var(--color-text-muted)]">Approve or reject nominations</div>
+                  </Link>
+                  <Link href="/authority?view=analytics" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4 transition hover:border-[var(--color-brand-primary)]">
+                    <ShieldCheck className="h-5 w-5 text-[var(--color-brand-accent)]" />
+                    <div className="mt-2 font-bold text-sm">Reports &amp; Analytics</div>
+                    <div className="text-xs text-[var(--color-text-muted)]">Charts &amp; CSV export</div>
+                  </Link>
+                  {isAdmin && (
+                    <Link href="/authority?view=users" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4 transition hover:border-[var(--color-brand-primary)]">
+                      <Users className="h-5 w-5 text-[var(--color-brand-primary)]" />
+                      <div className="mt-2 font-bold text-sm">Users &amp; RBAC</div>
+                      <div className="text-xs text-[var(--color-text-muted)]">Edit, block or delete accounts</div>
+                    </Link>
+                  )}
+                  <Link href="/authority?view=activity" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4 transition hover:border-[var(--color-brand-primary)]">
+                    <Activity className="h-5 w-5 text-[var(--color-brand-accent)]" />
+                    <div className="mt-2 font-bold text-sm">Activity Log</div>
+                    <div className="text-xs text-[var(--color-text-muted)]">IP-tracked audit trail</div>
+                  </Link>
+                </div>
+              </section>
+
+              <section className="saas-card p-6 lg:col-span-5">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-base font-bold">Recent Activity</h2>
+                  <Link href="/authority?view=activity" className="text-link text-xs">View all →</Link>
+                </div>
+                <ul className="mt-4 space-y-2.5">
+                  {logs.slice(0, 5).map((l) => (
+                    <li key={l.id} className="flex items-start justify-between gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-3 text-xs">
+                      <div className="min-w-0">
+                        <span className={`status-badge ${actionBadgeClass(l.action)} text-[10px]`}>{l.action}</span>
+                        <div className="mt-1 truncate text-[var(--color-text-secondary)]">{l.actorEmail}</div>
+                      </div>
+                      <span className="shrink-0 font-mono text-[10px] text-[var(--color-text-muted)]">{l.ipAddress ?? "internal"}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </div>
+          )}
+
+          {/* VIEW: REPORTS & ANALYTICS */}
+          {view === "analytics" && (
+            <div className="space-y-6">
+              <div className="flex justify-end">
+                <button type="button" onClick={exportCsv} className="btn-primary text-xs">
+                  <Download className="h-4 w-4" /> Export CSV Report
+                </button>
+              </div>
+              <div className="grid gap-6 lg:grid-cols-12">
+                {/* Donut Chart */}
+                <section className="saas-card flex flex-col items-center justify-center p-6 lg:col-span-5">
+                  <h2 className="self-start text-base font-bold">Request Approval Share</h2>
+                  <svg viewBox="0 0 110 110" className="mt-4 h-44 w-44 -rotate-90" aria-label="Approval donut chart">
+                    <circle cx="55" cy="55" r="42" fill="none" stroke="var(--color-bg-elevated)" strokeWidth="14" />
+                    <circle
+                      cx="55" cy="55" r="42" fill="none"
+                      stroke="var(--color-success)" strokeWidth="14"
+                      strokeDasharray={`${approvedDash} ${strokeDash}`}
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                  <div className="mt-3 flex gap-4 text-xs font-semibold">
+                    <span className="text-[var(--color-success)]">Approved: {approvedPct}%</span>
+                    <span className="text-[var(--color-warning)]">Pending: {pendingPct}%</span>
+                  </div>
+                </section>
+
+                {/* Role Distribution Bars */}
+                <section className="saas-card space-y-5 p-6 lg:col-span-7">
+                  <h2 className="text-base font-bold">User &amp; Role Distribution</h2>
+                  {[
+                    { label: "Examinees", count: examineeCount, color: "bg-[var(--color-brand-primary)]" },
+                    { label: "Scribes (Verified Pool)", count: scribeCount, color: "bg-[var(--color-brand-secondary)]" },
+                    { label: "Authority & Admins", count: staffCount, color: "bg-[var(--color-brand-accent)]" },
+                    { label: "Blocked Accounts", count: blockedCount, color: "bg-[var(--color-danger)]" },
+                  ].map((row) => {
+                    const pct = users.length > 0 ? Math.round((row.count / users.length) * 100) : 0;
+                    return (
+                      <div key={row.label}>
+                        <div className="flex justify-between text-xs font-semibold">
+                          <span>{row.label}</span>
+                          <span>{row.count} ({pct}%)</span>
+                        </div>
+                        <div className="mt-1.5 h-3 overflow-hidden rounded-full bg-[var(--color-bg-elevated)]">
+                          <div className={`h-full rounded-full ${row.color}`} style={{ width: `${Math.max(pct, row.count > 0 ? 6 : 0)}%` }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </section>
+              </div>
+            </div>
+          )}
+
+          {/* VIEW: REVIEW QUEUE */}
           {view === "review" && (
             <div className="space-y-4">
               <div className="flex justify-end">
@@ -328,45 +549,89 @@ function AuthorityContent() {
             </div>
           )}
 
-          {/* VIEW 2: User Management (Super Admin: Governance Only) */}
+          {/* VIEW: USERS & RBAC (NoteLagbe-style Search + Chips + Edit/Block/Delete) */}
           {view === "users" && isAdmin && (
-            <div className="saas-card overflow-x-auto">
-              <table className="w-full min-w-[680px] text-left text-sm">
-                <thead className="border-b border-[var(--color-border)] bg-[var(--color-bg-elevated)] text-xs uppercase text-[var(--color-text-muted)]">
-                  <tr>
-                    <th className="px-4 py-3">Member (Self-Owned)</th>
-                    <th className="px-4 py-3">Fixed Email</th>
-                    <th className="px-4 py-3">Role</th>
-                    <th className="px-4 py-3">Verified</th>
-                    <th className="px-4 py-3 text-right">Governance</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--color-border)]">
-                  {users.map((u) => (
-                    <tr key={u.id} className="hover:bg-[var(--color-surface-hover)]">
-                      <td className="px-4 py-3 font-semibold">{u.fullName}</td>
-                      <td className="px-4 py-3 text-xs text-[var(--color-text-secondary)]">
-                        <Lock className="mr-1 inline h-3 w-3 opacity-70" />
-                        {u.email}
-                      </td>
-                      <td className="px-4 py-3"><span className="status-badge status-success">{u.role}</span></td>
-                      <td className="px-4 py-3 text-xs">{u.verified ? "Yes" : "Pending"}</td>
-                      <td className="px-4 py-3 text-right">
-                        <button type="button" onClick={() => setEditingUser({ ...u })} className="btn-secondary mr-1.5 px-2.5 py-1 text-xs">
-                          <Edit3 className="h-3.5 w-3.5" /> Role
-                        </button>
-                        <button type="button" disabled={u.id === user.id} onClick={() => void deleteUser(u.id, u.email)} className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--color-danger)] disabled:opacity-40">
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </td>
-                    </tr>
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="relative w-full max-w-sm">
+                  <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[var(--color-text-muted)]" />
+                  <input value={userQuery} onChange={(e) => setUserQuery(e.target.value)} placeholder="Search by name or email..." className="input-field pl-10 text-sm" />
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(["ALL", "EXAMINEE", "SCRIBE", "STAFF", "BLOCKED"] as const).map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setUserFilter(f)}
+                      className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                        userFilter === f ? "bg-[var(--color-brand-primary)] text-[var(--color-brand-primary-text)]" : "border border-[var(--color-border-strong)] bg-[var(--color-surface)] text-[var(--color-text-secondary)]"
+                      }`}
+                    >
+                      {f}
+                    </button>
                   ))}
-                </tbody>
-              </table>
+                </div>
+              </div>
+
+              <div className="saas-card overflow-x-auto">
+                <table className="w-full min-w-[760px] text-left text-sm">
+                  <thead className="border-b border-[var(--color-border)] bg-[var(--color-bg-elevated)] text-xs uppercase text-[var(--color-text-muted)]">
+                    <tr>
+                      <th className="px-4 py-3">User Account</th>
+                      <th className="px-4 py-3">Fixed Email</th>
+                      <th className="px-4 py-3">Role</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--color-border)]">
+                    {filteredUsers.map((u) => (
+                      <tr key={u.id} className="hover:bg-[var(--color-surface-hover)]">
+                        <td className="px-4 py-3">
+                          <div className="font-semibold">{u.fullName}</div>
+                          <div className="text-xs text-[var(--color-text-muted)]">{u.phoneMasked}</div>
+                        </td>
+                        <td className="px-4 py-3 text-xs text-[var(--color-text-secondary)]">
+                          <Lock className="mr-1 inline h-3 w-3 opacity-70" />{u.email}
+                        </td>
+                        <td className="px-4 py-3"><span className="status-badge status-success">{u.role}</span></td>
+                        <td className="px-4 py-3">
+                          <span className={`status-badge ${u.blocked ? "status-danger" : u.verified ? "status-success" : "status-warning"}`}>
+                            {u.blocked ? "Blocked" : u.verified ? "Active" : "Pending"}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <button type="button" onClick={() => setEditingUser({ ...u })} title="Edit user" className="btn-secondary mr-1.5 px-2.5 py-1 text-xs">
+                            <Edit3 className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={u.id === user.id}
+                            onClick={() => void toggleBlock(u)}
+                            title={u.blocked ? "Unblock user" : "Block user"}
+                            className="btn-secondary mr-1.5 px-2.5 py-1 text-xs text-[var(--color-warning)] disabled:opacity-40"
+                          >
+                            <Ban className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={u.id === user.id}
+                            onClick={() => void deleteUser(u.id, u.email)}
+                            title="Delete user"
+                            className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--color-danger)] disabled:opacity-40"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
 
-          {/* VIEW 3: Request Management */}
+          {/* VIEW: MANAGE REQUESTS */}
           {view === "requests" && isAdmin && (
             <div className="saas-card overflow-x-auto">
               <table className="w-full min-w-[680px] text-left text-sm">
@@ -399,53 +664,163 @@ function AuthorityContent() {
             </div>
           )}
 
-          {/* VIEW 4: Searchable Activity Log with IP Detection & Deep Links */}
+          {/* VIEW: MODERN ACTIVITY LOG */}
           {view === "activity" && (
             <div className="space-y-4">
-              <div className="relative max-w-sm">
-                <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[var(--color-text-muted)]" />
-                <input
-                  value={logQuery}
-                  onChange={(e) => setLogQuery(e.target.value)}
-                  placeholder="Search action, user, or IP..."
-                  className="input-field pl-10 text-sm"
-                />
+              {/* 4 KPI Summary Cards */}
+              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                <div className="saas-card border-[var(--color-success-border)] bg-[var(--color-success-bg)] p-5">
+                  <div className="flex items-center justify-between text-xs font-semibold text-[var(--color-text-secondary)]">
+                    <span>Total events</span>
+                    <Activity className="h-4 w-4 text-[var(--color-success)]" />
+                  </div>
+                  <div className="mt-2 text-3xl font-bold text-[var(--color-success)]">{logs.length}</div>
+                </div>
+                <div className="saas-card p-5">
+                  <div className="flex items-center justify-between text-xs font-semibold text-[var(--color-text-secondary)]">
+                    <span>Sign-ins</span>
+                    <ShieldCheck className="h-4 w-4 text-[var(--color-brand-primary)]" />
+                  </div>
+                  <div className="mt-2 text-3xl font-bold text-[var(--color-brand-primary)]">{signInCount}</div>
+                </div>
+                <div className="saas-card p-5">
+                  <div className="flex items-center justify-between text-xs font-semibold text-[var(--color-text-secondary)]">
+                    <span>Changes</span>
+                    <Edit3 className="h-4 w-4 text-[var(--color-brand-accent)]" />
+                  </div>
+                  <div className="mt-2 text-3xl font-bold">{changesCount}</div>
+                </div>
+                <div className="saas-card border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] p-5">
+                  <div className="flex items-center justify-between text-xs font-semibold text-[var(--color-text-secondary)]">
+                    <span>Deletes &amp; blocks</span>
+                    <Ban className="h-4 w-4 text-[var(--color-danger)]" />
+                  </div>
+                  <div className="mt-2 text-3xl font-bold text-[var(--color-danger)]">{destructiveCount}</div>
+                </div>
               </div>
+
+              {/* Filter Toolbar */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-1 flex-wrap items-center gap-2.5">
+                  <div className="relative w-full min-w-[220px] max-w-sm">
+                    <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[var(--color-text-muted)]" />
+                    <input
+                      value={logQuery}
+                      onChange={(e) => setLogQuery(e.target.value)}
+                      placeholder="Search action, user, details, or IP..."
+                      className="input-field pl-10 text-sm"
+                    />
+                  </div>
+                  <select
+                    value={logActor}
+                    onChange={(e) => setLogActor(e.target.value)}
+                    aria-label="Filter by user"
+                    className="input-field w-auto min-w-[180px] text-xs"
+                  >
+                    <option value="ALL">All users</option>
+                    {logActors.map((email) => (
+                      <option key={email} value={email}>{email}</option>
+                    ))}
+                  </select>
+                </div>
+                <button type="button" onClick={exportLogsCsv} className="btn-secondary px-3.5 py-2 text-xs">
+                  <Download className="h-3.5 w-3.5" /> Export CSV
+                </button>
+              </div>
+
+              {/* Filter Chips */}
+              <div className="flex flex-wrap gap-2">
+                {([
+                  { id: "ALL", label: "All Activity", count: logs.length },
+                  { id: "ADMIN", label: "Admin Actions", count: adminActionCount },
+                  { id: "AUTH", label: "Sign-ins & Security", count: signInCount },
+                  { id: "REQUEST", label: "Requests & Matches", count: requestActionCount },
+                  { id: "DESTRUCTIVE", label: "Deletes & Blocks", count: destructiveCount },
+                ] as const).map((chip) => (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    onClick={() => setLogFilter(chip.id)}
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                      logFilter === chip.id
+                        ? "bg-[var(--color-brand-primary)] text-[var(--color-brand-primary-text)]"
+                        : "border border-[var(--color-border-strong)] bg-[var(--color-surface)] text-[var(--color-text-secondary)] hover:border-[var(--color-brand-primary)]"
+                    }`}
+                  >
+                    {chip.label} <span className="ml-1 opacity-75">{chip.count}</span>
+                  </button>
+                ))}
+              </div>
+
+              {/* Append-only notice */}
+              <div className="flex items-center gap-2 text-xs text-[var(--color-text-muted)]">
+                <Lock className="h-3.5 w-3.5 text-[var(--color-brand-accent)]" />
+                <span>Append-only log · Click Open to jump to the target view.</span>
+              </div>
+
+              {/* Table */}
               <div className="saas-card overflow-x-auto">
-                <table className="w-full min-w-[780px] text-left text-xs">
-                  <thead className="border-b border-[var(--color-border)] bg-[var(--color-bg-elevated)] uppercase text-[var(--color-text-muted)]">
+                <table className="w-full min-w-[820px] text-left text-xs">
+                  <thead className="border-b border-[var(--color-border)] bg-[var(--color-bg-elevated)] text-[11px] uppercase tracking-wider text-[var(--color-text-muted)]">
                     <tr>
-                      <th className="px-4 py-3">Action</th>
-                      <th className="px-4 py-3">Actor</th>
-                      <th className="px-4 py-3">IP Address</th>
-                      <th className="px-4 py-3">Details</th>
-                      <th className="px-4 py-3">Open</th>
                       <th className="px-4 py-3">Time</th>
+                      <th className="px-4 py-3">User</th>
+                      <th className="px-4 py-3">Action</th>
+                      <th className="px-4 py-3">Target / Details</th>
+                      <th className="px-4 py-3">IP Address</th>
+                      <th className="px-4 py-3 text-right">Open</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--color-border)]">
-                    {filteredLogs.map((l) => {
-                      const target = logDeepLink(l);
-                      return (
-                        <tr key={l.id} className="hover:bg-[var(--color-surface-hover)]">
-                          <td className="px-4 py-3 font-bold text-[var(--color-brand-primary)]">{l.action}</td>
-                          <td className="px-4 py-3">{l.actorEmail}</td>
-                          <td className="px-4 py-3 font-mono text-[11px] text-[var(--color-text-secondary)]">
-                            {l.ipAddress ?? "internal"}
-                          </td>
-                          <td className="px-4 py-3 text-[var(--color-text-secondary)]">{l.details}</td>
-                          <td className="px-4 py-3">
-                            <Link href={target.href} className="inline-flex items-center gap-1 font-semibold text-[var(--color-brand-primary)] underline">
-                              <span>{target.label}</span>
-                              <ExternalLink className="h-3 w-3" />
-                            </Link>
-                          </td>
-                          <td className="px-4 py-3 whitespace-nowrap text-[var(--color-text-muted)]">
-                            {new Date(l.createdAt).toLocaleString()}
-                          </td>
-                        </tr>
-                      );
-                    })}
+                    {filteredLogs.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="px-4 py-10 text-center text-sm text-[var(--color-text-muted)]">
+                          No activity events match the selected filters.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredLogs.map((l) => {
+                        const target = logDeepLink(l);
+                        const role = actorRoleMap.get(l.actorEmail);
+                        const dt = new Date(l.createdAt);
+                        return (
+                          <tr key={l.id} className="transition hover:bg-[var(--color-surface-hover)]">
+                            <td className="whitespace-nowrap px-4 py-3.5">
+                              <div className="font-semibold text-[var(--color-text-primary)]">{dt.toLocaleDateString()}</div>
+                              <div className="text-[11px] text-[var(--color-text-muted)]">
+                                {dt.toLocaleTimeString()} · #{l.id.slice(0, 8)}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3.5">
+                              <div className="font-semibold text-[var(--color-text-primary)]">{l.actorEmail}</div>
+                              {role && (
+                                <span className="mt-1 inline-block rounded-full bg-[var(--color-bg-elevated)] px-2 py-0.5 text-[10px] font-semibold text-[var(--color-text-secondary)]">
+                                  {role}
+                                </span>
+                              )}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3.5">
+                              <span className={`status-badge ${actionBadgeClass(l.action)} mr-1.5 text-[10px]`}>
+                                {logResourceLabel(l.resourceType)}
+                              </span>
+                              <span className="font-semibold text-[var(--color-text-primary)]">{l.action}</span>
+                            </td>
+                            <td className="max-w-[280px] px-4 py-3.5 text-[var(--color-text-secondary)]">
+                              <span className="line-clamp-2">{l.details}</span>
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3.5 font-mono text-[11px] text-[var(--color-text-secondary)]">
+                              {l.ipAddress ?? "internal"}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3.5 text-right">
+                              <Link href={target.href} className="btn-secondary inline-flex items-center gap-1 px-2.5 py-1 text-[11px]">
+                                <span>{target.label}</span>
+                                <ExternalLink className="h-3 w-3" />
+                              </Link>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -468,17 +843,22 @@ function AuthorityContent() {
         </div>
       )}
 
-      {/* Governance-Only User Modal (Email & Name strictly read-only) */}
+      {/* Full Edit User Modal (Email strictly immutable) */}
       {editingUser && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <div className="saas-card w-full max-w-md space-y-3 p-6">
-            <h3 className="text-lg font-bold">Manage Role &amp; Verification</h3>
-            <p className="text-xs text-[var(--color-text-muted)]">
-              Personal profile name, photo &amp; email are owned by the member and cannot be modified by Super Admin.
-            </p>
+            <h3 className="text-lg font-bold">Edit User Account</h3>
             <label className="block text-xs font-semibold">
-              Member (Read-only)
-              <input disabled readOnly value={`${editingUser.fullName} (${editingUser.email})`} className="input-field mt-1 opacity-60" />
+              Fixed Email (immutable)
+              <input disabled readOnly value={editingUser.email} className="input-field mt-1 opacity-60" />
+            </label>
+            <label className="block text-xs font-semibold">
+              Full Name
+              <input value={editingUser.fullName} onChange={(e) => setEditingUser({ ...editingUser, fullName: e.target.value })} className="input-field mt-1" />
+            </label>
+            <label className="block text-xs font-semibold">
+              Phone (masked)
+              <input value={editingUser.phoneMasked} onChange={(e) => setEditingUser({ ...editingUser, phoneMasked: e.target.value })} className="input-field mt-1" />
             </label>
             <label className="block text-xs font-semibold">
               Role
@@ -495,7 +875,7 @@ function AuthorityContent() {
             </label>
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setEditingUser(null)} className="btn-secondary text-xs">Cancel</button>
-              <button type="button" onClick={() => void saveUser()} className="btn-primary text-xs">Save Governance</button>
+              <button type="button" onClick={() => void saveUser()} className="btn-primary text-xs">Save User</button>
             </div>
           </div>
         </div>

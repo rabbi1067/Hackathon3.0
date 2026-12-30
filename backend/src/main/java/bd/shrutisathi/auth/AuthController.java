@@ -45,6 +45,10 @@ public class AuthController {
         if (!passwordEncoder.matches(body.password(), user.getPasswordHash())) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", "Invalid email or password.");
         }
+        if (user.isBlocked()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_BLOCKED",
+                    "This account has been suspended by the administrator.");
+        }
 
         // Regenerate session ID on login to prevent session fixation.
         HttpSession existing = request.getSession(false);

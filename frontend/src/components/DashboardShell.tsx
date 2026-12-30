@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
 import {
   Activity,
+  BarChart3,
   BookOpen,
   ClipboardCheck,
   Compass,
@@ -17,6 +18,7 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  Settings,
   ShieldCheck,
   Sun,
   UserCircle2,
@@ -38,10 +40,28 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
   const router = useRouter();
   const { user, lang, setLang, theme, setTheme, fontScale, setFontScale, logout } = useApp();
   const [collapsed, setCollapsed] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
   const isBn = lang === "bn";
-  const currentView = searchParams?.get("view") ?? "review";
+  const currentView = searchParams?.get("view") ?? "overview";
   const isAdmin = user?.role === "ADMIN";
   const isStaff = user?.role === "AUTHORITY" || user?.role === "ADMIN";
+
+  useEffect(() => {
+    const close = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setProfileOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setProfileOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", esc);
+    };
+  }, []);
 
   const cycleTheme = () => {
     if (theme === "dark") setTheme("high-contrast");
@@ -50,6 +70,7 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
   };
 
   const handleLogout = async () => {
+    setProfileOpen(false);
     await logout();
     router.push("/");
   };
@@ -65,11 +86,11 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
 
   return (
     <div className="flex min-h-[calc(100vh-1rem)] gap-4 pb-20 lg:pb-6">
-      {/* Structured SaaS Sidebar (MealMate / Osen inspired) */}
+      {/* Structured Executive Sidebar */}
       <aside
         aria-label={isBn ? "ড্যাশবোর্ড সাইডবার" : "Dashboard sidebar"}
         className={`sticky top-3 hidden h-[calc(100vh-1.5rem)] shrink-0 flex-col rounded-2xl border border-[var(--color-sidebar-border)] bg-[var(--color-sidebar-bg)] text-[var(--color-sidebar-text)] shadow-lg transition-all duration-200 lg:flex no-print ${
-          collapsed ? "w-[72px]" : "w-56"
+          collapsed ? "w-[72px]" : "w-60"
         }`}
       >
         <div className="flex items-center justify-between border-b border-[var(--color-sidebar-border)] px-3.5 py-4">
@@ -95,13 +116,31 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
         </div>
 
         <nav className="mt-3 flex-1 space-y-1 overflow-y-auto px-2.5">
+          {isStaff && (
+            <>
+              {!collapsed && (
+                <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                  {isBn ? "ড্যাশবোর্ড ও অ্যানালিটিক্স" : "Dashboard & Analytics"}
+                </div>
+              )}
+              <Link href="/authority?view=overview" className={linkClass(pathname === "/authority" && currentView === "overview")}>
+                <LayoutDashboard className="h-4 w-4 shrink-0" />
+                {!collapsed && <span>{isBn ? "ওভারভিউ" : "Overview"}</span>}
+              </Link>
+              <Link href="/authority?view=analytics" className={linkClass(pathname === "/authority" && currentView === "analytics")}>
+                <BarChart3 className="h-4 w-4 shrink-0" />
+                {!collapsed && <span>{isBn ? "রিপোর্ট ও অ্যানালিটিক্স" : "Reports & Analytics"}</span>}
+              </Link>
+            </>
+          )}
+
           {!collapsed && (
-            <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+            <div className={`px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500 ${isStaff ? "pt-4" : ""}`}>
               {isBn ? "ওয়ার্কস্পেস" : "Workspace"}
             </div>
           )}
           <Link href="/examinee" className={linkClass(pathname === "/examinee")}>
-            <LayoutDashboard className="h-4 w-4 shrink-0" />
+            <FileText className="h-4 w-4 shrink-0" />
             {!collapsed && <span>{isBn ? "পরীক্ষার্থী" : "Examinee"}</span>}
           </Link>
           <Link href="/scribe" className={linkClass(pathname === "/scribe")}>
@@ -124,11 +163,11 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
                 <>
                   <Link href="/authority?view=requests" className={linkClass(pathname === "/authority" && currentView === "requests")}>
                     <Edit3 className="h-4 w-4 shrink-0" />
-                    {!collapsed && <span>{isBn ? "আবেদন ম্যানেজ" : "Manage Requests"}</span>}
+                    {!collapsed && <span>{isBn ? "ম্যানেজ রিকোয়েস্ট" : "Manage Requests"}</span>}
                   </Link>
                   <Link href="/authority?view=users" className={linkClass(pathname === "/authority" && currentView === "users")}>
                     <Users className="h-4 w-4 shrink-0" />
-                    {!collapsed && <span>{isBn ? "ইউজার ম্যানেজ" : "Users"}</span>}
+                    {!collapsed && <span>{isBn ? "ইউজার ও RBAC" : "Users & RBAC"}</span>}
                   </Link>
                 </>
               )}
@@ -141,12 +180,12 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
 
           {!collapsed && (
             <div className="px-2 pb-1 pt-4 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-              {isBn ? "অ্যাকাউন্ট ও গাইড" : "Account & Docs"}
+              {isBn ? "সিস্টেম" : "System"}
             </div>
           )}
-          <Link href="/profile" className={linkClass(pathname === "/profile")}>
-            <UserCircle2 className="h-4 w-4 shrink-0" />
-            {!collapsed && <span>{isBn ? "প্রোফাইল" : "Profile"}</span>}
+          <Link href="/settings" className={linkClass(pathname === "/settings")}>
+            <Settings className="h-4 w-4 shrink-0" />
+            {!collapsed && <span>{isBn ? "সেটিংস" : "Settings"}</span>}
           </Link>
           <Link href="/roadmap" className={linkClass(pathname === "/roadmap")}>
             <Compass className="h-4 w-4 shrink-0" />
@@ -161,20 +200,14 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
         <div className="border-t border-[var(--color-sidebar-border)] p-3">
           <Link href="/" className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-300 hover:bg-white/10 hover:text-white">
             <Home className="h-4 w-4 shrink-0" />
-            {!collapsed && <span>{isBn ? "হোম" : "Home"}</span>}
+            {!collapsed && <span>{isBn ? "পাবলিক সাইট" : "Public Site"}</span>}
           </Link>
-          {user && (
-            <button type="button" onClick={() => void handleLogout()} className="mt-1 flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium text-rose-400 hover:bg-rose-500/10">
-              <LogOut className="h-4 w-4 shrink-0" />
-              {!collapsed && <span>{isBn ? "লগআউট" : "Sign Out"}</span>}
-            </button>
-          )}
         </div>
       </aside>
 
       {/* Main Content Area */}
       <div className="min-w-0 flex-1 space-y-5">
-        {/* Sticky Top Bar with Profile Avatar */}
+        {/* Sticky Top Bar with MealMate-style Profile Avatar Dropdown */}
         <div className="sticky top-2 z-30 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 px-4 py-3 shadow-sm backdrop-blur-md no-print">
           <div className="min-w-0">
             <h1 className="truncate text-lg font-bold text-[var(--color-text-primary)] sm:text-xl">{title}</h1>
@@ -198,19 +231,52 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
               {theme === "high-contrast" && <Contrast className="h-3.5 w-3.5 text-yellow-300" />}
             </button>
 
+            {/* Profile Avatar Popover (My Profile / Settings / Sign Out) */}
             {user && (
-              <Link
-                href="/profile"
-                title={`${user.fullName} (${user.role})`}
-                aria-label="Open my profile"
-                className="ml-1 inline-flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border border-[var(--color-brand-primary)] bg-[var(--color-brand-primary)] text-xs font-bold text-[var(--color-brand-primary-text)] transition hover:opacity-90"
-              >
-                {user.avatarUrl ? (
-                  <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" />
-                ) : (
-                  initial
+              <div className="relative ml-1" ref={menuRef}>
+                <button
+                  type="button"
+                  onClick={() => setProfileOpen(!profileOpen)}
+                  aria-expanded={profileOpen}
+                  aria-haspopup="menu"
+                  aria-label="Open account menu"
+                  className="inline-flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border-2 border-[var(--color-brand-primary)] bg-[var(--color-brand-primary)] text-xs font-bold text-[var(--color-brand-primary-text)] transition hover:opacity-90"
+                >
+                  {user.avatarUrl ? <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : initial}
+                </button>
+
+                {profileOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 top-11 z-50 w-64 rounded-2xl border border-[var(--color-border-strong)] bg-[var(--color-surface)] p-3 shadow-[var(--shadow-elevated)]"
+                  >
+                    <div className="flex items-center gap-3 border-b border-[var(--color-border)] pb-3">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--color-brand-primary)] text-sm font-bold text-[var(--color-brand-primary-text)]">
+                        {user.avatarUrl ? <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : initial}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-bold">{user.fullName}</div>
+                        <div className="truncate text-[11px] text-[var(--color-text-muted)]">{user.email}</div>
+                        <span className="status-badge status-success mt-1 text-[10px]">{user.role}</span>
+                      </div>
+                    </div>
+                    <div className="mt-2 space-y-1 text-sm">
+                      <Link href="/profile" role="menuitem" onClick={() => setProfileOpen(false)} className="flex items-center gap-2.5 rounded-xl px-3 py-2 hover:bg-[var(--color-surface-hover)]">
+                        <UserCircle2 className="h-4 w-4 text-[var(--color-brand-primary)]" />
+                        <span>{isBn ? "আমার প্রোফাইল" : "My Profile"}</span>
+                      </Link>
+                      <Link href="/settings" role="menuitem" onClick={() => setProfileOpen(false)} className="flex items-center gap-2.5 rounded-xl px-3 py-2 hover:bg-[var(--color-surface-hover)]">
+                        <Settings className="h-4 w-4 text-[var(--color-brand-primary)]" />
+                        <span>{isBn ? "সেটিংস" : "Settings"}</span>
+                      </Link>
+                      <button type="button" role="menuitem" onClick={() => void handleLogout()} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[var(--color-danger)] hover:bg-[var(--color-danger-bg)]">
+                        <LogOut className="h-4 w-4" />
+                        <span>{isBn ? "সাইন আউট" : "Sign out"}</span>
+                      </button>
+                    </div>
+                  </div>
                 )}
-              </Link>
+              </div>
             )}
           </div>
         </div>
@@ -221,19 +287,16 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
       {/* Mobile Bottom Nav */}
       <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-[var(--color-border)] bg-[var(--color-surface)]/95 px-2 py-2 shadow-lg backdrop-blur-md lg:hidden no-print">
         <Link href="/examinee" className={`flex flex-col items-center gap-0.5 text-[10px] font-semibold ${pathname === "/examinee" ? "text-[var(--color-brand-primary)]" : "text-[var(--color-text-muted)]"}`}>
-          <LayoutDashboard className="h-5 w-5" /><span>{isBn ? "পরীক্ষার্থী" : "Examinee"}</span>
+          <FileText className="h-5 w-5" /><span>{isBn ? "পরীক্ষার্থী" : "Examinee"}</span>
         </Link>
         <Link href="/scribe" className={`flex flex-col items-center gap-0.5 text-[10px] font-semibold ${pathname === "/scribe" ? "text-[var(--color-brand-primary)]" : "text-[var(--color-text-muted)]"}`}>
           <Users className="h-5 w-5" /><span>{isBn ? "স্রাইব" : "Scribe"}</span>
         </Link>
         <Link href="/authority" className={`flex flex-col items-center gap-0.5 text-[10px] font-semibold ${pathname === "/authority" ? "text-[var(--color-brand-primary)]" : "text-[var(--color-text-muted)]"}`}>
-          <ClipboardCheck className="h-5 w-5" /><span>{isBn ? "অ্যাডমিন" : "Admin"}</span>
+          <LayoutDashboard className="h-5 w-5" /><span>{isBn ? "অ্যাডমিন" : "Admin"}</span>
         </Link>
-        <Link href="/profile" className={`flex flex-col items-center gap-0.5 text-[10px] font-semibold ${pathname === "/profile" ? "text-[var(--color-brand-primary)]" : "text-[var(--color-text-muted)]"}`}>
-          <UserCircle2 className="h-5 w-5" /><span>{isBn ? "প্রোফাইল" : "Profile"}</span>
-        </Link>
-        <Link href="/docs" className={`flex flex-col items-center gap-0.5 text-[10px] font-semibold ${pathname === "/docs" ? "text-[var(--color-brand-primary)]" : "text-[var(--color-text-muted)]"}`}>
-          <FileText className="h-5 w-5" /><span>Docs</span>
+        <Link href="/settings" className={`flex flex-col items-center gap-0.5 text-[10px] font-semibold ${pathname === "/settings" ? "text-[var(--color-brand-primary)]" : "text-[var(--color-text-muted)]"}`}>
+          <Settings className="h-5 w-5" /><span>{isBn ? "সেটিংস" : "Settings"}</span>
         </Link>
       </nav>
     </div>

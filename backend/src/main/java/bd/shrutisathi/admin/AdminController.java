@@ -67,8 +67,12 @@ public class AdminController {
         User target = userRepository.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User not found."));
 
-        // Members/Examinees own their personal profile & email is permanently immutable.
-        // Super Admin manages governance fields (role & verification status) only.
+        if (dto.fullName() != null && !dto.fullName().isBlank()) {
+            target.setFullName(dto.fullName().trim());
+        }
+        if (dto.phoneMasked() != null) {
+            target.setPhoneMasked(dto.phoneMasked().trim());
+        }
         if (dto.role() != null && !dto.role().isBlank()) {
             try {
                 target.setRole(UserRole.valueOf(dto.role().trim().toUpperCase()));
@@ -81,9 +85,27 @@ public class AdminController {
         }
         target = userRepository.save(target);
 
-        auditService.record(admin, "ADMIN_USER_GOVERNANCE_UPDATED", "User", target.getId().toString(),
-                "Updated governance for " + target.getEmail() + " (role=" + target.getRole() + ", verified=" + target.isVerified() + ")",
+        auditService.record(admin, "ADMIN_USER_UPDATED", "User", target.getId().toString(),
+                "Updated " + target.getEmail() + " (role=" + target.getRole() + ", verified=" + target.isVerified() + "; email immutable)",
                 ClientIpResolver.resolve(request));
+        return toUserDto(target);
+    }
+
+    @PatchMapping("/users/{id}/block")
+    @Transactional
+    public Map<String, Object> toggleBlock(@PathVariable UUID id, @RequestBody Map<String, Boolean> body, HttpServletRequest request) {
+        User admin = CurrentUserResolver.require(userRepository);
+        if (admin.getId().equals(id)) {
+            throw new ApiException(HttpStatus.CONFLICT, "CANNOT_BLOCK_SELF", "Super Admin cannot block the currently signed-in account.");
+        }
+        User target = userRepository.findById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User not found."));
+        boolean nextBlocked = Boolean.TRUE.equals(body.get("blocked"));
+        target.setBlocked(nextBlocked);
+        target = userRepository.save(target);
+
+        auditService.record(admin, nextBlocked ? "ADMIN_USER_BLOCKED" : "ADMIN_USER_UNBLOCKED", "User", target.getId().toString(),
+                (nextBlocked ? "Blocked " : "Unblocked ") + target.getEmail(), ClientIpResolver.resolve(request));
         return toUserDto(target);
     }
 
@@ -153,6 +175,7 @@ public class AdminController {
         m.put("email", u.getEmail());
         m.put("role", u.getRole().name());
         m.put("verified", u.isVerified());
+        m.put("blocked", u.isBlocked());
         m.put("phoneMasked", u.getPhoneMasked() != null ? u.getPhoneMasked() : "");
         m.put("demoAccount", u.isDemoAccount());
         m.put("createdAt", u.getCreatedAt().toString());

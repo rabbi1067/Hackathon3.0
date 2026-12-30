@@ -33,6 +33,9 @@ public class User {
     @Column(nullable = false)
     private boolean verified;
 
+    @Column(nullable = false)
+    private boolean blocked = false;
+
     @Column(name = "demo_account", nullable = false)
     private boolean demoAccount;
 
@@ -65,6 +68,8 @@ public class User {
     public void setRole(UserRole role) { this.role = role; }
     public boolean isVerified() { return verified; }
     public void setVerified(boolean verified) { this.verified = verified; }
+    public boolean isBlocked() { return blocked; }
+    public void setBlocked(boolean blocked) { this.blocked = blocked; }
     public boolean isDemoAccount() { return demoAccount; }
     public Instant getCreatedAt() { return createdAt; }
 }

@@ -125,56 +125,70 @@ export default function ProfilePage() {
       {!profile ? (
         <DashboardSkeleton />
       ) : (
-        <div className="grid max-w-4xl gap-6 md:grid-cols-12">
-          {/* Avatar Card */}
-          <section className="saas-card flex flex-col items-center p-6 text-center md:col-span-5">
-            <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full border-2 border-[var(--color-brand-primary)] bg-[var(--color-bg-elevated)]">
+        <div className="grid w-full gap-6 lg:grid-cols-12">
+          {/* Avatar & Identity Card */}
+          <section className="saas-card flex flex-col items-center justify-center p-8 text-center lg:col-span-4">
+            <div className="flex h-32 w-32 items-center justify-center overflow-hidden rounded-full border-2 border-[var(--color-brand-primary)] bg-[var(--color-bg-elevated)] shadow-md">
               {profile.avatarUrl ? (
                 <img src={profile.avatarUrl} alt="Profile photo" className="h-full w-full object-cover" />
               ) : (
-                <UserCircle2 className="h-16 w-16 text-[var(--color-text-muted)]" />
+                <UserCircle2 className="h-20 w-20 text-[var(--color-text-muted)]" />
               )}
             </div>
-            <h2 className="mt-4 text-lg font-bold">{profile.fullName}</h2>
-            <span className="status-badge status-success mt-1">{profile.role}</span>
+            <h2 className="mt-4 text-xl font-bold">{profile.fullName}</h2>
+            <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">{profile.email}</p>
+            <div className="mt-2 flex gap-2">
+              <span className="status-badge status-success">{profile.role}</span>
+              <span className="status-badge border-[var(--color-border-strong)] text-[var(--color-text-secondary)]">
+                {profile.verified ? "Verified" : "Pending"}
+              </span>
+            </div>
 
-            <div className="mt-5 flex flex-wrap justify-center gap-2">
+            <div className="mt-6 flex w-full flex-wrap justify-center gap-2">
               <label className="btn-primary cursor-pointer px-4 py-2 text-xs">
                 <Camera className="h-4 w-4" />
-                <span>{isBn ? "ছবি আপলোড" : "Upload Photo"}</span>
+                <span>{profile.avatarUrl ? (isBn ? "ছবি পরিবর্তন" : "Change Photo") : (isBn ? "ছবি আপলোড" : "Upload Photo")}</span>
                 <input type="file" accept="image/png,image/jpeg,image/webp" onChange={handleAvatarChange} className="hidden" />
               </label>
-              {profile.avatarUrl && (
-                <button type="button" onClick={() => void handleRemoveAvatar()} className="btn-secondary px-3 py-2 text-xs text-[var(--color-danger)]">
-                  <Trash2 className="h-4 w-4" />
-                  <span>{isBn ? "রিমুভ" : "Remove"}</span>
-                </button>
-              )}
+              <button
+                type="button"
+                disabled={!profile.avatarUrl}
+                onClick={() => void handleRemoveAvatar()}
+                className="btn-secondary px-4 py-2 text-xs text-[var(--color-danger)] disabled:opacity-40"
+              >
+                <Trash2 className="h-4 w-4" />
+                <span>{isBn ? "ছবি রিমুভ" : "Remove Photo"}</span>
+              </button>
             </div>
             <p className="mt-3 text-[11px] text-[var(--color-text-muted)]">PNG, JPEG, or WebP • Max 240 KB</p>
           </section>
 
           {/* Details Form */}
-          <form onSubmit={handleSave} className="saas-card space-y-4 p-6 md:col-span-7">
-            <h2 className="text-base font-bold">{isBn ? "ব্যক্তিগত তথ্য" : "Account Details"}</h2>
-            <label className="block text-xs font-semibold">
-              {isBn ? "ফিক্সড ইমেইল (পরিবর্তনযোগ্য নয়)" : "Fixed Email (immutable)"}
-              <div className="relative mt-1">
-                <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[var(--color-text-muted)]" />
-                <input readOnly disabled value={profile.email} className="input-field pl-9 opacity-65" />
-              </div>
-            </label>
-            <label className="block text-xs font-semibold">
-              {isBn ? "নাম / ছদ্মনাম" : "Display Name"}
-              <input required value={fullName} onChange={(e) => setFullName(e.target.value)} className="input-field mt-1" />
-            </label>
-            <label className="block text-xs font-semibold">
-              {isBn ? "ফোন (মাস্কড ডেমো)" : "Phone (masked demo)"}
-              <input value={phoneMasked} onChange={(e) => setPhoneMasked(e.target.value)} className="input-field mt-1" />
-            </label>
-            <div className="pt-2">
+          <form onSubmit={handleSave} className="saas-card space-y-5 p-8 lg:col-span-8">
+            <h2 className="text-lg font-bold">{isBn ? "অ্যাকাউন্ট তথ্য" : "Account Details"}</h2>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <label className="block text-xs font-semibold sm:col-span-2">
+                {isBn ? "ফিক্সড ইমেইল (পরিবর্তনযোগ্য নয়)" : "Fixed Email (immutable)"}
+                <div className="relative mt-1.5">
+                  <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[var(--color-text-muted)]" />
+                  <input readOnly disabled value={profile.email} className="input-field pl-10 opacity-70" />
+                </div>
+              </label>
+              <label className="block text-xs font-semibold">
+                {isBn ? "নাম / ছদ্মনাম" : "Display Name"}
+                <input required value={fullName} onChange={(e) => setFullName(e.target.value)} className="input-field mt-1.5" />
+              </label>
+              <label className="block text-xs font-semibold">
+                {isBn ? "ফোন নম্বর (মাস্কড)" : "Phone (masked demo)"}
+                <input value={phoneMasked} onChange={(e) => setPhoneMasked(e.target.value)} className="input-field mt-1.5" />
+              </label>
+            </div>
+            <div className="flex items-center justify-between border-t border-[var(--color-border)] pt-5">
+              <span className="text-xs text-[var(--color-text-muted)]">
+                {isBn ? "সব পরিবর্তন অ্যাক্টিভিটি লগে রেকর্ড হয়।" : "All profile changes are recorded in the audit trail."}
+              </span>
               <button type="submit" disabled={saving} className="btn-primary">
-                {saving ? "…" : isBn ? "পরিবর্তন সংরক্ষণ করুন" : "Save Changes"}
+                {saving ? "…" : isBn ? "সংরক্ষণ করুন" : "Save Changes"}
               </button>
             </div>
           </form>
