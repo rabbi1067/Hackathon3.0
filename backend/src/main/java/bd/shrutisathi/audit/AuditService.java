@@ -32,6 +32,10 @@ public class AuditService {
         return auditLogRepository.findTop100ByOrderByCreatedAtDesc();
     }
 
+    public List<AuditLog> recentForActor(String actorEmail) {
+        return auditLogRepository.findTop100ByActorEmailOrderByCreatedAtDesc(actorEmail);
+    }
+
     public List<AuditLog> forResource(String resourceId) {
         return auditLogRepository.findByResourceIdOrderByCreatedAtDesc(resourceId);
     }

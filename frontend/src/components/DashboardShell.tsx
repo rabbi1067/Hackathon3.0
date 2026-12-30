@@ -85,23 +85,22 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
   const initial = (user?.fullName?.[0] ?? user?.email?.[0] ?? "U").toUpperCase();
 
   return (
-    <div className="flex min-h-[calc(100vh-1rem)] gap-4 pb-20 lg:pb-6">
-      {/* Structured Executive Sidebar */}
+    <div className="flex min-h-[calc(100vh-1rem)] items-start gap-5 pb-20 lg:pb-6">
+      {/* Structured Executive Sidebar (no inner scrollbar) */}
       <aside
         aria-label={isBn ? "ড্যাশবোর্ড সাইডবার" : "Dashboard sidebar"}
-        className={`sticky top-3 hidden h-[calc(100vh-1.5rem)] shrink-0 flex-col rounded-2xl border border-[var(--color-sidebar-border)] bg-[var(--color-sidebar-bg)] text-[var(--color-sidebar-text)] shadow-lg transition-all duration-200 lg:flex no-print ${
-          collapsed ? "w-[72px]" : "w-60"
+        className={`hidden min-h-[calc(100vh-2rem)] shrink-0 flex-col rounded-2xl border border-[var(--color-sidebar-border)] bg-[var(--color-sidebar-bg)] text-[var(--color-sidebar-text)] shadow-lg transition-all duration-200 lg:flex no-print ${
+          collapsed ? "w-[72px]" : "w-56"
         }`}
       >
-        <div className="flex items-center justify-between border-b border-[var(--color-sidebar-border)] px-3.5 py-4">
+        <div className="flex items-center justify-between border-b border-[var(--color-sidebar-border)] px-3.5 py-3.5">
           <Link href="/" className="flex items-center gap-2.5 overflow-hidden">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0e5c45] text-[#f5b82e]">
-              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0e5c45] text-[#f5b82e]">
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
             </span>
             {!collapsed && (
               <div className="min-w-0">
                 <div className="truncate text-sm font-bold text-white">{isBn ? "শ্রুতিসাথী" : "ShrutiSathi"}</div>
-                <div className="truncate text-[10px] font-medium text-[#86d8a6]">SDG 10 • Target 10.2</div>
               </div>
             )}
           </Link>
@@ -115,12 +114,12 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
           </button>
         </div>
 
-        <nav className="mt-3 flex-1 space-y-1 overflow-y-auto px-2.5">
+        <nav className="mt-2 flex-1 space-y-0.5 px-2.5">
           {isStaff && (
             <>
               {!collapsed && (
-                <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                  {isBn ? "ড্যাশবোর্ড ও অ্যানালিটিক্স" : "Dashboard & Analytics"}
+                <div className="px-2 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                  {isBn ? "ওভারভিউ" : "Overview"}
                 </div>
               )}
               <Link href="/authority?view=overview" className={linkClass(pathname === "/authority" && currentView === "overview")}>
@@ -129,13 +128,13 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
               </Link>
               <Link href="/authority?view=analytics" className={linkClass(pathname === "/authority" && currentView === "analytics")}>
                 <BarChart3 className="h-4 w-4 shrink-0" />
-                {!collapsed && <span>{isBn ? "রিপোর্ট ও অ্যানালিটিক্স" : "Reports & Analytics"}</span>}
+                {!collapsed && <span>{isBn ? "রিপোর্ট" : "Reports"}</span>}
               </Link>
             </>
           )}
 
           {!collapsed && (
-            <div className={`px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500 ${isStaff ? "pt-4" : ""}`}>
+            <div className={`px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500 ${isStaff ? "pt-3" : "pt-2"}`}>
               {isBn ? "ওয়ার্কস্পেস" : "Workspace"}
             </div>
           )}
@@ -151,23 +150,23 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
           {isStaff && (
             <>
               {!collapsed && (
-                <div className="px-2 pb-1 pt-4 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                  {isBn ? "অ্যাডমিন ও লগ" : "Admin & Logs"}
+                <div className="px-2 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                  {isBn ? "অ্যাডমিন" : "Admin"}
                 </div>
               )}
               <Link href="/authority?view=review" className={linkClass(pathname === "/authority" && currentView === "review")}>
                 <ClipboardCheck className="h-4 w-4 shrink-0" />
-                {!collapsed && <span>{isBn ? "রিভিউ কিউ" : "Review Queue"}</span>}
+                {!collapsed && <span>{isBn ? "রিভিউ" : "Reviews"}</span>}
               </Link>
               {isAdmin && (
                 <>
                   <Link href="/authority?view=requests" className={linkClass(pathname === "/authority" && currentView === "requests")}>
                     <Edit3 className="h-4 w-4 shrink-0" />
-                    {!collapsed && <span>{isBn ? "ম্যানেজ রিকোয়েস্ট" : "Manage Requests"}</span>}
+                    {!collapsed && <span>{isBn ? "রিকোয়েস্ট" : "Requests"}</span>}
                   </Link>
                   <Link href="/authority?view=users" className={linkClass(pathname === "/authority" && currentView === "users")}>
                     <Users className="h-4 w-4 shrink-0" />
-                    {!collapsed && <span>{isBn ? "ইউজার ও RBAC" : "Users & RBAC"}</span>}
+                    {!collapsed && <span>{isBn ? "ইউজার" : "Users"}</span>}
                   </Link>
                 </>
               )}
@@ -179,7 +178,7 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
           )}
 
           {!collapsed && (
-            <div className="px-2 pb-1 pt-4 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+            <div className="px-2 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
               {isBn ? "সিস্টেম" : "System"}
             </div>
           )}
@@ -197,18 +196,18 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
           </Link>
         </nav>
 
-        <div className="border-t border-[var(--color-sidebar-border)] p-3">
+        <div className="mt-4 border-t border-[var(--color-sidebar-border)] p-3">
           <Link href="/" className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-300 hover:bg-white/10 hover:text-white">
             <Home className="h-4 w-4 shrink-0" />
-            {!collapsed && <span>{isBn ? "পাবলিক সাইট" : "Public Site"}</span>}
+            {!collapsed && <span>{isBn ? "হোম পেজ" : "Public Site"}</span>}
           </Link>
         </div>
       </aside>
 
       {/* Main Content Area */}
       <div className="min-w-0 flex-1 space-y-5">
-        {/* Sticky Top Bar with MealMate-style Profile Avatar Dropdown */}
-        <div className="sticky top-2 z-30 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 px-4 py-3 shadow-sm backdrop-blur-md no-print">
+        {/* Clean Non-overlapping Top Bar */}
+        <header className="relative z-30 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-3.5 shadow-sm no-print">
           <div className="min-w-0">
             <h1 className="truncate text-lg font-bold text-[var(--color-text-primary)] sm:text-xl">{title}</h1>
             {subtitle && <p className="truncate text-xs text-[var(--color-text-muted)]">{subtitle}</p>}
@@ -279,7 +278,7 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
               </div>
             )}
           </div>
-        </div>
+        </header>
 
         {children}
       </div>

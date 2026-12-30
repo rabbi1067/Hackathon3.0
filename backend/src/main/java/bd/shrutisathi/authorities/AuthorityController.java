@@ -9,6 +9,7 @@ import bd.shrutisathi.matching.ScribeMatch;
 import bd.shrutisathi.matching.ScribeMatchRepository;
 import bd.shrutisathi.notifications.NotificationService;
 import bd.shrutisathi.readiness.ReadinessTrackerService;
+import bd.shrutisathi.users.UserRole;
 import bd.shrutisathi.users.User;
 import bd.shrutisathi.users.UserRepository;
 import jakarta.validation.Valid;
@@ -54,6 +55,8 @@ public class AuthorityController {
 
     @GetMapping("/dashboard")
     public Map<String, Object> dashboard() {
+        User currentUser = CurrentUserResolver.require(userRepository);
+        boolean isAdmin = currentUser.getRole() == UserRole.ADMIN;
         List<ExaminationRequest> all = requestRepository.findAllByOrderByCreatedAtDesc();
         long approved = all.stream().filter(r -> "APPROVED".equals(r.getStatus())).count();
         long pending = all.stream().filter(r -> !"APPROVED".equals(r.getStatus()) && !"REJECTED".equals(r.getStatus())).count();
@@ -94,7 +97,8 @@ public class AuthorityController {
                         "centresNotified", notified
                 ),
                 "requests", queue,
-                "auditLogs", auditService.recent().stream().limit(25).map(l -> Map.<String, Object>of(
+                "auditLogs", (isAdmin ? auditService.recent() : auditService.recentForActor(currentUser.getEmail()))
+                        .stream().limit(50).map(l -> Map.<String, Object>of(
                         "id", l.getId(),
                         "action", l.getAction(),
                         "actorEmail", l.getActorEmail() != null ? l.getActorEmail() : "system",

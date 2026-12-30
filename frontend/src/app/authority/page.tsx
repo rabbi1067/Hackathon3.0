@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import {
   Activity,
@@ -99,6 +99,28 @@ function logResourceLabel(resourceType: string): string {
   return resourceType || "System";
 }
 
+function shortIp(ip?: string): string {
+  if (!ip) return "internal";
+  if (ip === "0:0:0:0:0:0:0:1" || ip === "::1") return "localhost";
+  return ip;
+}
+
+function shortActionLabel(action: string): string {
+  const map: Record<string, string> = {
+    LOGIN_SUCCESS: "Login",
+    LOGIN_FAILED: "Login failed",
+    ADMIN_USER_BLOCKED: "Blocked",
+    ADMIN_USER_UNBLOCKED: "Unblocked",
+    ADMIN_USER_UPDATED: "User updated",
+    ADMIN_USER_DELETED: "User deleted",
+    ADMIN_REQUEST_UPDATED: "Request updated",
+    ADMIN_REQUEST_DELETED: "Request deleted",
+    AUTHORITY_DECISION: "Decision",
+    CENTRE_NOTIFIED: "Centre notified",
+  };
+  return map[action] ?? action.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
+}
+
 function actionBadgeClass(action: string): string {
   if (action.includes("APPROVED") || action.includes("LOGIN") || action.includes("UNBLOCKED")) return "status-success";
   if (action.includes("BLOCKED") || action.includes("DELETED") || action.includes("REJECTED") || action.includes("WITHDRAWN")) return "status-danger";
@@ -106,6 +128,7 @@ function actionBadgeClass(action: string): string {
 }
 
 function AuthorityContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const { lang, user, authLoading } = useApp();
   const { pushToast } = useToast();
@@ -267,13 +290,13 @@ function AuthorityContent() {
     pushToast("Report exported as CSV.", "success");
   };
 
-  const titles: Record<string, { bn: string; en: string; sub: string }> = {
-    overview: { bn: "এক্সিকিউটিভ ওভারভিউ", en: "Executive Overview", sub: "Real-time operations & pending action items" },
-    analytics: { bn: "রিপোর্ট ও অ্যানালিটিক্স", en: "Reports & Analytics", sub: "Request distribution, RBAC health & CSV export" },
-    review: { bn: "রিভিউ কিউ", en: "Review Queue", sub: "Human verification & Blind Review mode" },
-    users: { bn: "ইউজার ও RBAC", en: "User Directory & RBAC", sub: "Edit, block, verify & delete accounts (emails remain fixed)" },
-    requests: { bn: "ম্যানেজ রিকোয়েস্ট", en: "Manage Requests", sub: "Update status/centre or remove demo records" },
-    activity: { bn: "অ্যাক্টিভিটি ও সিকিউরিটি লগ", en: "Security & Activity Logs", sub: "Immutable audit trail with IP detection & deep links" },
+  const titles: Record<string, { bn: string; en: string }> = {
+    overview: { bn: "ওভারভিউ", en: "Overview" },
+    analytics: { bn: "রিপোর্ট", en: "Reports" },
+    review: { bn: "রিভিউ", en: "Reviews" },
+    users: { bn: "ইউজার", en: "Users" },
+    requests: { bn: "রিকোয়েস্ট", en: "Requests" },
+    activity: { bn: "অ্যাক্টিভিটি লগ", en: "Activity Log" },
   };
   const currentTitle = titles[view] ?? titles.overview;
 
@@ -351,43 +374,43 @@ function AuthorityContent() {
   const actorRoleMap = new Map(users.map((u) => [u.email, u.role]));
 
   return (
-    <DashboardShell title={isBn ? currentTitle.bn : currentTitle.en} subtitle={currentTitle.sub}>
+    <DashboardShell title={isBn ? currentTitle.bn : currentTitle.en}>
       {data && (
         <div className="space-y-6">
           {/* Action Banner on Overview */}
           {view === "overview" && data.summary.pendingReview > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] px-5 py-3.5">
-              <div className="flex items-center gap-3 text-sm">
-                <ShieldAlert className="h-5 w-5 shrink-0 text-[var(--color-warning)]" />
-                <span>
-                  <strong>{data.summary.pendingReview} action item(s)</strong> awaiting authority review.
-                </span>
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] px-5 py-3">
+              <div className="flex items-center gap-2.5 text-sm font-medium">
+                <ShieldAlert className="h-4 w-4 shrink-0 text-[var(--color-warning)]" />
+                <span>{data.summary.pendingReview} pending review</span>
               </div>
               <Link href="/authority?view=review" className="btn-primary px-4 py-1.5 text-xs">
-                Review Queue ({data.summary.pendingReview})
+                Open Reviews
               </Link>
             </div>
           )}
 
           {/* Global KPI Row */}
           <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <div className="saas-card p-5">
-              <div className="text-xs font-medium uppercase text-[var(--color-text-muted)]">Total Requests</div>
+            <div className="saas-card flex flex-col justify-between p-5">
+              <div className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Requests</div>
               <div className="mt-2 text-3xl font-bold">{data.summary.totalRequests}</div>
             </div>
-            <div className="saas-card p-5">
-              <div className="text-xs font-medium uppercase text-[var(--color-text-muted)]">Pending Review</div>
+            <div className="saas-card flex flex-col justify-between p-5">
+              <div className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Pending</div>
               <div className="mt-2 text-3xl font-bold text-[var(--color-warning)]">{data.summary.pendingReview}</div>
             </div>
-            <div className="saas-card p-5">
-              <div className="text-xs font-medium uppercase text-[var(--color-text-muted)]">Approved</div>
+            <div className="saas-card flex flex-col justify-between p-5">
+              <div className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Approved</div>
               <div className="mt-2 text-3xl font-bold text-[var(--color-success)]">{data.summary.approved}</div>
             </div>
-            <div className="saas-card p-5">
-              <div className="text-xs font-medium uppercase text-[var(--color-text-muted)]">{isAdmin ? "Accounts / Blocked" : "Centres Notified"}</div>
-              <div className="mt-2 text-3xl font-bold text-[var(--color-brand-primary)]">
-                {isAdmin ? `${users.length}` : data.summary.centresNotified}
-                {isAdmin && blockedCount > 0 && <span className="ml-2 text-xs text-[var(--color-danger)]">({blockedCount} blocked)</span>}
+            <div className="saas-card flex flex-col justify-between p-5">
+              <div className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">{isAdmin ? "Users" : "Notified"}</div>
+              <div className="mt-2 flex items-baseline gap-2 text-3xl font-bold text-[var(--color-brand-primary)]">
+                <span>{isAdmin ? users.length : data.summary.centresNotified}</span>
+                {isAdmin && blockedCount > 0 && (
+                  <span className="text-xs font-semibold text-[var(--color-danger)]">{blockedCount} blocked</span>
+                )}
               </div>
             </div>
           </section>
@@ -395,52 +418,69 @@ function AuthorityContent() {
           {/* VIEW: OVERVIEW */}
           {view === "overview" && (
             <div className="grid gap-6 lg:grid-cols-12">
-              <section className="saas-card p-6 lg:col-span-7">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-base font-bold">Quick Actions Hub</h2>
-                  <span className="status-badge status-success">{isAdmin ? "SUPER ADMIN" : "AUTHORITY"}</span>
+              <section className="saas-card min-w-0 p-6 lg:col-span-7">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-base font-bold">Quick Actions</h2>
+                  <span className="status-badge status-success">{isAdmin ? "Admin" : "Authority"}</span>
                 </div>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  <Link href="/authority?view=review" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4 transition hover:border-[var(--color-brand-primary)]">
-                    <ClipboardCheck className="h-5 w-5 text-[var(--color-brand-primary)]" />
-                    <div className="mt-2 font-bold text-sm">Review Queue</div>
-                    <div className="text-xs text-[var(--color-text-muted)]">Approve or reject nominations</div>
+                  <Link href="/authority?view=review" className="flex items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4 transition hover:border-[var(--color-brand-primary)]">
+                    <ClipboardCheck className="h-5 w-5 shrink-0 text-[var(--color-brand-primary)]" />
+                    <span className="text-sm font-semibold">Reviews</span>
                   </Link>
-                  <Link href="/authority?view=analytics" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4 transition hover:border-[var(--color-brand-primary)]">
-                    <ShieldCheck className="h-5 w-5 text-[var(--color-brand-accent)]" />
-                    <div className="mt-2 font-bold text-sm">Reports &amp; Analytics</div>
-                    <div className="text-xs text-[var(--color-text-muted)]">Charts &amp; CSV export</div>
+                  <Link href="/authority?view=analytics" className="flex items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4 transition hover:border-[var(--color-brand-primary)]">
+                    <ShieldCheck className="h-5 w-5 shrink-0 text-[var(--color-brand-accent)]" />
+                    <span className="text-sm font-semibold">Reports</span>
                   </Link>
                   {isAdmin && (
-                    <Link href="/authority?view=users" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4 transition hover:border-[var(--color-brand-primary)]">
-                      <Users className="h-5 w-5 text-[var(--color-brand-primary)]" />
-                      <div className="mt-2 font-bold text-sm">Users &amp; RBAC</div>
-                      <div className="text-xs text-[var(--color-text-muted)]">Edit, block or delete accounts</div>
+                    <Link href="/authority?view=users" className="flex items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4 transition hover:border-[var(--color-brand-primary)]">
+                      <Users className="h-5 w-5 shrink-0 text-[var(--color-brand-primary)]" />
+                      <span className="text-sm font-semibold">Users</span>
                     </Link>
                   )}
-                  <Link href="/authority?view=activity" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4 transition hover:border-[var(--color-brand-primary)]">
-                    <Activity className="h-5 w-5 text-[var(--color-brand-accent)]" />
-                    <div className="mt-2 font-bold text-sm">Activity Log</div>
-                    <div className="text-xs text-[var(--color-text-muted)]">IP-tracked audit trail</div>
+                  <Link href="/authority?view=activity" className="flex items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4 transition hover:border-[var(--color-brand-primary)]">
+                    <Activity className="h-5 w-5 shrink-0 text-[var(--color-brand-accent)]" />
+                    <span className="text-sm font-semibold">Activity Log</span>
                   </Link>
                 </div>
               </section>
 
-              <section className="saas-card p-6 lg:col-span-5">
-                <div className="flex items-center justify-between">
+              <section className="saas-card min-w-0 p-6 lg:col-span-5">
+                <div className="flex items-center justify-between gap-2">
                   <h2 className="text-base font-bold">Recent Activity</h2>
-                  <Link href="/authority?view=activity" className="text-link text-xs">View all →</Link>
+                  <Link href="/authority?view=activity" className="whitespace-nowrap text-xs font-semibold text-[var(--color-brand-primary)] hover:underline">
+                    View all →
+                  </Link>
                 </div>
                 <ul className="mt-4 space-y-2.5">
-                  {logs.slice(0, 5).map((l) => (
-                    <li key={l.id} className="flex items-start justify-between gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-3 text-xs">
-                      <div className="min-w-0">
-                        <span className={`status-badge ${actionBadgeClass(l.action)} text-[10px]`}>{l.action}</span>
-                        <div className="mt-1 truncate text-[var(--color-text-secondary)]">{l.actorEmail}</div>
-                      </div>
-                      <span className="shrink-0 font-mono text-[10px] text-[var(--color-text-muted)]">{l.ipAddress ?? "internal"}</span>
-                    </li>
-                  ))}
+                  {logs.slice(0, 5).map((l) => {
+                    const target = logDeepLink(l);
+                    return (
+                      <li
+                        key={l.id}
+                        role="link"
+                        tabIndex={0}
+                        onClick={() => router.push(target.href)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            router.push(target.href);
+                          }
+                        }}
+                        className="cursor-pointer rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-3.5 py-2.5 transition hover:border-[var(--color-brand-primary)] hover:bg-[var(--color-surface-hover)]"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className={`status-badge ${actionBadgeClass(l.action)} text-[11px]`}>
+                            {shortActionLabel(l.action)}
+                          </span>
+                          <span className="shrink-0 font-mono text-[11px] text-[var(--color-text-muted)]">
+                            {shortIp(l.ipAddress)}
+                          </span>
+                        </div>
+                        <div className="mt-1 truncate text-xs text-[var(--color-text-secondary)]">{l.actorEmail}</div>
+                      </li>
+                    );
+                  })}
                 </ul>
               </section>
             </div>
@@ -500,52 +540,70 @@ function AuthorityContent() {
             </div>
           )}
 
-          {/* VIEW: REVIEW QUEUE */}
+          {/* VIEW: REVIEWS (Clean & compact) */}
           {view === "review" && (
             <div className="space-y-4">
               <div className="flex justify-end">
                 <button type="button" onClick={() => setBlindMode(!blindMode)} className="btn-secondary px-3.5 py-1.5 text-xs">
                   {blindMode ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                  <span>{blindMode ? "Blind Review ON" : "Enable Blind Review"}</span>
+                  <span>{blindMode ? "Blind Mode ON" : "Blind Mode"}</span>
                 </button>
               </div>
-              {data.requests.map((r, i) => (
-                <section key={r.id} className="saas-card p-5">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <h2 className="text-base font-bold">{r.examName}</h2>
-                      <p className="text-xs text-[var(--color-text-muted)]">
-                        {blindMode ? `Candidate #${i + 1} (Redacted)` : r.examineeName} • {r.subject} • {r.centreName} • +{r.extraTimeMinutes}m extra
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="status-badge status-warning">{r.status}</span>
-                      <button type="button" onClick={() => void notifyCentre(r.id)} className="btn-secondary px-3 py-1 text-xs">
-                        <Bell className="h-3.5 w-3.5" /> {r.centreNotified ? "Notified" : "Notify"}
-                      </button>
-                    </div>
-                  </div>
-                  <div className="mt-4 grid gap-3 md:grid-cols-2">
-                    {r.matches.map((m) => (
-                      <div key={m.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-3.5">
-                        <div>
-                          <div className="text-xs font-bold text-[var(--color-brand-primary)]">{m.slotType} • {m.status}</div>
-                          <div className="text-sm font-semibold">{blindMode ? `Verified Scribe (${m.slotType})` : m.scribeName}</div>
-                          <div className="text-[11px] text-[var(--color-text-muted)]">Decision: {m.authorityDecision}</div>
-                        </div>
-                        <div className="flex gap-1.5">
-                          <button type="button" onClick={() => setDecisionModal({ matchId: m.id, decision: "APPROVED" })} className="btn-primary px-3 py-1 text-xs">
-                            <CheckCircle2 className="h-3.5 w-3.5" /> Approve
-                          </button>
-                          <button type="button" onClick={() => setDecisionModal({ matchId: m.id, decision: "REJECTED" })} className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-3 py-1 text-xs font-semibold text-[var(--color-danger)]">
-                            <XCircle className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              ))}
+              <div className="saas-card overflow-x-auto">
+                <table className="w-full min-w-[760px] text-left text-xs">
+                  <thead className="border-b border-[var(--color-border)] bg-[var(--color-bg-elevated)] text-[11px] uppercase text-[var(--color-text-muted)]">
+                    <tr>
+                      <th className="px-4 py-3">Exam</th>
+                      <th className="px-4 py-3">Examinee</th>
+                      <th className="px-4 py-3">Scribe</th>
+                      <th className="px-4 py-3">Slot</th>
+                      <th className="px-4 py-3">Decision</th>
+                      <th className="px-4 py-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--color-border)]">
+                    {data.requests.flatMap((r, i) =>
+                      r.matches.map((m) => (
+                        <tr key={m.id} className="hover:bg-[var(--color-surface-hover)]">
+                          <td className="px-4 py-3.5">
+                            <div className="font-semibold text-[var(--color-text-primary)]">{r.subject}</div>
+                            <div className="text-[11px] text-[var(--color-text-muted)]">{r.examLevel} • +{r.extraTimeMinutes}m</div>
+                          </td>
+                          <td className="px-4 py-3.5 text-[var(--color-text-secondary)]">
+                            {blindMode ? `Candidate #${i + 1}` : r.examineeName}
+                          </td>
+                          <td className="px-4 py-3.5 font-medium text-[var(--color-text-primary)]">
+                            {blindMode ? `Scribe (${m.slotType})` : m.scribeName}
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <span className="rounded-full bg-[var(--color-bg-elevated)] px-2.5 py-0.5 text-[10px] font-semibold">
+                              {m.slotType}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <span className={`status-badge ${m.authorityDecision === "APPROVED" ? "status-success" : m.authorityDecision === "REJECTED" ? "status-danger" : "status-warning"}`}>
+                              {m.authorityDecision}
+                            </span>
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3.5 text-right">
+                            <div className="inline-flex items-center gap-1.5">
+                              <button type="button" onClick={() => setDecisionModal({ matchId: m.id, decision: "APPROVED" })} className="btn-primary px-2.5 py-1 text-[11px]">
+                                <CheckCircle2 className="h-3.5 w-3.5" /> Approve
+                              </button>
+                              <button type="button" onClick={() => setDecisionModal({ matchId: m.id, decision: "REJECTED" })} className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-danger)]">
+                                <XCircle className="h-3.5 w-3.5" />
+                              </button>
+                              <button type="button" onClick={() => void notifyCentre(r.id)} title={r.centreNotified ? "Notified" : "Notify centre"} className="btn-secondary px-2 py-1 text-[11px]">
+                                <Bell className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      )),
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
 
@@ -631,14 +689,16 @@ function AuthorityContent() {
             </div>
           )}
 
-          {/* VIEW: MANAGE REQUESTS */}
+          {/* VIEW: REQUESTS (Clean & compact) */}
           {view === "requests" && isAdmin && (
             <div className="saas-card overflow-x-auto">
-              <table className="w-full min-w-[680px] text-left text-sm">
-                <thead className="border-b border-[var(--color-border)] bg-[var(--color-bg-elevated)] text-xs uppercase text-[var(--color-text-muted)]">
+              <table className="w-full min-w-[680px] text-left text-xs">
+                <thead className="border-b border-[var(--color-border)] bg-[var(--color-bg-elevated)] text-[11px] uppercase text-[var(--color-text-muted)]">
                   <tr>
-                    <th className="px-4 py-3">Exam</th>
+                    <th className="px-4 py-3">Subject</th>
+                    <th className="px-4 py-3">Level</th>
                     <th className="px-4 py-3">Centre</th>
+                    <th className="px-4 py-3">Extra</th>
                     <th className="px-4 py-3">Status</th>
                     <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
@@ -646,14 +706,16 @@ function AuthorityContent() {
                 <tbody className="divide-y divide-[var(--color-border)]">
                   {data.requests.map((r) => (
                     <tr key={r.id} className="hover:bg-[var(--color-surface-hover)]">
-                      <td className="px-4 py-3 font-semibold">{r.examName} ({r.subject})</td>
-                      <td className="px-4 py-3 text-xs text-[var(--color-text-secondary)]">{r.centreName}</td>
-                      <td className="px-4 py-3"><span className="status-badge status-warning">{r.status}</span></td>
-                      <td className="px-4 py-3 text-right">
-                        <button type="button" onClick={() => setEditingReq({ id: r.id, status: r.status, centreName: r.centreName })} className="btn-secondary mr-1.5 px-2.5 py-1 text-xs">
-                          <Edit3 className="h-3.5 w-3.5" /> Edit
+                      <td className="px-4 py-3.5 font-semibold text-[var(--color-text-primary)]">{r.subject}</td>
+                      <td className="px-4 py-3.5 text-[var(--color-text-secondary)]">{r.examLevel}</td>
+                      <td className="px-4 py-3.5 text-[var(--color-text-secondary)]">{r.centreName}</td>
+                      <td className="px-4 py-3.5 font-mono text-[var(--color-text-secondary)]">+{r.extraTimeMinutes}m</td>
+                      <td className="px-4 py-3.5"><span className="status-badge status-warning">{r.status}</span></td>
+                      <td className="whitespace-nowrap px-4 py-3.5 text-right">
+                        <button type="button" onClick={() => setEditingReq({ id: r.id, status: r.status, centreName: r.centreName })} className="btn-secondary mr-1.5 px-2.5 py-1 text-[11px]">
+                          <Edit3 className="h-3.5 w-3.5" />
                         </button>
-                        <button type="button" onClick={() => void deleteReq(r.id)} className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--color-danger)]">
+                        <button type="button" onClick={() => void deleteReq(r.id)} className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-danger)]">
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </td>
@@ -752,10 +814,15 @@ function AuthorityContent() {
                 ))}
               </div>
 
-              {/* Append-only notice */}
-              <div className="flex items-center gap-2 text-xs text-[var(--color-text-muted)]">
-                <Lock className="h-3.5 w-3.5 text-[var(--color-brand-accent)]" />
-                <span>Append-only log · Click Open to jump to the target view.</span>
+              {/* Append-only & RBAC scope notice */}
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-text-muted)]">
+                <div className="flex items-center gap-2">
+                  <Lock className="h-3.5 w-3.5 text-[var(--color-brand-accent)]" />
+                  <span>Append-only log · Click any row to open target.</span>
+                </div>
+                <span className={`status-badge ${isAdmin ? "status-success" : "status-warning"} text-[10px]`}>
+                  {isAdmin ? "All system events" : "Your activity only"}
+                </span>
               </div>
 
               {/* Table */}
@@ -784,7 +851,19 @@ function AuthorityContent() {
                         const role = actorRoleMap.get(l.actorEmail);
                         const dt = new Date(l.createdAt);
                         return (
-                          <tr key={l.id} className="transition hover:bg-[var(--color-surface-hover)]">
+                          <tr
+                            key={l.id}
+                            role="link"
+                            tabIndex={0}
+                            onClick={() => router.push(target.href)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                router.push(target.href);
+                              }
+                            }}
+                            className="cursor-pointer transition hover:bg-[var(--color-surface-hover)]"
+                          >
                             <td className="whitespace-nowrap px-4 py-3.5">
                               <div className="font-semibold text-[var(--color-text-primary)]">{dt.toLocaleDateString()}</div>
                               <div className="text-[11px] text-[var(--color-text-muted)]">
@@ -803,15 +882,15 @@ function AuthorityContent() {
                               <span className={`status-badge ${actionBadgeClass(l.action)} mr-1.5 text-[10px]`}>
                                 {logResourceLabel(l.resourceType)}
                               </span>
-                              <span className="font-semibold text-[var(--color-text-primary)]">{l.action}</span>
+                              <span className="font-semibold text-[var(--color-text-primary)]">{shortActionLabel(l.action)}</span>
                             </td>
                             <td className="max-w-[280px] px-4 py-3.5 text-[var(--color-text-secondary)]">
                               <span className="line-clamp-2">{l.details}</span>
                             </td>
                             <td className="whitespace-nowrap px-4 py-3.5 font-mono text-[11px] text-[var(--color-text-secondary)]">
-                              {l.ipAddress ?? "internal"}
+                              {shortIp(l.ipAddress)}
                             </td>
-                            <td className="whitespace-nowrap px-4 py-3.5 text-right">
+                            <td className="whitespace-nowrap px-4 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
                               <Link href={target.href} className="btn-secondary inline-flex items-center gap-1 px-2.5 py-1 text-[11px]">
                                 <span>{target.label}</span>
                                 <ExternalLink className="h-3 w-3" />
