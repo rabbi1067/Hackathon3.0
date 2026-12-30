@@ -10,3 +10,8 @@
 ## Simulated / Synthetic Elements
 - All user accounts, scribe profiles, examination requests, and audit entries seeded in `DemoDataSeeder` are **synthetic demo data**.
 - SMS/OTP alerts for guardian consent, SOS volunteer notifications, and exam centre emails are **explicitly simulated** in `SimulatedNotificationAdapter`.
+- **OpenAI Codex / Muse (Meta AI):** Assisted with redesign, feature implementation, testing and documentation during the round. All output was reviewed by the team; no AI model decides eligibility or approval.
+- **OpenAI ImageGen:** Created `frontend/public/brand/exam.webp`. Sharp converted illustrations to WebP. Google Fonts supplies Manrope and Noto Sans Bengali.
+- **Browser Web Speech API:** Voice intake draft and read-aloud use the device/browser speech service; the user confirms any draft before saving. No Gemini API call is made by the voice intake in this build.
+- **qrcode (npm):** Renders zero-PII QR pass / certificate codes in the browser. QR payloads are Ed25519-signed server-side; no secret is placed in the browser.
+- The `/features` page demonstrations are labelled demo/simulated where they use synthetic data. Impact Wall stories are labelled demo stories pending consented real stories.

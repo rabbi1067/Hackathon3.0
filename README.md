@@ -86,10 +86,14 @@ For manual evaluation, sign in as the examinee, create a future SSC exam, nomina
 
 ## Third-party and AI disclosure
 
-- Frontend dependencies and versions are in frontend/package.json and package-lock.json. They include Next.js, React, TypeScript, Tailwind CSS, PostCSS, Lucide React and Zod. Google Fonts supplies Manrope and Noto Sans Bengali via next/font. Speech uses the device/browser speech service. Sharp converted the new illustration to WebP.
+- Frontend dependencies and versions are in frontend/package.json and package-lock.json. They include Next.js, React, TypeScript, Tailwind CSS, PostCSS, Lucide React, Zod and qrcode (browser QR rendering for zero-PII passes). Google Fonts supplies Manrope and Noto Sans Bengali via next/font. Speech uses the device/browser speech service. Sharp converted the new illustration to WebP.
 - Backend versions are in backend/pom.xml and the Spring Boot dependency management it imports. Spring Web, Security, Validation, Data JPA, Actuator, Flyway, PostgreSQL, H2, springdoc and Spring test libraries support the service. Docker Compose and GitHub Actions provide environment and build configuration. The smoke script uses only Python's standard library.
-- The initial project disclosure lists Antigravity and Gemini for scaffolding, documentation and initial artwork. OpenAI Codex assisted with the redesign, registration, backend workflows, tests and documentation. OpenAI ImageGen created frontend/public/brand/exam.webp for this project. Existing legacy illustrations are not shown on the redesigned homepage. No external student dataset is used.
+- The initial project disclosure lists Antigravity and Gemini for scaffolding, documentation and initial artwork. OpenAI Codex and Muse (Meta AI) assisted with the redesign, registration, backend workflows, feature implementation, tests and documentation during the round. OpenAI ImageGen created frontend/public/brand/exam.webp for this project. Existing legacy illustrations are not shown on the redesigned homepage. No external student dataset is used.
 - The project-specific exam workflow combines eligibility rules, ranking, consent, backup handling, readiness, review and reporting. The app uses deterministic rules and human approval. No AI model decides eligibility. Synthetic counts are not real-world impact measurements.
+
+## Feature highlights
+
+Subject/symbol/speed-aware matching, counterfactual no-match advice, exam-day panic-shield check-in with backup promotion, Ed25519-signed zero-PII QR pass, volunteer ECA certificate preview, voice intake draft (browser speech, user confirms), AAC preset chips, pacing practice, accommodation bundle, policy simulator/version diff, hash-chained audit ledger, strict state-machine transitions and server-side blind review. The `/features` page labels synthetic demonstrations as demo.
 
 ## Limits and submission checks
 
