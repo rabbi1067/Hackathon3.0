@@ -22,6 +22,7 @@ import {
   Settings,
   ShieldCheck,
   Sun,
+  Type,
   UserCircle2,
   Users,
 } from "lucide-react";
@@ -43,8 +44,10 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
   const [collapsed, setCollapsed] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [fontOpen, setFontOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
+  const fontRef = useRef<HTMLDivElement>(null);
 
   const isBn = lang === "bn";
   const currentView = searchParams?.get("view") ?? "overview";
@@ -55,11 +58,13 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
     const close = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) setProfileOpen(false);
       if (notifRef.current && !notifRef.current.contains(e.target as Node)) setNotifOpen(false);
+      if (fontRef.current && !fontRef.current.contains(e.target as Node)) setFontOpen(false);
     };
     const esc = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setProfileOpen(false);
         setNotifOpen(false);
+        setFontOpen(false);
       }
     };
     document.addEventListener("mousedown", close);
@@ -225,13 +230,34 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
             <button type="button" onClick={() => setLang(lang === "bn" ? "en" : "bn")} className="rounded-full border border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] px-3 py-1 text-xs font-semibold hover:border-[var(--color-brand-primary)]">
               {lang === "bn" ? "EN" : "বাংলা"}
             </button>
-            <button type="button" onClick={() => setFontScale(fontScale <= 0.9 ? 1.0 : fontScale - 0.1)} className="rounded-full border border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] px-2.5 py-1 text-xs font-bold" aria-label="Decrease text size">
-              A-
-            </button>
-            <button type="button" onClick={() => setFontScale(fontScale >= 1.3 ? 1.0 : fontScale + 0.1)} className="rounded-full border border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] px-2.5 py-1 text-xs font-bold" aria-label="Increase text size">
-              A+
-            </button>
-            <button type="button" onClick={cycleTheme} className="inline-flex items-center gap-1 rounded-full border border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] px-2.5 py-1 text-xs font-semibold" aria-label={`Switch theme (current ${theme})`}>
+
+            {/* Sleek TT Text Size Popover */}
+            <div className="relative" ref={fontRef}>
+              <button
+                type="button"
+                onClick={() => { setFontOpen(!fontOpen); setNotifOpen(false); setProfileOpen(false); }}
+                aria-expanded={fontOpen}
+                aria-label="Text size settings"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] hover:border-[var(--color-brand-primary)]"
+              >
+                <Type className="h-3.5 w-3.5" />
+              </button>
+              {fontOpen && (
+                <div className="absolute right-0 top-10 z-50 w-52 rounded-2xl border border-[var(--color-border-strong)] bg-[var(--color-surface)] p-3 shadow-[var(--shadow-elevated)]">
+                  <div className="flex items-center justify-between text-xs font-semibold">
+                    <span>{isBn ? "লেখার আকার" : "Text size"}</span>
+                    <span className="font-mono text-[11px] text-[var(--color-brand-primary)]">{Math.round(fontScale * 100)}%</span>
+                  </div>
+                  <div className="mt-2.5 flex items-center gap-1.5">
+                    <button type="button" onClick={() => setFontScale(Math.max(0.9, Number((fontScale - 0.1).toFixed(1))))} className="btn-secondary flex-1 py-1 text-xs font-bold">A-</button>
+                    <button type="button" onClick={() => setFontScale(1.0)} className="btn-secondary flex-1 py-1 text-[11px]">Reset</button>
+                    <button type="button" onClick={() => setFontScale(Math.min(1.3, Number((fontScale + 0.1).toFixed(1))))} className="btn-secondary flex-1 py-1 text-xs font-bold">A+</button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <button type="button" onClick={cycleTheme} className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] hover:border-[var(--color-brand-primary)]" aria-label={`Switch theme (current ${theme})`}>
               {theme === "light" && <Sun className="h-3.5 w-3.5 text-amber-600" />}
               {theme === "dark" && <Moon className="h-3.5 w-3.5 text-[#86d8a6]" />}
               {theme === "high-contrast" && <Contrast className="h-3.5 w-3.5 text-yellow-300" />}

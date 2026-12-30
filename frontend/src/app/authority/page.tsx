@@ -468,10 +468,9 @@ function AuthorityContent() {
             </div>
           </section>
 
-          {/* VIEW: OVERVIEW */}
+          {/* VIEW: OVERVIEW (Live Ops — zero duplicate charts with Reports) */}
           {view === "overview" && (
             <div className="space-y-6">
-              {/* Charts Row inside Overview */}
               <div className="grid gap-6 lg:grid-cols-12">
                 <div className="lg:col-span-7">
                   <TrendAreaChart
@@ -480,74 +479,86 @@ function AuthorityContent() {
                     points={trendPoints}
                   />
                 </div>
-                <div className="lg:col-span-5">
-                  <DonutRingChart
-                    title="Request Breakdown"
-                    centerValue={data.summary.totalRequests}
-                    centerLabel="Total"
-                    segments={[
-                      { label: "Approved", value: approvedCount, color: "var(--color-success)" },
-                      { label: "Pending", value: pendingCount, color: "var(--color-warning)" },
-                      { label: "Rejected", value: rejectedCount, color: "var(--color-danger)" },
-                      { label: "Notified", value: notifiedCount, color: "var(--color-brand-primary)" },
-                    ]}
-                  />
-                </div>
-              </div>
-
-              {/* Actions + Activity */}
-              <div className="grid gap-6 lg:grid-cols-12">
-                <section className="saas-card min-w-0 p-6 lg:col-span-7">
+                <section className="saas-card min-w-0 p-6 lg:col-span-5">
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-base font-bold">Quick Actions</h2>
                     <span className="status-badge status-success">{isAdmin ? "Admin" : "Authority"}</span>
                   </div>
-                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                    <Link href="/authority?view=review" className="flex items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4 transition hover:border-[var(--color-brand-primary)]">
-                      <ClipboardCheck className="h-5 w-5 shrink-0 text-[var(--color-brand-primary)]" />
+                  <div className="mt-4 grid grid-cols-2 gap-3">
+                    <Link href="/authority?view=review" className="flex items-center gap-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-3.5 transition hover:border-[var(--color-brand-primary)]">
+                      <ClipboardCheck className="h-4 w-4 shrink-0 text-[var(--color-brand-primary)]" />
                       <span className="text-sm font-semibold">Reviews</span>
                     </Link>
-                    <Link href="/authority?view=analytics" className="flex items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4 transition hover:border-[var(--color-brand-primary)]">
-                      <ShieldCheck className="h-5 w-5 shrink-0 text-[var(--color-brand-accent)]" />
+                    <Link href="/authority?view=analytics" className="flex items-center gap-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-3.5 transition hover:border-[var(--color-brand-primary)]">
+                      <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--color-brand-accent)]" />
                       <span className="text-sm font-semibold">Reports</span>
                     </Link>
                     {isAdmin && (
-                      <Link href="/authority?view=users" className="flex items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4 transition hover:border-[var(--color-brand-primary)]">
-                        <Users className="h-5 w-5 shrink-0 text-[var(--color-brand-primary)]" />
+                      <Link href="/authority?view=users" className="flex items-center gap-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-3.5 transition hover:border-[var(--color-brand-primary)]">
+                        <Users className="h-4 w-4 shrink-0 text-[var(--color-brand-primary)]" />
                         <span className="text-sm font-semibold">Users</span>
                       </Link>
                     )}
-                    <Link href="/authority?view=activity" className="flex items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4 transition hover:border-[var(--color-brand-primary)]">
-                      <Activity className="h-5 w-5 shrink-0 text-[var(--color-brand-accent)]" />
+                    <Link href="/authority?view=activity" className="flex items-center gap-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-3.5 transition hover:border-[var(--color-brand-primary)]">
+                      <Activity className="h-4 w-4 shrink-0 text-[var(--color-brand-accent)]" />
                       <span className="text-sm font-semibold">Activity Log</span>
                     </Link>
                   </div>
-
-                  {/* Active Policy Snapshot */}
-                  <div className="mt-5 grid grid-cols-3 gap-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-3.5 text-center text-xs">
+                  <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-3 text-center text-xs">
                     <div>
                       <div className="text-[10px] font-semibold uppercase text-[var(--color-text-muted)]">Policy</div>
-                      <div className="mt-0.5 font-bold">2025 Demo</div>
+                      <div className="mt-0.5 font-bold">2025</div>
                     </div>
                     <div>
                       <div className="text-[10px] font-semibold uppercase text-[var(--color-text-muted)]">SSC Max</div>
                       <div className="mt-0.5 font-bold">Class 8</div>
                     </div>
                     <div>
-                      <div className="text-[10px] font-semibold uppercase text-[var(--color-text-muted)]">Extra Time</div>
-                      <div className="mt-0.5 font-bold">15m / hr</div>
+                      <div className="text-[10px] font-semibold uppercase text-[var(--color-text-muted)]">Extra</div>
+                      <div className="mt-0.5 font-bold">15m/hr</div>
                     </div>
                   </div>
                 </section>
+              </div>
 
-                <section className="saas-card min-w-0 p-6 lg:col-span-5">
+              <div className="grid gap-6 lg:grid-cols-12">
+                {/* Live Requests Snapshot */}
+                <section className="saas-card min-w-0 overflow-x-auto p-5 lg:col-span-7">
+                  <div className="flex items-center justify-between gap-2 pb-3">
+                    <h2 className="text-base font-bold">Active Requests</h2>
+                    <Link href="/authority?view=requests" className="text-xs font-semibold text-[var(--color-brand-primary)] hover:underline">Manage →</Link>
+                  </div>
+                  <table className="w-full min-w-[420px] text-left text-xs">
+                    <thead className="border-b border-[var(--color-border)] text-[10px] uppercase text-[var(--color-text-muted)]">
+                      <tr>
+                        <th className="py-2 pr-3">Subject</th>
+                        <th className="py-2 pr-3">Level</th>
+                        <th className="py-2 pr-3">Extra</th>
+                        <th className="py-2 text-right">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--color-border)]">
+                      {data.requests.slice(0, 5).map((r) => (
+                        <tr key={r.id}>
+                          <td className="py-2.5 pr-3 font-semibold">{r.subject}</td>
+                          <td className="py-2.5 pr-3 text-[var(--color-text-secondary)]">{r.examLevel}</td>
+                          <td className="py-2.5 pr-3 font-mono">+{r.extraTimeMinutes}m</td>
+                          <td className="py-2.5 text-right"><span className="status-badge status-warning text-[10px]">{r.status}</span></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </section>
+
+                {/* Recent Activity */}
+                <section className="saas-card min-w-0 p-5 lg:col-span-5">
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-base font-bold">Recent Activity</h2>
                     <Link href="/authority?view=activity" className="whitespace-nowrap text-xs font-semibold text-[var(--color-brand-primary)] hover:underline">
                       View all →
                     </Link>
                   </div>
-                  <ul className="mt-4 space-y-2.5">
+                  <ul className="mt-3 space-y-2">
                     {logs.slice(0, 5).map((l) => {
                       const target = logDeepLink(l);
                       return (
@@ -562,13 +573,13 @@ function AuthorityContent() {
                               router.push(target.href);
                             }
                           }}
-                          className="cursor-pointer rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-3.5 py-2.5 transition hover:border-[var(--color-brand-primary)] hover:bg-[var(--color-surface-hover)]"
+                          className="cursor-pointer rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-3 py-2 transition hover:border-[var(--color-brand-primary)]"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className={`status-badge ${actionBadgeClass(l.action)} text-[11px]`}>
+                            <span className={`status-badge ${actionBadgeClass(l.action)} text-[10px]`}>
                               {shortActionLabel(l.action)}
                             </span>
-                            <span className="shrink-0 font-mono text-[11px] text-[var(--color-text-muted)]">
+                            <span className="shrink-0 font-mono text-[10px] text-[var(--color-text-muted)]">
                               {shortIp(l.ipAddress)}
                             </span>
                           </div>
@@ -582,26 +593,40 @@ function AuthorityContent() {
             </div>
           )}
 
-          {/* VIEW: REPORTS & ANALYTICS */}
+          {/* VIEW: REPORTS & ANALYTICS (Unique Deep Charts & Export Table) */}
           {view === "analytics" && (
             <div className="space-y-6">
-              <div className="flex flex-wrap justify-end gap-2">
-                {isAdmin && (
-                  <button type="button" onClick={exportUsersCsv} className="btn-secondary text-xs">
-                    <Download className="h-4 w-4" /> Export Users CSV
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap gap-2">
+                  <span className="status-badge status-success">Approval Rate: {Math.round((approvedCount / totalReq) * 100)}%</span>
+                  <span className="status-badge status-warning">Verified Accounts: {users.length ? Math.round((verifiedUsersCount / users.length) * 100) : 0}%</span>
+                  <span className="status-badge border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)]">Audit Events: {logs.length}</span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {isAdmin && (
+                    <button type="button" onClick={exportUsersCsv} className="btn-secondary text-xs">
+                      <Download className="h-4 w-4" /> Users CSV
+                    </button>
+                  )}
+                  <button type="button" onClick={exportCsv} className="btn-primary text-xs">
+                    <Download className="h-4 w-4" /> Requests CSV
                   </button>
-                )}
-                <button type="button" onClick={exportCsv} className="btn-primary text-xs">
-                  <Download className="h-4 w-4" /> Export Requests CSV
-                </button>
+                  <button type="button" onClick={() => window.print()} className="btn-secondary text-xs no-print">
+                    Print
+                  </button>
+                </div>
               </div>
 
               <div className="grid gap-6 lg:grid-cols-12">
                 <div className="lg:col-span-7">
-                  <TrendAreaChart
-                    title="Activity & Submission Trend"
-                    subtitle="Cumulative tracked events"
-                    points={trendPoints}
+                  <StatusBarChart
+                    title="Workflow Pipeline Counts"
+                    data={[
+                      { label: "Total", value: data.summary.totalRequests, color: "var(--color-brand-primary)" },
+                      { label: "Pending", value: pendingCount, color: "var(--color-warning)" },
+                      { label: "Approved", value: approvedCount, color: "var(--color-success)" },
+                      { label: "Notified", value: notifiedCount, color: "var(--color-brand-accent)" },
+                    ]}
                   />
                 </div>
                 <div className="lg:col-span-5">
@@ -620,17 +645,6 @@ function AuthorityContent() {
 
               <div className="grid gap-6 lg:grid-cols-12">
                 <div className="lg:col-span-6">
-                  <StatusBarChart
-                    title="Workflow Pipeline Counts"
-                    data={[
-                      { label: "Total", value: data.summary.totalRequests, color: "var(--color-brand-primary)" },
-                      { label: "Pending", value: pendingCount, color: "var(--color-warning)" },
-                      { label: "Approved", value: approvedCount, color: "var(--color-success)" },
-                      { label: "Notified", value: notifiedCount, color: "var(--color-brand-accent)" },
-                    ]}
-                  />
-                </div>
-                <div className="lg:col-span-6">
                   <HorizontalMeterList
                     title="Account & RBAC Breakdown"
                     total={Math.max(1, users.length)}
@@ -643,6 +657,33 @@ function AuthorityContent() {
                     ]}
                   />
                 </div>
+                <section className="saas-card overflow-x-auto p-5 lg:col-span-6">
+                  <h3 className="text-sm font-bold text-[var(--color-text-primary)]">Exam Summary Report</h3>
+                  <table className="mt-3 w-full text-left text-xs">
+                    <thead className="border-b border-[var(--color-border)] text-[10px] uppercase text-[var(--color-text-muted)]">
+                      <tr>
+                        <th className="py-2 pr-2">Level</th>
+                        <th className="py-2 pr-2">Subject</th>
+                        <th className="py-2 pr-2">Extra</th>
+                        <th className="py-2 text-right">Centre</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--color-border)]">
+                      {data.requests.map((r) => (
+                        <tr key={r.id}>
+                          <td className="py-2.5 pr-2 font-semibold">{r.examLevel}</td>
+                          <td className="py-2.5 pr-2 text-[var(--color-text-secondary)]">{r.subject}</td>
+                          <td className="py-2.5 pr-2 font-mono">+{r.extraTimeMinutes}m</td>
+                          <td className="py-2.5 text-right">
+                            <span className={`status-badge text-[10px] ${r.centreNotified ? "status-success" : "status-warning"}`}>
+                              {r.centreNotified ? "Notified" : "Pending"}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </section>
               </div>
             </div>
           )}
