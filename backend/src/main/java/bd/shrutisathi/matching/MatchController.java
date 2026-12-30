@@ -51,13 +51,19 @@ public class MatchController {
         User actor = CurrentUserResolver.require(userRepository);
         ScribeMatch m = matchRepository.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "MATCH_NOT_FOUND", "Match not found."));
-        if (!actor.getId().equals(m.getRequest().getExaminee().getId()) && !actor.getId().equals(m.getScribe().getId())) {
+        boolean isAdmin = actor.getRole() == bd.shrutisathi.users.UserRole.ADMIN;
+        if (!isAdmin && !actor.getId().equals(m.getRequest().getExaminee().getId())
+                && !actor.getId().equals(m.getScribe().getId())) {
             throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Only participants can request consent.");
         }
         if (!m.isSafeguardingRequired() || m.isSafeguardingCleared()
                 || !java.util.Set.of("NOMINATED", "ACCEPTED").contains(m.getStatus())) {
             throw new ApiException(HttpStatus.CONFLICT,"INVALID_STATE","Consent is not required for this assignment.");
         }
-        return consentService.createConsentLink(m);
+        // The raw token/link is revealed ONLY to an admin as the clearly
+        // labelled simulated guardian SMS; examinee/scribe get status only.
+        return isAdmin
+                ? consentService.issueSimulatedGuardianSmsLinkForAdmin(m)
+                : consentService.createConsentLink(m);
     }
 }

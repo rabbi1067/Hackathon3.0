@@ -8,6 +8,11 @@ import bd.shrutisathi.examinations.ExaminationRequestRepository;
 import bd.shrutisathi.users.User;
 import bd.shrutisathi.users.UserRepository;
 import bd.shrutisathi.users.UserRole;
+import bd.shrutisathi.common.state.StateMachine;
+import bd.shrutisathi.matching.ScribeMatch;
+import bd.shrutisathi.matching.ScribeMatchRepository;
+import bd.shrutisathi.safeguarding.GuardianConsentService;
+import bd.shrutisathi.sos.SosVolunteerInterestRepository;
 import jakarta.validation.Valid;
 import bd.shrutisathi.common.security.ClientIpResolver;
 import jakarta.servlet.http.HttpServletRequest;
@@ -33,13 +38,33 @@ public class AdminController {
     private final UserRepository userRepository;
     private final ExaminationRequestRepository requestRepository;
     private final AuditService auditService;
+    private final ClientIpResolver clientIpResolver;
+    private final ScribeMatchRepository matchRepository;
+    private final GuardianConsentService guardianConsentService;
+    private final SosVolunteerInterestRepository volunteerInterestRepository;
 
     public AdminController(UserRepository userRepository,
                            ExaminationRequestRepository requestRepository,
-                           AuditService auditService) {
+                           AuditService auditService,
+                           ClientIpResolver clientIpResolver,
+                           ScribeMatchRepository matchRepository,
+                           GuardianConsentService guardianConsentService,
+                           SosVolunteerInterestRepository volunteerInterestRepository) {
         this.userRepository = userRepository;
         this.requestRepository = requestRepository;
         this.auditService = auditService;
+        this.clientIpResolver = clientIpResolver;
+        this.matchRepository = matchRepository;
+        this.guardianConsentService = guardianConsentService;
+        this.volunteerInterestRepository = volunteerInterestRepository;
+    }
+
+    /** Seeded demo accounts are shared by every visitor: never editable. */
+    private static void requireNotDemoAccount(User target) {
+        if (target.isDemoAccount()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "DEMO_ACCOUNT_PROTECTED",
+                    "Seeded demo accounts cannot be edited, re-roled, blocked, or deleted.");
+        }
     }
 
     public record UpdateUserDto(
@@ -67,6 +92,7 @@ public class AdminController {
         User admin = CurrentUserResolver.require(userRepository);
         User target = userRepository.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User not found."));
+        requireNotDemoAccount(target);
 
         String oldEmail = target.getEmail();
         final UUID targetId = target.getId();
@@ -101,7 +127,7 @@ public class AdminController {
 
         auditService.record(admin, "ADMIN_USER_UPDATED", "User", target.getId().toString(),
                 "Updated " + oldEmail + " -> " + target.getEmail() + " (role=" + target.getRole() + ", verified=" + target.isVerified() + ")",
-                ClientIpResolver.resolve(request));
+                clientIpResolver.resolve(request));
         return toUserDto(target);
     }
 
@@ -114,12 +140,13 @@ public class AdminController {
         }
         User target = userRepository.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User not found."));
+        requireNotDemoAccount(target);
         boolean nextBlocked = Boolean.TRUE.equals(body.get("blocked"));
         target.setBlocked(nextBlocked);
         target = userRepository.save(target);
 
         auditService.record(admin, nextBlocked ? "ADMIN_USER_BLOCKED" : "ADMIN_USER_UNBLOCKED", "User", target.getId().toString(),
-                (nextBlocked ? "Blocked " : "Unblocked ") + target.getEmail(), ClientIpResolver.resolve(request));
+                (nextBlocked ? "Blocked " : "Unblocked ") + target.getEmail(), clientIpResolver.resolve(request));
         return toUserDto(target);
     }
 
@@ -132,6 +159,7 @@ public class AdminController {
         }
         User target = userRepository.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User not found."));
+        requireNotDemoAccount(target);
         String email = target.getEmail();
         userRepository.delete(target);
         auditService.record(admin, "ADMIN_USER_DELETED", "User", id.toString(), "Deleted account " + email);
@@ -144,7 +172,14 @@ public class AdminController {
         User admin = CurrentUserResolver.require(userRepository);
         ExaminationRequest req = requestRepository.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "REQUEST_NOT_FOUND", "Request not found."));
-        if (dto.status() != null && !dto.status().isBlank()) req.setStatus(dto.status().trim().toUpperCase());
+        if (dto.status() != null && !dto.status().isBlank()) {
+            String nextStatus = dto.status().trim().toUpperCase();
+            if (!StateMachine.requestStatuses().contains(nextStatus)) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_STATUS",
+                        "Status must be one of " + StateMachine.requestStatuses() + ".");
+            }
+            req.setStatus(nextStatus);
+        }
         if (dto.centreName() != null && !dto.centreName().isBlank()) req.setCentreName(dto.centreName().trim());
         if (dto.notes() != null) req.setNotes(dto.notes().trim());
         req = requestRepository.save(req);
@@ -166,6 +201,49 @@ public class AdminController {
         return Map.of("deleted", true, "id", id);
     }
 
+    /**
+     * ADMIN-only demo helper: the simulated guardian SMS link. The raw consent
+     * token is never returned to the examinee/scribe; only an admin can fetch
+     * this clearly labelled simulated link (fetching rotates the token, so
+     * any previously issued link stops working).
+     */
+    @PostMapping("/guardian-consents/{matchId}/simulated-sms-link")
+    @Transactional
+    public Map<String, Object> simulatedGuardianSmsLink(@PathVariable UUID matchId) {
+        User admin = CurrentUserResolver.require(userRepository);
+        ScribeMatch match = matchRepository.findById(matchId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "MATCH_NOT_FOUND", "Match not found."));
+        if (!match.isSafeguardingRequired() || match.isSafeguardingCleared()
+                || !java.util.Set.of("NOMINATED", "ACCEPTED").contains(match.getStatus())) {
+            throw new ApiException(HttpStatus.CONFLICT, "INVALID_STATE",
+                    "Guardian consent is not pending for this assignment.");
+        }
+        Map<String, Object> result = guardianConsentService.issueSimulatedGuardianSmsLinkForAdmin(match);
+        auditService.record(admin, "ADMIN_SIMULATED_GUARDIAN_SMS_VIEWED", "ScribeMatch", matchId.toString(),
+                "Admin fetched the labelled simulated guardian SMS link (demo only)");
+        return result;
+    }
+
+    /** ADMIN-only list of persisted SOS volunteer interest (synthetic/demo). */
+    @GetMapping("/sos-volunteer-interests")
+    public List<Map<String, Object>> sosVolunteerInterests() {
+        CurrentUserResolver.require(userRepository);
+        return volunteerInterestRepository.findAllByOrderByCreatedAtDesc().stream().map(v -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", v.getId());
+            m.put("requestId", v.getRequest().getId());
+            m.put("examLevel", v.getRequest().getExamLevel());
+            m.put("locationArea", v.getRequest().getLocationArea());
+            m.put("fullName", v.getFullName());
+            m.put("gradeLevel", v.getGradeLevel());
+            m.put("institution", v.getInstitution());
+            m.put("status", v.getStatus());
+            m.put("syntheticDemo", v.isSynthetic());
+            m.put("createdAt", v.getCreatedAt().toString());
+            return m;
+        }).toList();
+    }
+
     @GetMapping("/activity-logs")
     public List<Map<String, Object>> activityLogs() {
         return auditService.recent().stream().map(l -> {
@@ -176,7 +254,6 @@ public class AdminController {
             m.put("resourceType", l.getResourceType());
             m.put("resourceId", l.getResourceId() != null ? l.getResourceId() : "");
             m.put("details", l.getDetailsRedacted() != null ? l.getDetailsRedacted() : "");
-            m.put("ipAddress", l.getIpAddress());
             m.put("createdAt", l.getCreatedAt().toString());
             return m;
         }).toList();

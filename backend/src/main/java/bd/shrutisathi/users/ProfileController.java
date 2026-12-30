@@ -28,10 +28,13 @@ public class ProfileController {
 
     private final UserRepository userRepository;
     private final AuditService auditService;
+    private final ClientIpResolver clientIpResolver;
 
-    public ProfileController(UserRepository userRepository, AuditService auditService) {
+    public ProfileController(UserRepository userRepository, AuditService auditService,
+                             ClientIpResolver clientIpResolver) {
         this.userRepository = userRepository;
         this.auditService = auditService;
+        this.clientIpResolver = clientIpResolver;
     }
 
     public record UpdateProfileDto(@NotBlank @Size(min = 2, max = 120) String fullName, @Size(max = 32) String phoneMasked) {}
@@ -47,13 +50,14 @@ public class ProfileController {
     @Transactional
     public Map<String, Object> updateProfile(@Valid @RequestBody UpdateProfileDto dto, HttpServletRequest request) {
         User user = CurrentUserResolver.require(userRepository);
+        requireNotDemoAccount(user);
         user.setFullName(dto.fullName().trim());
         if (dto.phoneMasked() != null) {
             user.setPhoneMasked(dto.phoneMasked().trim());
         }
         user = userRepository.save(user);
         auditService.record(user, "PROFILE_UPDATED", "User", user.getId().toString(),
-                "Updated own display name/phone (email immutable)", ClientIpResolver.resolve(request));
+                "Updated own display name/phone (email immutable)", clientIpResolver.resolve(request));
         return toDto(user);
     }
 
@@ -61,6 +65,7 @@ public class ProfileController {
     @Transactional
     public Map<String, Object> uploadAvatar(@Valid @RequestBody UpdateAvatarDto dto, HttpServletRequest request) {
         User user = CurrentUserResolver.require(userRepository);
+        requireNotDemoAccount(user);
         String url = dto.dataUrl().trim();
         boolean validMime = url.startsWith("data:image/png;base64,")
                 || url.startsWith("data:image/jpeg;base64,")
@@ -72,7 +77,7 @@ public class ProfileController {
         user.setAvatarUrl(url);
         user = userRepository.save(user);
         auditService.record(user, "PROFILE_AVATAR_UPDATED", "User", user.getId().toString(),
-                "Updated own profile photo", ClientIpResolver.resolve(request));
+                "Updated own profile photo", clientIpResolver.resolve(request));
         return toDto(user);
     }
 
@@ -80,11 +85,20 @@ public class ProfileController {
     @Transactional
     public Map<String, Object> removeAvatar(HttpServletRequest request) {
         User user = CurrentUserResolver.require(userRepository);
+        requireNotDemoAccount(user);
         user.setAvatarUrl(null);
         user = userRepository.save(user);
         auditService.record(user, "PROFILE_AVATAR_REMOVED", "User", user.getId().toString(),
-                "Removed own profile photo", ClientIpResolver.resolve(request));
+                "Removed own profile photo", clientIpResolver.resolve(request));
         return toDto(user);
+    }
+
+    /** Seeded demo accounts are shared by every visitor: read-only profile. */
+    private static void requireNotDemoAccount(User user) {
+        if (user.isDemoAccount()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "DEMO_ACCOUNT_PROTECTED",
+                    "Seeded demo accounts are shared and cannot be edited. Register your own account to change profile details.");
+        }
     }
 
     private Map<String, Object> toDto(User u) {

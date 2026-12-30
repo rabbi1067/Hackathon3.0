@@ -70,6 +70,10 @@ public class SupportController {
     @PostMapping("/admin/scribes/{id}")
     public Review review(@PathVariable UUID id,@Valid @RequestBody Review review) {
         var profile = profiles.lockProfile(id).orElseThrow(SupportController::missing);
+        if (profile.getUser().isDemoAccount()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "DEMO_ACCOUNT_PROTECTED",
+                    "Seeded demo accounts cannot be edited, re-roled, blocked, or deleted.");
+        }
         profile.setActive(review.active());
         profile.verify(review.verified());
         return review;

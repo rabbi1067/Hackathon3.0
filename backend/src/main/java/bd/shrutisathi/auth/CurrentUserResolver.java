@@ -23,7 +23,12 @@ public final class CurrentUserResolver {
         } catch (IllegalArgumentException e) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_SESSION", "Session is invalid.");
         }
-        return userRepository.findById(userId)
+        User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "USER_NOT_FOUND", "Account no longer exists."));
+        if (user.isBlocked()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_BLOCKED",
+                    "This account has been suspended by the administrator.");
+        }
+        return user;
     }
 }

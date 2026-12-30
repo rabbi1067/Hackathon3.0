@@ -45,8 +45,61 @@ public class GuardianConsentService {
         this.publicBaseUrl = publicBaseUrl;
     }
 
+    /**
+     * Issues (or rotates) the guardian consent token WITHOUT revealing it.
+     * The raw token / consent URL must never reach the examinee or the scribe:
+     * only the guardian may act on it, so participants get status only.
+     * In this demo the "SMS" is simulated; an ADMIN can fetch the clearly
+     * labelled simulated guardian SMS link via
+     * {@link #issueSimulatedGuardianSmsLinkForAdmin(ScribeMatch)}.
+     */
     @Transactional
     public Map<String, Object> createConsentLink(ScribeMatch match) {
+        GuardianConsent consent = issueConsent(match);
+        return Map.of(
+                "consentId", consent.getId(),
+                "status", consent.getStatus(),
+                "expiresAt", consent.getExpiresAt().toString(),
+                "guardianName", consent.getGuardianName(),
+                "simulatedSmsNotice", consent.getSimulatedSmsNotice(),
+                "disclaimer", "Platform safeguarding practice (simulated SMS in demo mode — not a legal determination). "
+                        + "The consent link itself is sent to the guardian only and is never shown to the examinee or scribe."
+        );
+    }
+
+    /**
+     * ADMIN-only demo helper: rotates the token and returns the simulated
+     * guardian SMS link so a judge/admin can open the guardian page.
+     * Callers must enforce the ADMIN role (the /api/v1/admin/** chain does);
+     * rotating invalidates any previously issued link.
+     */
+    @Transactional
+    public Map<String, Object> issueSimulatedGuardianSmsLinkForAdmin(ScribeMatch match) {
+        IssuedConsent issued = issueConsentWithToken(match);
+        GuardianConsent consent = issued.consent();
+        String url = publicBaseUrl + "/consent/" + issued.rawToken();
+        return Map.of(
+                "simulated", true,
+                "label", "SIMULATED guardian SMS (demo only — no real SMS was sent; admin-only view)",
+                "consentId", consent.getId(),
+                "status", consent.getStatus(),
+                "expiresAt", consent.getExpiresAt().toString(),
+                "guardianName", consent.getGuardianName(),
+                "guardianPhoneMasked", consent.getGuardianPhoneMasked() != null ? consent.getGuardianPhoneMasked() : "",
+                "consentUrl", url,
+                "token", issued.rawToken(),
+                "simulatedSmsNotice", "[SIMULATED SMS — DEMO ONLY] To: " + consent.getGuardianName()
+                        + " | Platform safeguarding consent requested for exam support. Link: " + url
+        );
+    }
+
+    private record IssuedConsent(GuardianConsent consent, String rawToken) {}
+
+    private GuardianConsent issueConsent(ScribeMatch match) {
+        return issueConsentWithToken(match).consent();
+    }
+
+    private IssuedConsent issueConsentWithToken(ScribeMatch match) {
         String rawToken = TokenHasher.generateOpaqueToken(24);
         String tokenHash = TokenHasher.sha256Hex(rawToken);
 
@@ -64,27 +117,21 @@ public class GuardianConsentService {
         consent.setStatus("PENDING");
         consent.setExpiresAt(Instant.now().plus(Duration.ofHours(72)));
 
-        String url = publicBaseUrl + "/consent/" + rawToken;
+        // The notice stored/returned to participants never contains the link.
         String smsNotice = notificationService.sendSimulated(
                 "SMS",
                 guardianName + " (" + guardianPhone + ")",
-                "Platform safeguarding consent requested for exam support. Link: " + url
+                "Platform safeguarding consent requested for exam support. "
+                        + "The consent link is delivered to the guardian only (simulated in demo; "
+                        + "an admin can view the simulated SMS). It is never shown to the examinee or scribe."
         );
         consent.setSimulatedSmsNotice(smsNotice);
         consentRepository.save(consent);
 
         auditService.record(null, "GUARDIAN_CONSENT_LINK_CREATED", "ScribeMatch",
-                match.getId().toString(), "Safeguarding consent token issued (hashed in DB)");
+                match.getId().toString(), "Safeguarding consent token issued (hashed in DB, link withheld from participants)");
 
-        return Map.of(
-                "consentId", consent.getId(),
-                "status", consent.getStatus(),
-                "expiresAt", consent.getExpiresAt().toString(),
-                "consentUrl", url,
-                "token", rawToken,
-                "simulatedSmsNotice", smsNotice,
-                "disclaimer", "Platform safeguarding practice (simulated SMS in demo mode — not a legal determination)."
-        );
+        return new IssuedConsent(consent, rawToken);
     }
 
     // Not readOnly: an expired token transitions the consent to EXPIRED here.
