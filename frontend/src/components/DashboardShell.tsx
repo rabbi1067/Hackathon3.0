@@ -65,8 +65,8 @@ export function DashboardShell({ title, subtitle, readAloudText, children }: Das
       {/* Desktop Collapsible Sidebar (Deep Navy #0F172A) */}
       <aside
         aria-label={isBn ? "ড্যাশবোর্ড সাইডবার" : "Dashboard sidebar"}
-        className={`sticky top-4 hidden h-[calc(100vh-2rem)] shrink-0 flex-col rounded-2xl border border-[var(--color-sidebar-border)] bg-[var(--color-sidebar-bg)] text-[var(--color-sidebar-text)] shadow-lg transition-all duration-200 lg:flex no-print ${
-          collapsed ? "w-[74px]" : "w-64"
+        className={`sticky top-3 hidden h-[calc(100vh-1.5rem)] shrink-0 flex-col rounded-2xl border border-[var(--color-sidebar-border)] bg-[var(--color-sidebar-bg)] text-[var(--color-sidebar-text)] shadow-lg transition-all duration-200 lg:flex no-print ${
+          collapsed ? "w-[72px]" : "w-56"
         }`}
       >
         {/* Brand */}

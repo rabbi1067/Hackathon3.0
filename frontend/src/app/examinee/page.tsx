@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import {
-  AlertTriangle,
   CalendarClock,
   CheckCircle2,
   Clock,
@@ -89,17 +88,20 @@ interface CandidateDto {
   scoreExplanation: string;
 }
 
+type TabKey = "overview" | "scribes" | "checklist";
+
 export default function ExamineePortalPage() {
   const { lang, user, authLoading } = useApp();
   const { pushToast } = useToast();
   const isBn = lang === "bn";
 
+  const [tab, setTab] = useState<TabKey>("overview");
   const [requests, setRequests] = useState<ExamRequestDto[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<ExamRequestDto | null>(null);
   const [candidates, setCandidates] = useState<CandidateDto[]>([]);
   const [loading, setLoading] = useState(true);
-  const [sosResult, setSosResult] = useState<{ sosUrl: string; publicSummary: string; privacyNote: string } | null>(null);
+  const [sosResult, setSosResult] = useState<{ sosUrl: string; publicSummary: string } | null>(null);
   const [consentResult, setConsentResult] = useState<{ consentUrl: string; simulatedSmsNotice: string } | null>(null);
   const [showCreate, setShowCreate] = useState(false);
 
@@ -157,12 +159,10 @@ export default function ExamineePortalPage() {
         body: JSON.stringify({ ...form, examStartsAt: futureIso }),
       });
       setShowCreate(false);
-      pushToast(
-        isBn ? "নতুন আবেদন তৈরি হয়েছে ও অতিরিক্ত সময় হিসাব করা হয়েছে।" : "Exam request created with extra-time calculation.",
-        "success"
-      );
+      pushToast(isBn ? "নতুন আবেদন তৈরি হয়েছে।" : "Exam request created.", "success");
       await loadList();
       setSelectedId(created.id);
+      setTab("overview");
     } catch (e) {
       pushToast(e instanceof ApiClientError ? e.message : "Could not create request", "error");
     }
@@ -175,8 +175,9 @@ export default function ExamineePortalPage() {
         method: "POST",
         body: JSON.stringify({ scribeUserId, slotType }),
       });
-      pushToast(`${slotType} scribe nominated successfully.`, "success");
+      pushToast(`${slotType} scribe nominated.`, "success");
       await loadDetail(selectedId);
+      setTab("overview");
     } catch (e) {
       pushToast(e instanceof ApiClientError ? e.message : "Nomination failed", "error");
     }
@@ -187,14 +188,16 @@ export default function ExamineePortalPage() {
     try {
       const res = await apiRequest<{ backupPromoted: boolean; promotedScribeName?: string }>(
         `/api/v1/matches/${matchId}/withdraw`,
-        { method: "POST", body: JSON.stringify({ reason: "Demo simulation: primary unavailable" }) }
+        { method: "POST", body: JSON.stringify({ reason: "Demo: primary unavailable" }) }
       );
       pushToast(
         res.backupPromoted
           ? isBn
-            ? `প্রাইমারি বাতিল — ব্যাকআপ (${res.promotedScribeName}) প্রাইমারি হিসেবে প্রমোট হয়েছে!`
-            : `Primary cancelled — backup (${res.promotedScribeName}) promoted to PRIMARY!`
-          : "Match withdrawn. Generate an SOS link to find a replacement.",
+            ? `ব্যাকআপ (${res.promotedScribeName}) প্রাইমারি হিসেবে প্রমোট হয়েছে।`
+            : `Backup (${res.promotedScribeName}) promoted to Primary.`
+          : isBn
+            ? "ম্যাচ প্রত্যাহার হয়েছে। জরুরি লিংক তৈরি করুন।"
+            : "Withdrawn. Generate an SOS link if needed.",
         res.backupPromoted ? "success" : "warning"
       );
       await loadDetail(selectedId);
@@ -206,14 +209,14 @@ export default function ExamineePortalPage() {
   const handleGenerateSos = async () => {
     if (!selectedId) return;
     try {
-      const res = await apiRequest<{ sosUrl: string; publicSummary: string; privacyNote: string }>(
+      const res = await apiRequest<{ sosUrl: string; publicSummary: string }>(
         `/api/v1/examination-requests/${selectedId}/sos-link`,
         { method: "POST" }
       );
       setSosResult(res);
-      pushToast("Privacy-safe SOS link generated (zero PII exposed).", "success");
+      pushToast("Privacy-safe SOS link created.", "success");
     } catch (e) {
-      pushToast(e instanceof ApiClientError ? e.message : "Could not generate SOS link", "error");
+      pushToast(e instanceof ApiClientError ? e.message : "Could not create SOS link", "error");
     }
   };
 
@@ -224,15 +227,15 @@ export default function ExamineePortalPage() {
         { method: "POST" }
       );
       setConsentResult(res);
-      pushToast("Simulated guardian safeguarding link created.", "info");
+      pushToast("Simulated consent link created.", "info");
     } catch (e) {
-      pushToast(e instanceof ApiClientError ? e.message : "Could not generate consent link", "error");
+      pushToast(e instanceof ApiClientError ? e.message : "Could not create consent link", "error");
     }
   };
 
   if (authLoading || loading) {
     return (
-      <DashboardShell title={isBn ? "পরীক্ষার্থী ড্যাশবোর্ড" : "Examinee Dashboard"} subtitle="Loading your exam support workspace...">
+      <DashboardShell title={isBn ? "পরীক্ষার্থী ড্যাশবোর্ড" : "Examinee Dashboard"}>
         <DashboardSkeleton />
       </DashboardShell>
     );
@@ -241,402 +244,347 @@ export default function ExamineePortalPage() {
   if (!user) {
     return (
       <DashboardShell title={isBn ? "পরীক্ষার্থী ড্যাশবোর্ড" : "Examinee Dashboard"}>
-        <div className="saas-card mx-auto max-w-lg p-8 text-center">
+        <div className="saas-card mx-auto max-w-md p-10 text-center">
           <ShieldAlert className="mx-auto h-10 w-10 text-[var(--color-warning)]" />
-          <h2 className="mt-4 text-xl font-bold">{isBn ? "লগইন প্রয়োজন" : "Sign in Required"}</h2>
-          <p className="mt-2 text-sm text-[var(--color-text-secondary)]">
-            {isBn ? "পরীক্ষার্থী ড্যাশবোর্ড দেখতে ডেমো অ্যাকাউন্ট দিয়ে লগইন করুন।" : "Sign in with the Examinee demo account to continue."}
-          </p>
-          <Link href="/login" className="btn-primary mt-5">
-            {isBn ? "ওয়ান-ক্লিক ডেমো লগইন" : "One-Click Demo Login"}
+          <h2 className="mt-4 text-xl font-bold">{isBn ? "লগইন প্রয়োজন" : "Sign in required"}</h2>
+          <Link href="/login" className="btn-primary mt-6">
+            {isBn ? "লগইন করুন" : "Sign in"}
           </Link>
         </div>
       </DashboardShell>
     );
   }
 
-  const assignedScribeIds = new Set(
-    (detail?.matches ?? [])
-      .filter((m) => m.status !== "WITHDRAWN" && m.status !== "REJECTED")
-      .map((m) => m.scribeUserId)
+  const assignedMatches = (detail?.matches ?? []).filter(
+    (m) => m.status !== "WITHDRAWN" && m.status !== "REJECTED"
   );
+  const assignedScribeIds = new Set(assignedMatches.map((m) => m.scribeUserId));
   const completedTasks = (detail?.readiness ?? []).filter((t) => t.status === "COMPLETED").length;
   const totalTasks = (detail?.readiness ?? []).length || 1;
   const readinessPct = Math.round((completedTasks / totalTasks) * 100);
 
-  const readSummaryText = detail
-    ? isBn
-      ? `${detail.examName}। স্ট্যাটাস ${detail.status}। অতিরিক্ত সময় ${detail.extraTimeMinutes} মিনিট। প্রস্তুতি ${readinessPct} শতাংশ সম্পন্ন।`
-      : `${detail.examName}. Status ${detail.status}. Extra time awarded ${detail.extraTimeMinutes} minutes. Readiness progress ${readinessPct} percent complete.`
-    : "";
-
   return (
     <DashboardShell
       title={isBn ? "পরীক্ষার্থী ড্যাশবোর্ড" : "Examinee Dashboard"}
-      subtitle={isBn ? "DEMO DATA • নীতিমালা-সচেতন শ্রুতিলিপিকার সমন্বয় ও প্রস্তুতি" : "DEMO DATA • Policy-aware scribe coordination & readiness"}
-      readAloudText={readSummaryText}
+      subtitle={detail ? `${detail.examName} • ${detail.subject}` : undefined}
+      readAloudText={
+        detail
+          ? `${detail.examName}. Status ${detail.status}. Extra time ${detail.extraTimeMinutes} minutes. Readiness ${readinessPct} percent.`
+          : undefined
+      }
     >
-      {/* Top Action Bar */}
+      {/* Calm Control Bar: Request Selector + New Request */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
-          {requests.map((r) => (
-            <button
-              key={r.id}
-              type="button"
-              onClick={() => setSelectedId(r.id)}
-              className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
-                selectedId === r.id
-                  ? "border-[var(--color-brand-primary)] bg-[var(--color-brand-primary)] text-white"
-                  : "border-[var(--color-border-strong)] bg-[var(--color-surface)] text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)]"
-              }`}
+        <div className="flex min-w-0 items-center gap-2">
+          {requests.length > 0 && (
+            <select
+              aria-label={isBn ? "পরীক্ষা নির্বাচন করুন" : "Select exam request"}
+              value={selectedId ?? ""}
+              onChange={(e) => {
+                setSelectedId(e.target.value);
+                setSosResult(null);
+                setConsentResult(null);
+              }}
+              className="input-field max-w-xs py-2 text-sm font-medium"
             >
-              {r.examLevel} • {r.subject}
-            </button>
-          ))}
-        </div>
-        <div className="flex gap-2">
-          <button type="button" onClick={() => setShowCreate(!showCreate)} className="btn-primary text-xs">
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>{isBn ? "নতুন আবেদন" : "New Request"}</span>
-          </button>
-          <button type="button" onClick={() => selectedId && void loadDetail(selectedId)} className="btn-secondary text-xs" aria-label="Refresh dashboard">
+              {requests.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.examLevel} — {r.subject} ({r.status})
+                </option>
+              ))}
+            </select>
+          )}
+          <button
+            type="button"
+            onClick={() => selectedId && void loadDetail(selectedId)}
+            className="btn-secondary px-3 py-2"
+            aria-label="Refresh"
+          >
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
+
+        <button type="button" onClick={() => setShowCreate(!showCreate)} className="btn-primary">
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          <span>{isBn ? "নতুন আবেদন" : "New Request"}</span>
+        </button>
       </div>
 
-      {/* Create Request Drawer */}
+      {/* Collapsible New Request Form */}
       {showCreate && (
         <form onSubmit={handleCreate} className="saas-card grid gap-4 p-6 sm:grid-cols-2 lg:grid-cols-3">
-          <div>
-            <label htmlFor="req-level" className="mb-1 block text-xs font-semibold">{isBn ? "পরীক্ষার স্তর" : "Exam Level"}</label>
-            <select id="req-level" value={form.examLevel} onChange={(e) => setForm({ ...form, examLevel: e.target.value })} className="input-field">
-              <option value="SSC">SSC (Annex Max: Class 8)</option>
-              <option value="HSC">HSC (Demo Max: Class 10)</option>
-              <option value="JSC">JSC (Demo Max: Class 6)</option>
-              <option value="UNIVERSITY">UNIVERSITY (Authority Review)</option>
+          <label className="text-xs font-semibold">
+            {isBn ? "পরীক্ষার স্তর" : "Exam Level"}
+            <select value={form.examLevel} onChange={(e) => setForm({ ...form, examLevel: e.target.value })} className="input-field mt-1">
+              <option value="SSC">SSC</option>
+              <option value="HSC">HSC</option>
+              <option value="JSC">JSC</option>
+              <option value="UNIVERSITY">UNIVERSITY</option>
             </select>
-          </div>
-          <div>
-            <label htmlFor="req-name" className="mb-1 block text-xs font-semibold">{isBn ? "পরীক্ষার নাম" : "Exam Name"}</label>
-            <input id="req-name" required value={form.examName} onChange={(e) => setForm({ ...form, examName: e.target.value })} className="input-field" />
-          </div>
-          <div>
-            <label htmlFor="req-subject" className="mb-1 block text-xs font-semibold">{isBn ? "বিষয়" : "Subject"}</label>
-            <input id="req-subject" required value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} className="input-field" />
-          </div>
-          <div>
-            <label htmlFor="req-duration" className="mb-1 block text-xs font-semibold">{isBn ? "সময়কাল (মিনিট)" : "Duration (min)"}</label>
-            <input id="req-duration" type="number" min={15} max={360} value={form.durationMinutes} onChange={(e) => setForm({ ...form, durationMinutes: Number(e.target.value) })} className="input-field" />
-          </div>
-          <div>
-            <label htmlFor="req-centre" className="mb-1 block text-xs font-semibold">{isBn ? "পরীক্ষা কেন্দ্র" : "Exam Centre"}</label>
-            <input id="req-centre" required value={form.centreName} onChange={(e) => setForm({ ...form, centreName: e.target.value })} className="input-field" />
-          </div>
-          <div>
-            <label htmlFor="req-area" className="mb-1 block text-xs font-semibold">{isBn ? "এলাকা" : "Area"}</label>
-            <input id="req-area" required value={form.locationArea} onChange={(e) => setForm({ ...form, locationArea: e.target.value })} className="input-field" />
-          </div>
-          <div className="sm:col-span-2 lg:col-span-3">
-            <label htmlFor="req-acc" className="mb-1 block text-xs font-semibold">{isBn ? "প্রয়োজনীয় সহায়তা" : "Required Accommodations"}</label>
-            <input id="req-acc" value={form.requiredAccommodations} onChange={(e) => setForm({ ...form, requiredAccommodations: e.target.value })} className="input-field" />
-          </div>
+          </label>
+          <label className="text-xs font-semibold">
+            {isBn ? "পরীক্ষার নাম" : "Exam Name"}
+            <input required value={form.examName} onChange={(e) => setForm({ ...form, examName: e.target.value })} className="input-field mt-1" />
+          </label>
+          <label className="text-xs font-semibold">
+            {isBn ? "বিষয়" : "Subject"}
+            <input required value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} className="input-field mt-1" />
+          </label>
+          <label className="text-xs font-semibold">
+            {isBn ? "সময় (মিনিট)" : "Duration (min)"}
+            <input type="number" min={15} max={360} value={form.durationMinutes} onChange={(e) => setForm({ ...form, durationMinutes: Number(e.target.value) })} className="input-field mt-1" />
+          </label>
+          <label className="text-xs font-semibold">
+            {isBn ? "কেন্দ্র" : "Exam Centre"}
+            <input required value={form.centreName} onChange={(e) => setForm({ ...form, centreName: e.target.value })} className="input-field mt-1" />
+          </label>
+          <label className="text-xs font-semibold">
+            {isBn ? "এলাকা" : "Area"}
+            <input required value={form.locationArea} onChange={(e) => setForm({ ...form, locationArea: e.target.value })} className="input-field mt-1" />
+          </label>
           <div className="flex gap-2 sm:col-span-2 lg:col-span-3">
-            <button type="submit" className="btn-primary text-xs">{isBn ? "আবেদন সংরক্ষণ করুন" : "Submit Request"}</button>
-            <button type="button" onClick={() => setShowCreate(false)} className="btn-secondary text-xs">{isBn ? "বাতিল" : "Cancel"}</button>
+            <button type="submit" className="btn-primary">{isBn ? "সংরক্ষণ করুন" : "Save Request"}</button>
+            <button type="button" onClick={() => setShowCreate(false)} className="btn-secondary">{isBn ? "বাতিল" : "Cancel"}</button>
           </div>
         </form>
       )}
 
       {!detail && requests.length > 0 && <DashboardSkeleton />}
+
       {detail && (
-        <>
-          {/* Bento-Grid Top KPIs */}
-          <section className="grid grid-cols-2 gap-4 lg:grid-cols-4" aria-label="Request KPI summary">
+        <div className="space-y-6">
+          {/* 4 Calm, Spacious KPI Cards */}
+          <section className="grid grid-cols-2 gap-4 lg:grid-cols-4" aria-label="Key metrics">
             <div className="saas-card p-5">
-              <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
-                <span>{isBn ? "আবেদনের অবস্থা" : "Request Status"}</span>
-                <ShieldCheck className="h-4 w-4 text-[var(--color-brand-primary)]" aria-hidden="true" />
+              <div className="flex items-center justify-between text-xs font-medium text-[var(--color-text-muted)]">
+                <span>{isBn ? "অবস্থা" : "Status"}</span>
+                <ShieldCheck className="h-4 w-4 text-[var(--color-brand-primary)]" />
               </div>
-              <div className="mt-2.5 text-lg font-bold text-[var(--color-text-primary)]">{detail.status.replace("_", " ")}</div>
-              <div className="mt-1 text-xs text-[var(--color-text-muted)]">Policy {detail.policyVersion}</div>
+              <div className="mt-2 break-words text-base font-bold sm:text-xl">{detail.status.replace("_", " ")}</div>
+              <div className="mt-1 text-xs text-[var(--color-text-muted)]">{detail.policyVersion}</div>
             </div>
 
             <div className="saas-card p-5">
-              <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+              <div className="flex items-center justify-between text-xs font-medium text-[var(--color-text-muted)]">
                 <span>{isBn ? "অতিরিক্ত সময়" : "Extra Time"}</span>
-                <Clock className="h-4 w-4 text-[var(--color-brand-accent)]" aria-hidden="true" />
+                <Clock className="h-4 w-4 text-[var(--color-brand-accent)]" />
               </div>
-              <div className="mt-2.5 text-2xl font-bold text-[var(--color-brand-primary)]">+{detail.extraTimeMinutes}m</div>
+              <div className="mt-2 text-xl font-bold text-[var(--color-brand-primary)] sm:text-2xl">+{detail.extraTimeMinutes}m</div>
               <div className="mt-1 text-xs text-[var(--color-text-muted)]">{detail.durationMinutes}m → {detail.durationMinutes + detail.extraTimeMinutes}m</div>
             </div>
 
             <div className="saas-card p-5">
-              <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
-                <span>{isBn ? "প্রস্তুতি অগ্রগতি" : "Readiness"}</span>
-                <CalendarClock className="h-4 w-4 text-[var(--color-success)]" aria-hidden="true" />
+              <div className="flex items-center justify-between text-xs font-medium text-[var(--color-text-muted)]">
+                <span>{isBn ? "প্রস্তুতি" : "Readiness"}</span>
+                <CalendarClock className="h-4 w-4 text-[var(--color-success)]" />
               </div>
-              <div className="mt-2.5 text-2xl font-bold text-[var(--color-text-primary)]">{readinessPct}%</div>
-              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[var(--color-bg-elevated)]">
-                <div className="h-full rounded-full bg-[var(--color-success)] transition-all" style={{ width: `${readinessPct}%` }} />
+              <div className="mt-2 text-xl font-bold sm:text-2xl">{readinessPct}%</div>
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--color-bg-elevated)]">
+                <div className="h-full rounded-full bg-[var(--color-brand-primary)]" style={{ width: `${readinessPct}%` }} />
               </div>
             </div>
 
             <div className="saas-card p-5">
-              <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
-                <span>{isBn ? "মনোনীত স্রাইব" : "Assigned Scribes"}</span>
-                <Users className="h-4 w-4 text-[var(--color-brand-secondary)]" aria-hidden="true" />
+              <div className="flex items-center justify-between text-xs font-medium text-[var(--color-text-muted)]">
+                <span>{isBn ? "শ্রুতিলিপিকার" : "Scribes"}</span>
+                <Users className="h-4 w-4 text-[var(--color-brand-primary)]" />
               </div>
-              <div className="mt-2.5 text-2xl font-bold text-[var(--color-text-primary)]">{assignedScribeIds.size} / 2</div>
-              <div className="mt-1 text-xs text-[var(--color-text-muted)]">{isBn ? "প্রাইমারি + ব্যাকআপ" : "Primary + Backup slots"}</div>
+              <div className="mt-2 text-xl font-bold sm:text-2xl">{assignedMatches.length} / 2</div>
+              <div className="mt-1 text-xs text-[var(--color-text-muted)]">{isBn ? "মূল ও বিকল্প" : "Primary & backup"}</div>
             </div>
           </section>
 
-          <div className="grid gap-6 lg:grid-cols-12">
-            {/* Main Column */}
-            <div className="space-y-6 lg:col-span-8">
-              {/* Active Request Header Card */}
-              <section className="saas-card p-6">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <h2 className="text-xl font-bold">{detail.examName}</h2>
-                    <p className="mt-0.5 text-sm text-[var(--color-text-secondary)]">
-                      {detail.subject} • {detail.centreName} ({detail.locationArea})
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <Link href={`/print/${detail.id}`} className="btn-primary text-xs">
-                      <FileText className="h-4 w-4" aria-hidden="true" />
-                      <span>{isBn ? "বাংলা খসড়া আবেদন" : "Printable Draft"}</span>
-                    </Link>
-                    <button type="button" onClick={() => void handleGenerateSos()} className="btn-secondary text-xs">
-                      <ShieldAlert className="h-4 w-4 text-[var(--color-warning)]" aria-hidden="true" />
-                      <span>{isBn ? "SOS লিংক তৈরি" : "Generate SOS"}</span>
-                    </button>
-                  </div>
-                </div>
-                <p className="mt-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-3 text-xs text-[var(--color-text-secondary)]">
-                  {isBn ? detail.policyReasonBn : detail.policyReasonEn}
-                </p>
+          {/* Clean Progressive-Disclosure Tabs */}
+          <div role="tablist" aria-label="Dashboard sections" className="flex gap-1 border-b border-[var(--color-border)]">
+            {([
+              { id: "overview", bn: "সারসংক্ষেপ", en: "Overview" },
+              { id: "scribes", bn: `শ্রুতিলিপিকার (${candidates.length})`, en: `Find Scribes (${candidates.length})` },
+              { id: "checklist", bn: `প্রস্তুতি (${completedTasks}/${totalTasks})`, en: `Checklist (${completedTasks}/${totalTasks})` },
+            ] as const).map((t) => (
+              <button
+                key={t.id}
+                role="tab"
+                type="button"
+                aria-selected={tab === t.id}
+                onClick={() => setTab(t.id)}
+                className={`border-b-2 px-4 py-3 text-sm font-semibold transition ${
+                  tab === t.id
+                    ? "border-[var(--color-brand-primary)] text-[var(--color-brand-primary)]"
+                    : "border-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]"
+                }`}
+              >
+                {isBn ? t.bn : t.en}
+              </button>
+            ))}
+          </div>
 
-                {sosResult && (
-                  <div className="mt-4 rounded-xl border border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] p-4 text-xs">
-                    <div className="font-bold text-[var(--color-warning)]">Privacy-Safe Public SOS Link (Zero PII)</div>
-                    <p className="mt-1 text-[var(--color-text-primary)]">{sosResult.publicSummary}</p>
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <Link href={sosResult.sosUrl.replace(/^https?:\/\/[^/]+/, "")} className="font-bold text-[var(--color-brand-primary)] underline">
-                        Open Public SOS Page →
-                      </Link>
-                      <span className="text-[var(--color-text-muted)]">• {sosResult.privacyNote}</span>
-                    </div>
-                  </div>
-                )}
+          {/* TAB 1: Clean Overview */}
+          {tab === "overview" && (
+            <div className="space-y-6">
+              <section className="saas-card flex flex-wrap items-center justify-between gap-4 p-6">
+                <div className="min-w-0">
+                  <h2 className="text-lg font-bold">{detail.centreName}</h2>
+                  <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+                    {detail.locationArea} • {detail.preferredLanguage} • {detail.durationMinutes} min (+{detail.extraTimeMinutes}m extra)
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Link href={`/print/${detail.id}`} className="btn-primary">
+                    <FileText className="h-4 w-4" />
+                    <span>{isBn ? "বাংলা খসড়া" : "Printable Draft"}</span>
+                  </Link>
+                  <button type="button" onClick={() => void handleGenerateSos()} className="btn-secondary">
+                    <ShieldAlert className="h-4 w-4 text-[var(--color-brand-accent)]" />
+                    <span>{isBn ? "জরুরি লিংক" : "SOS Link"}</span>
+                  </button>
+                </div>
               </section>
 
-              {/* Assigned Primary & Backup */}
-              <section className="saas-card p-6">
-                <h2 className="text-lg font-bold">{isBn ? "মনোনীত প্রাইমারি ও ব্যাকআপ শ্রুতিলিপিকার" : "Nominated Primary & Backup Scribes"}</h2>
-                <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                  {(detail.matches ?? []).map((m) => (
-                    <div key={m.id} className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className={`status-badge ${m.slotType === "PRIMARY" ? "status-success" : "status-warning"}`}>
-                          {m.slotType}
-                        </span>
-                        <span className="text-xs font-semibold text-[var(--color-text-muted)]">{m.status}</span>
-                      </div>
-                      <div className="mt-2 font-bold text-[var(--color-text-primary)]">{m.scribeName}</div>
-                      <p className="mt-1 text-xs text-[var(--color-text-secondary)]">{m.matchExplanation}</p>
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        <span className={`status-badge ${m.safeguardingCleared ? "status-success" : "status-warning"}`}>
-                          {m.safeguardingCleared ? "Safeguarding Cleared" : "Consent Pending"}
-                        </span>
-                        <span className="status-badge border-[var(--color-border-strong)] bg-[var(--color-surface)] text-[var(--color-text-secondary)]">
-                          Authority: {m.authorityDecision}
-                        </span>
-                      </div>
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        {m.safeguardingRequired && !m.safeguardingCleared && m.status !== "WITHDRAWN" && (
-                          <button type="button" onClick={() => void handleConsentLink(m.id)} className="btn-secondary px-3 py-1 text-xs">
-                            Guardian Consent Link
-                          </button>
-                        )}
-                        {m.status !== "WITHDRAWN" && m.status !== "REJECTED" && (
-                          <button
-                            type="button"
-                            onClick={() => void handleWithdraw(m.id)}
-                            className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-3 py-1 text-xs font-semibold text-[var(--color-danger)] hover:opacity-90"
-                          >
-                            {m.slotType === "PRIMARY" ? "Simulate Primary Cancel" : "Withdraw"}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
+              {sosResult && (
+                <div className="saas-card flex flex-wrap items-center justify-between gap-3 border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] p-4 text-sm">
+                  <span>{sosResult.publicSummary}</span>
+                  <Link href={sosResult.sosUrl.replace(/^https?:\/\/[^/]+/, "")} className="font-bold text-[var(--color-brand-primary)] underline">
+                    Open SOS →
+                  </Link>
                 </div>
-                {consentResult && (
-                  <div className="mt-4 rounded-xl border border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] p-3.5 text-xs">
-                    <div className="font-bold text-[var(--color-brand-primary)]">Guardian Consent Link (Simulated SMS)</div>
-                    <p className="mt-1 text-[var(--color-text-secondary)]">{consentResult.simulatedSmsNotice}</p>
-                    <Link href={consentResult.consentUrl.replace(/^https?:\/\/[^/]+/, "")} className="mt-1.5 inline-block font-bold text-[var(--color-brand-primary)] underline">
-                      Open Consent Page →
-                    </Link>
+              )}
+
+              <section className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-base font-bold">{isBn ? "নির্বাচিত শ্রুতিলিপিকার" : "Assigned Scribes"}</h2>
+                  <button type="button" onClick={() => setTab("scribes")} className="text-link text-xs">
+                    {isBn ? "সব প্রার্থী দেখুন →" : "Browse all →"}
+                  </button>
+                </div>
+
+                {(detail.matches ?? []).length === 0 ? (
+                  <div className="saas-card p-8 text-center text-sm text-[var(--color-text-muted)]">
+                    {isBn ? "এখনো কাউকে নির্বাচন করা হয়নি।" : "No scribes nominated yet."}
                   </div>
-                )}
-              </section>
-
-              {/* Explainable Scribe Match Cards with Soft Score Progress Bars */}
-              <section className="saas-card p-6">
-                <h2 className="text-lg font-bold">{isBn ? "ব্যাখ্যাযোগ্য প্রার্থী তালিকা" : "Explainable Scribe Match Pool"}</h2>
-                <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-                  {isBn
-                    ? "হার্ড ফিল্টার (পলিসি যোগ্যতা, ভেরিফিকেশন ও কনফ্লিক্ট) আগে চেক করা হয়।"
-                    : "Hard policy filters run first; soft scores rank eligible candidates."}
-                </p>
-
-                <div className="mt-4 space-y-3">
-                  {candidates.map((c) => {
-                    const isAssignedHere = assignedScribeIds.has(c.scribeUserId);
-                    const policyRejected = c.policyOutcome === "REJECTED";
-                    return (
-                      <div
-                        key={c.scribeUserId}
-                        className={`rounded-xl border p-4 ${
-                          policyRejected
-                            ? "border-[var(--color-danger-border)] bg-[var(--color-danger-bg)]/40"
-                            : isAssignedHere
-                              ? "border-[var(--color-success-border)] bg-[var(--color-success-bg)]/40"
-                              : "border-[var(--color-border)] bg-[var(--color-surface)]"
-                        }`}
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div>
-                            <div className="flex items-center gap-2 font-bold">
-                              {policyRejected ? (
-                                <XCircle className="h-4 w-4 text-[var(--color-danger)]" />
-                              ) : (
-                                <CheckCircle2 className="h-4 w-4 text-[var(--color-success)]" />
-                              )}
-                              <span>{c.fullName}</span>
-                            </div>
-                            <div className="text-xs text-[var(--color-text-muted)]">
-                              {c.institution} • Class {c.gradeLevel} • {c.serviceArea}
-                            </div>
+                ) : (
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {(detail.matches ?? []).map((m) => (
+                      <div key={m.id} className="saas-card flex flex-col justify-between gap-4 p-5">
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className={`status-badge ${m.slotType === "PRIMARY" ? "status-success" : "status-warning"}`}>
+                              {m.slotType}
+                            </span>
+                            <span className="text-xs font-semibold text-[var(--color-text-muted)]">{m.status}</span>
                           </div>
-
-                          {isAssignedHere ? (
-                            <span className="status-badge status-success">
-                              <CheckCircle2 className="h-3 w-3" /> ALREADY ASSIGNED
-                            </span>
-                          ) : policyRejected ? (
-                            <span className="status-badge status-danger">
-                              <XCircle className="h-3 w-3" /> POLICY REJECTED
-                            </span>
-                          ) : c.eligible ? (
-                            <span className="status-badge status-success">
-                              Score: {c.matchScore}/100
-                            </span>
-                          ) : (
-                            <span className="status-badge status-warning">
-                              <AlertTriangle className="h-3 w-3" /> CONFLICT
-                            </span>
+                          <div className="mt-3 text-base font-bold">{m.scribeName}</div>
+                          <div className="mt-1 text-xs text-[var(--color-text-muted)]">
+                            Authority: {m.authorityDecision} • {m.safeguardingCleared ? "Safeguarding cleared" : "Consent pending"}
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {m.safeguardingRequired && !m.safeguardingCleared && m.status !== "WITHDRAWN" && (
+                            <button type="button" onClick={() => void handleConsentLink(m.id)} className="btn-secondary px-3 py-1.5 text-xs">
+                              Consent Link
+                            </button>
+                          )}
+                          {m.status !== "WITHDRAWN" && m.status !== "REJECTED" && (
+                            <button
+                              type="button"
+                              onClick={() => void handleWithdraw(m.id)}
+                              className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--color-danger)]"
+                            >
+                              Withdraw
+                            </button>
                           )}
                         </div>
-
-                        {/* Visual Hard Filter Checks */}
-                        <div className="mt-2.5 flex flex-wrap gap-2 text-[11px] font-semibold">
-                          <span className={policyRejected ? "text-[var(--color-danger)]" : "text-[var(--color-success)]"}>
-                            {policyRejected ? "✕ Policy Grade Failed" : "✓ Policy Verified"}
-                          </span>
-                          <span className={isAssignedHere ? "text-[var(--color-brand-primary)]" : c.eligible ? "text-[var(--color-success)]" : "text-[var(--color-warning)]"}>
-                            {isAssignedHere ? "✓ Reserved for This Exam" : c.eligible ? "✓ No Schedule Conflict" : "⚠ Slot Conflict"}
-                          </span>
-                        </div>
-
-                        {/* Soft Score Progress Bar */}
-                        {c.eligible && !isAssignedHere && (
-                          <div className="mt-2.5">
-                            <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--color-bg-elevated)]">
-                              <div className="h-full rounded-full bg-[var(--color-brand-primary)]" style={{ width: `${c.matchScore}%` }} />
-                            </div>
-                          </div>
-                        )}
-
-                        <p className="mt-2 text-xs text-[var(--color-text-secondary)]">
-                          {isBn ? c.policyExplanationBn : c.policyExplanationEn}
-                        </p>
-
-                        {c.eligible && !isAssignedHere && (
-                          <div className="mt-3 flex flex-wrap gap-2">
-                            <button type="button" onClick={() => void handleNominate(c.scribeUserId, "PRIMARY")} className="btn-primary px-3 py-1 text-xs">
-                              Nominate Primary
-                            </button>
-                            <button type="button" onClick={() => void handleNominate(c.scribeUserId, "BACKUP")} className="btn-secondary px-3 py-1 text-xs">
-                              Nominate Backup
-                            </button>
-                          </div>
-                        )}
                       </div>
-                    );
-                  })}
-                </div>
+                    ))}
+                  </div>
+                )}
+
+                {consentResult && (
+                  <div className="saas-card p-4 text-xs">
+                    <span className="text-[var(--color-text-secondary)]">{consentResult.simulatedSmsNotice} </span>
+                    <Link href={consentResult.consentUrl.replace(/^https?:\/\/[^/]+/, "")} className="font-bold text-[var(--color-brand-primary)] underline">
+                      Open Consent →
+                    </Link>
+                  </div>
+                )}
               </section>
             </div>
+          )}
 
-            {/* Right Sidebar: Visual 7-Day Readiness Stepper */}
-            <aside className="lg:col-span-4">
-              <section className="saas-card sticky top-20 p-6">
-                <div className="flex items-center justify-between">
-                  <h2 className="flex items-center gap-2 text-base font-bold">
-                    <CalendarClock className="h-5 w-5 text-[var(--color-brand-accent)]" />
-                    <span>{isBn ? "৭-দিনের প্রস্তুতি স্টেপার" : "7-Day Readiness Stepper"}</span>
-                  </h2>
-                  <span className="status-badge status-success">{readinessPct}%</span>
-                </div>
-                <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-                  {isBn ? "অভ্যন্তরীণ প্রস্তুতি লক্ষ্যমাত্রা (আইনি সনদ নয়)।" : "Internal readiness target (not a legal certificate)."}
-                </p>
-
-                <ol className="mt-5 space-y-3 border-l-2 border-[var(--color-border)] pl-4">
-                  {(detail.readiness ?? []).map((t) => (
-                    <li key={t.id} className="relative">
-                      <span
-                        className={`absolute -left-[22px] top-1 h-3 w-3 rounded-full border-2 border-[var(--color-surface)] ${
-                          t.status === "COMPLETED"
-                            ? "bg-[var(--color-success)]"
-                            : t.status === "OVERDUE"
-                              ? "bg-[var(--color-danger)]"
-                              : t.status === "AT_RISK"
-                                ? "bg-[var(--color-warning)]"
-                                : "bg-[var(--color-border-strong)]"
-                        }`}
-                      />
-                      <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-2.5">
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="text-xs font-bold">{isBn ? t.titleBn : t.titleEn}</span>
-                          <span className={`status-badge text-[9px] ${
-                            t.status === "COMPLETED"
-                              ? "status-success"
-                              : t.status === "OVERDUE"
-                                ? "status-danger"
-                                : t.status === "AT_RISK"
-                                  ? "status-warning"
-                                  : "border-[var(--color-border)] text-[var(--color-text-muted)]"
-                          }`}>
-                            {t.status}
-                          </span>
-                        </div>
-                        <div className="mt-0.5 text-[10px] text-[var(--color-text-muted)]">
-                          {t.ownerRole}{t.evidenceNote ? ` • ${t.evidenceNote}` : ""}
-                        </div>
+          {/* TAB 2: Clean Candidate List */}
+          {tab === "scribes" && (
+            <div className="space-y-3">
+              {candidates.map((c) => {
+                const isAssigned = assignedScribeIds.has(c.scribeUserId);
+                const rejected = c.policyOutcome === "REJECTED";
+                return (
+                  <div key={c.scribeUserId} className="saas-card flex flex-wrap items-center justify-between gap-4 p-5">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        {rejected ? (
+                          <XCircle className="h-4 w-4 shrink-0 text-[var(--color-danger)]" />
+                        ) : (
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--color-success)]" />
+                        )}
+                        <span className="font-bold">{c.fullName}</span>
                       </div>
-                    </li>
-                  ))}
-                </ol>
-              </section>
-            </aside>
-          </div>
-        </>
+                      <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+                        Class {c.gradeLevel} • {c.institution} • {c.serviceArea}
+                      </p>
+                      <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
+                        {isBn ? c.policyExplanationBn : c.policyExplanationEn}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {isAssigned ? (
+                        <span className="status-badge status-success">ASSIGNED</span>
+                      ) : rejected ? (
+                        <span className="status-badge status-danger">INELIGIBLE</span>
+                      ) : c.eligible ? (
+                        <>
+                          <span className="status-badge status-success">{c.matchScore}%</span>
+                          <button type="button" onClick={() => void handleNominate(c.scribeUserId, "PRIMARY")} className="btn-primary px-3 py-1.5 text-xs">
+                            Primary
+                          </button>
+                          <button type="button" onClick={() => void handleNominate(c.scribeUserId, "BACKUP")} className="btn-secondary px-3 py-1.5 text-xs">
+                            Backup
+                          </button>
+                        </>
+                      ) : (
+                        <span className="status-badge status-warning">CONFLICT</span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* TAB 3: Clean 7-Day Checklist */}
+          {tab === "checklist" && (
+            <div className="saas-card divide-y divide-[var(--color-border)]">
+              {(detail.readiness ?? []).map((t) => (
+                <div key={t.id} className="flex items-center justify-between gap-4 px-5 py-4">
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold">{isBn ? t.titleBn : t.titleEn}</div>
+                    <div className="text-xs text-[var(--color-text-muted)]">{t.ownerRole}{t.evidenceNote ? ` • ${t.evidenceNote}` : ""}</div>
+                  </div>
+                  <span className={`status-badge shrink-0 ${
+                    t.status === "COMPLETED"
+                      ? "status-success"
+                      : t.status === "OVERDUE"
+                        ? "status-danger"
+                        : t.status === "AT_RISK"
+                          ? "status-warning"
+                          : "border-[var(--color-border)] text-[var(--color-text-muted)]"
+                  }`}>
+                    {t.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       )}
     </DashboardShell>
   );
