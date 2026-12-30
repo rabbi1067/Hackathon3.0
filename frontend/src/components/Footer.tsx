@@ -130,7 +130,7 @@ export function Footer() {
               {isBn ? "সিন্থেটিক DEMO DATA" : "Synthetic DEMO DATA"}
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#86d8a6]/30 bg-[#86d8a6]/10 px-2.5 py-1 text-[11px] font-semibold text-[#86d8a6]">
-              WCAG 2.2 AA
+              {isBn ? "WCAG 2.2 AA লক্ষ্য" : "Towards WCAG 2.2 AA"}
             </span>
           </div>
         </div>

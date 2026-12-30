@@ -595,3 +595,8 @@ body {
 .text-link:hover {
   opacity: 0.85;
 }
+
+/* Tremor-safe targets: minimum 48px on primary actions */
+.btn-primary, .btn-secondary { min-height: 48px; }
+.input-field { min-height: 48px; }
+button, a.btn-primary, a.btn-secondary { touch-action: manipulation; }

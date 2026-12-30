@@ -149,7 +149,7 @@ export default function HomePage() {
             </span>
             <span className="inline-flex items-center gap-1.5">
               <CheckCircle2 className="h-3.5 w-3.5 text-[var(--color-success)]" />
-              WCAG 2.2 AA
+              {t("WCAG 2.2 AA লক্ষ্য করে বানানো", "Built towards WCAG 2.2 AA")}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <CheckCircle2 className="h-3.5 w-3.5 text-[var(--color-success)]" />
@@ -193,6 +193,57 @@ export default function HomePage() {
             </span>
           </div>
         ))}
+      </section>
+
+
+      {/* IMPACT + WHO IS ELIGIBLE */}
+      <section id="impact" className="space-y-6">
+        <div className="max-w-2xl">
+          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{t("কেন এই প্ল্যাটফর্ম দরকার", "Why this platform matters")}</h2>
+          <p className="mt-1.5 text-sm text-[var(--color-text-secondary)]">
+            {t("বাংলাদেশে দৃষ্টিপ্রতিবন্ধী মানুষের সংখ্যা প্রায় পাঁচ লাখ (আনুমানিক হিসাব)। যেসব পরীক্ষার্থী নিজে লিখতে পারে না — দৃষ্টিপ্রতিবন্ধকতা, হাত কাঁপা বা মোটর প্রতিবন্ধকতার কারণে — তাদের জন্য ২০২৫ সালের শ্রুতিলেখক নীতিমালা আছে: SSC-তে শ্রুতিলেখক সর্বোচ্চ শ্রেণি ৮, প্রতি ঘণ্টায় ১৫ মিনিট অতিরিক্ত সময়। তবু প্রতি বছর শিক্ষার্থীদের নিজেদেরই শ্রুতিলেখক খুঁজতে হয়।",
+               "Bangladesh has roughly half a million visually impaired people (estimate). For examinees who cannot write themselves — visual impairment, hand tremor or motor disability — the 2025 scribe policy sets SSC scribes at maximum Class 8 with 15 extra minutes per hour. Yet students still hunt for scribes on their own every year.")}
+          </p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-3">
+          {[
+            [t("প্রায় ৫ লাখ", "~500,000"), t("দৃষ্টিপ্রতিবন্ধী মানুষ বাংলাদেশে (আনুমানিক)", "visually impaired people in Bangladesh (estimate)")],
+            [t("শ্রেণি ৮", "Class 8"), t("SSC শ্রুতিলেখকের সর্বোচ্চ শ্রেণি, ২০২৫ নীতিমালা", "maximum SSC scribe class, 2025 policy")],
+            [t("+১৫ মিনিট", "+15 min"), t("প্রতি ঘণ্টা পরীক্ষায় অতিরিক্ত সময়", "extra time per exam hour")],
+          ].map(([big, small]) => (
+            <div key={big} className="saas-card p-5">
+              <div className="text-2xl font-bold text-[var(--color-brand-primary)]">{big}</div>
+              <p className="mt-1 text-xs text-[var(--color-text-secondary)]">{small}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* IMPACT WALL */}
+      <section id="stories" className="space-y-6">
+        <div className="max-w-2xl">
+          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{t("সাফল্যের গল্প", "Success stories")}</h2>
+          <p className="mt-1.5 text-sm text-[var(--color-text-secondary)]">
+            {t("[ডেমো গল্প] আসল গল্প সম্মতি নিয়ে পরে যোগ হবে।", "[Demo stories] Real stories will be added later with consent.")}
+          </p>
+        </div>
+        <div className="grid gap-5 md:grid-cols-3">
+          {[
+            [t("SSC পরীক্ষার্থী (ডেমো)", "SSC examinee (demo)"), t("গণিত পরীক্ষায় সিম্বল-জানা শ্রুতিলেখক পেয়ে আত্মবিশ্বাস নিয়ে পরীক্ষা দিয়েছি।", "A symbol-familiar scribe for Maths let me sit the exam with confidence.")],
+            [t("শ্রুতিলেখক স্বেচ্ছাসেবক (ডেমো)", "Volunteer scribe (demo)"), t("তিনটি পরীক্ষায় শ্রুতিলেখক হয়েছি; সনদটা আমার CV-তে আছে।", "I have scribed three exams; the certificate is on my CV.")],
+            [t("ব্যাকআপ সুরক্ষা (ডেমো)", "Backup protection (demo)"), t("পরীক্ষার সকালে মূল শ্রুতিলেখক অসুস্থ হলেও ব্যাকআপ তৈরি ছিল।", "When the primary scribe fell ill on exam morning, the backup was ready.")],
+          ].map(([who, quote]) => (
+            <figure key={who} className="saas-card p-6">
+              <div role="img" aria-label={t("শিক্ষার্থী ও শ্রুতিলেখকের প্রতীকী ছবি", "Symbolic image of a student and scribe")} className="flex h-28 items-center justify-center rounded-xl bg-[var(--color-success-bg)]"><GraduationCap className="h-12 w-12 text-[var(--color-brand-primary)]" aria-hidden="true" /></div>
+              <blockquote className="mt-4 text-sm leading-relaxed">“{quote}”</blockquote>
+              <figcaption className="mt-3 text-xs font-semibold text-[var(--color-text-muted)]">{who}</figcaption>
+            </figure>
+          ))}
+        </div>
+        <Link href="/features" className="btn-primary min-h-12 px-6 py-3 text-sm">
+          {t("নতুন সুবিধাগুলো পরীক্ষা করুন", "Try the new features")}
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
       </section>
 
       {/* HOW IT WORKS */}
