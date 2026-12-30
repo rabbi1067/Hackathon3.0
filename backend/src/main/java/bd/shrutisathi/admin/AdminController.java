@@ -44,6 +44,7 @@ public class AdminController {
 
     public record UpdateUserDto(
             @Size(min = 2, max = 120) String fullName,
+            @jakarta.validation.constraints.Email @Size(max = 160) String email,
             String role,
             Boolean verified,
             @Size(max = 32) String phoneMasked
@@ -67,6 +68,19 @@ public class AdminController {
         User target = userRepository.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User not found."));
 
+        String oldEmail = target.getEmail();
+        final UUID targetId = target.getId();
+        if (dto.email() != null && !dto.email().isBlank()) {
+            String nextEmail = dto.email().trim().toLowerCase();
+            if (!nextEmail.equalsIgnoreCase(oldEmail)) {
+                userRepository.findByEmailIgnoreCase(nextEmail).ifPresent(existing -> {
+                    if (!existing.getId().equals(targetId)) {
+                        throw new ApiException(HttpStatus.CONFLICT, "EMAIL_EXISTS", "Another account already uses this email.");
+                    }
+                });
+                target.setEmail(nextEmail);
+            }
+        }
         if (dto.fullName() != null && !dto.fullName().isBlank()) {
             target.setFullName(dto.fullName().trim());
         }
@@ -86,7 +100,7 @@ public class AdminController {
         target = userRepository.save(target);
 
         auditService.record(admin, "ADMIN_USER_UPDATED", "User", target.getId().toString(),
-                "Updated " + target.getEmail() + " (role=" + target.getRole() + ", verified=" + target.isVerified() + "; email immutable)",
+                "Updated " + oldEmail + " -> " + target.getEmail() + " (role=" + target.getRole() + ", verified=" + target.isVerified() + ")",
                 ClientIpResolver.resolve(request));
         return toUserDto(target);
     }

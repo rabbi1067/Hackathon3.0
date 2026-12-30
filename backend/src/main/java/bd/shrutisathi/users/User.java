@@ -14,7 +14,7 @@ public class User {
     @Column(name = "full_name", nullable = false, length = 120)
     private String fullName;
 
-    @Column(nullable = false, unique = true, updatable = false, length = 160)
+    @Column(nullable = false, unique = true, length = 160)
     private String email;
 
     @Column(name = "password_hash", nullable = false, length = 255)
@@ -58,7 +58,8 @@ public class User {
     public UUID getId() { return id; }
     public String getFullName() { return fullName; }
     public void setFullName(String fullName) { this.fullName = fullName; }
-    public String getEmail() { return email; } // Immutable by design (no setter)
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; } // Admin-only mutation (ProfileController never exposes this)
     public String getPasswordHash() { return passwordHash; }
     public String getPhoneMasked() { return phoneMasked; }
     public void setPhoneMasked(String phoneMasked) { this.phoneMasked = phoneMasked; }

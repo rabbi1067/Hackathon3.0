@@ -220,12 +220,13 @@ function AuthorityContent() {
         method: "PATCH",
         body: JSON.stringify({
           fullName: editingUser.fullName,
+          email: editingUser.email,
           phoneMasked: editingUser.phoneMasked,
           role: editingUser.role,
           verified: editingUser.verified,
         }),
       });
-      pushToast("User updated (email remains fixed).", "success");
+      pushToast("User account updated.", "success");
       setEditingUser(null);
       await load();
     } catch (e) {
@@ -784,7 +785,7 @@ function AuthorityContent() {
                   <thead className="border-b border-[var(--color-border)] bg-[var(--color-bg-elevated)] text-xs uppercase text-[var(--color-text-muted)]">
                     <tr>
                       <th className="px-4 py-3">User Account</th>
-                      <th className="px-4 py-3">Fixed Email</th>
+                      <th className="px-4 py-3">Email</th>
                       <th className="px-4 py-3">Role</th>
                       <th className="px-4 py-3">Status</th>
                       <th className="px-4 py-3 text-right">Actions</th>
@@ -798,7 +799,7 @@ function AuthorityContent() {
                           <div className="text-xs text-[var(--color-text-muted)]">{u.phoneMasked}</div>
                         </td>
                         <td className="px-4 py-3 text-xs text-[var(--color-text-secondary)]">
-                          <Lock className="mr-1 inline h-3 w-3 opacity-70" />{u.email}
+                          {u.email}
                         </td>
                         <td className="px-4 py-3"><span className="status-badge status-success">{u.role}</span></td>
                         <td className="px-4 py-3">
@@ -978,6 +979,25 @@ function AuthorityContent() {
                 </button>
               </div>
 
+              {/* Quick Search Tags */}
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span className="font-semibold text-[var(--color-text-muted)]">Tags:</span>
+                {["LOGIN", "BLOCKED", "UNBLOCKED", "UPDATED", "DELETED", "DECISION", "0:0:0:0:0:0:0:1"].map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => setLogQuery(logQuery === tag ? "" : tag)}
+                    className={`rounded-md border px-2 py-0.5 font-mono transition ${
+                      logQuery === tag
+                        ? "border-[var(--color-brand-primary)] bg-[var(--color-brand-primary)] text-[var(--color-brand-primary-text)]"
+                        : "border-[var(--color-border)] bg-[var(--color-bg-elevated)] text-[var(--color-text-secondary)] hover:border-[var(--color-brand-primary)]"
+                    }`}
+                  >
+                    #{tag === "0:0:0:0:0:0:0:1" ? "localhost" : tag.toLowerCase()}
+                  </button>
+                ))}
+              </div>
+
               {/* Filter Chips */}
               <div className="flex flex-wrap gap-2">
                 {([
@@ -1138,15 +1158,20 @@ function AuthorityContent() {
           <div className="saas-card w-full max-w-md space-y-3 p-6">
             <h3 className="text-lg font-bold">Edit User Account</h3>
             <label className="block text-xs font-semibold">
-              Fixed Email (immutable)
-              <input disabled readOnly value={editingUser.email} className="input-field mt-1 opacity-60" />
+              Email (Super Admin editable)
+              <input
+                type="email"
+                value={editingUser.email}
+                onChange={(e) => setEditingUser({ ...editingUser, email: e.target.value })}
+                className="input-field mt-1"
+              />
             </label>
             <label className="block text-xs font-semibold">
               Full Name
               <input value={editingUser.fullName} onChange={(e) => setEditingUser({ ...editingUser, fullName: e.target.value })} className="input-field mt-1" />
             </label>
             <label className="block text-xs font-semibold">
-              Phone (masked)
+              Phone Number
               <input value={editingUser.phoneMasked} onChange={(e) => setEditingUser({ ...editingUser, phoneMasked: e.target.value })} className="input-field mt-1" />
             </label>
             <label className="block text-xs font-semibold">

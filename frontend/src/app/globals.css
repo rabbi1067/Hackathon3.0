@@ -124,6 +124,12 @@ body {
   font-size: 0.95rem;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
+.input-field.pl-10 {
+  padding-left: 2.5rem;
+}
+.input-field.pl-8 {
+  padding-left: 2.2rem;
+}
 .input-field:focus {
   border-color: var(--color-brand-primary);
   box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.15);
