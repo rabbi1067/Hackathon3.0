@@ -219,7 +219,72 @@ public class DemoDataSeeder implements CommandLineRunner {
         readinessTrackerService.markCompleted(demoReq.getId(), "SCRIBE_ACCEPTANCE", "Both primary and backup accepted availability");
         readinessTrackerService.markCompleted(demoReq.getId(), "APPLICATION_DRAFT", "Printable Bangla draft generated (not official approval)");
 
+        // Additional synthetic requests so Overview, Reports charts & filters are rich and realistic
+        ExaminationRequest reqApproved = new ExaminationRequest();
+        reqApproved.setExaminee(examinee);
+        reqApproved.setPolicyVersion(pv);
+        reqApproved.setExamLevel("HSC");
+        reqApproved.setExamName("HSC Model Test 2026 (DEMO)");
+        reqApproved.setSubject("Physics 1st Paper");
+        reqApproved.setExamStartsAt(Instant.now().plus(Duration.ofDays(14)));
+        reqApproved.setDurationMinutes(180);
+        reqApproved.setExtraTimeMinutes(45);
+        reqApproved.setCentreName("Dhaka College Centre (Demo)");
+        reqApproved.setLocationArea("Dhanmondi, Dhaka");
+        reqApproved.setPreferredLanguage("Bangla");
+        reqApproved.setRequiredAccommodations("Quiet room, Class 10 scribe");
+        reqApproved.setNotes("Approved synthetic sample for analytics.");
+        reqApproved.setStatus("APPROVED");
+        reqApproved.setPolicyOutcome("ELIGIBLE");
+        reqApproved.setPolicyReasonBn("HSC ডেমো নীতিমালায় যোগ্য — ১৮০ মি. পরীক্ষায় ৪৫ মি. অতিরিক্ত সময়।");
+        reqApproved.setPolicyReasonEn("Eligible under HSC demo policy — 45 extra minutes for 180-minute exam.");
+        reqApproved.setCentreNotified(true);
+        reqApproved = requestRepository.save(reqApproved);
+        readinessTrackerService.initializeTasks(reqApproved);
+
+        ExaminationRequest reqMatching = new ExaminationRequest();
+        reqMatching.setExaminee(examinee);
+        reqMatching.setPolicyVersion(pv);
+        reqMatching.setExamLevel("SSC");
+        reqMatching.setExamName("SSC Pre-Test 2026 (DEMO)");
+        reqMatching.setSubject("Bangla 1st Paper");
+        reqMatching.setExamStartsAt(Instant.now().plus(Duration.ofDays(18)));
+        reqMatching.setDurationMinutes(150);
+        reqMatching.setExtraTimeMinutes(38);
+        reqMatching.setCentreName("Uttara High School Centre (Demo)");
+        reqMatching.setLocationArea("Uttara, Dhaka");
+        reqMatching.setPreferredLanguage("Bangla");
+        reqMatching.setRequiredAccommodations("Large-print question paper");
+        reqMatching.setNotes("Matching stage synthetic sample.");
+        reqMatching.setStatus("MATCHING");
+        reqMatching.setPolicyOutcome("ELIGIBLE");
+        reqMatching.setPolicyReasonBn("SSC নীতিমালায় যোগ্য — ১৫০ মি. পরীক্ষায় ৩৮ মি. অতিরিক্ত সময়।");
+        reqMatching.setPolicyReasonEn("Eligible under SSC policy — 38 extra minutes for 150-minute exam.");
+        reqMatching = requestRepository.save(reqMatching);
+        readinessTrackerService.initializeTasks(reqMatching);
+
+        ExaminationRequest reqSubmitted = new ExaminationRequest();
+        reqSubmitted.setExaminee(examinee);
+        reqSubmitted.setPolicyVersion(pv);
+        reqSubmitted.setExamLevel("JSC");
+        reqSubmitted.setExamName("JSC Preparation Exam 2026 (DEMO)");
+        reqSubmitted.setSubject("General Science");
+        reqSubmitted.setExamStartsAt(Instant.now().plus(Duration.ofDays(21)));
+        reqSubmitted.setDurationMinutes(120);
+        reqSubmitted.setExtraTimeMinutes(30);
+        reqSubmitted.setCentreName("Motijheel Ideal Centre (Demo)");
+        reqSubmitted.setLocationArea("Motijheel, Dhaka");
+        reqSubmitted.setPreferredLanguage("Bangla");
+        reqSubmitted.setRequiredAccommodations("Extra seating space");
+        reqSubmitted.setNotes("Newly submitted synthetic sample.");
+        reqSubmitted.setStatus("SUBMITTED");
+        reqSubmitted.setPolicyOutcome("ELIGIBLE");
+        reqSubmitted.setPolicyReasonBn("JSC ডেমো নীতিমালায় যোগ্য — ১২০ মি. পরীক্ষায় ৩০ মি. অতিরিক্ত সময়।");
+        reqSubmitted.setPolicyReasonEn("Eligible under JSC demo policy — 30 extra minutes for 120-minute exam.");
+        reqSubmitted = requestRepository.save(reqSubmitted);
+        readinessTrackerService.initializeTasks(reqSubmitted);
+
         auditService.record(admin, "DEMO_DATA_SEEDED", "System", demoReq.getId().toString(),
-                "Seeded synthetic demo users, policy 2025.1-BD, Class 8/9 scribes, and showcase SSC request");
+                "Seeded 6 synthetic users, policy 2025.1-BD, Class 8/9 scribes, and 4 showcase exam requests");
     }
 }
