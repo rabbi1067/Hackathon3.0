@@ -9,6 +9,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 
 import java.nio.charset.StandardCharsets;
@@ -66,7 +67,11 @@ public class FeaturesController {
         return out;
     }
 
-    public record QrPassRequest(@Pattern(regexp="APPROVED") String status, @Min(0) @Max(120) int extraMinutes, @Pattern(regexp="[A-Za-z0-9.\\-]{1,32}") String policyVersion) {}
+    public record QrPassRequest(
+            @NotNull @Pattern(regexp="APPROVED") String status,
+            @Min(0) @Max(120) int extraMinutes,
+            @NotNull @Pattern(regexp="[A-Za-z0-9.\\-]{1,32}") String policyVersion
+    ) {}
 
     /** Zero-PII QR pass payload, Ed25519-signed (NOT HMAC: no secret in the browser). */
     @PostMapping("/qr-pass")
@@ -98,9 +103,11 @@ public class FeaturesController {
     @GetMapping("/policy-diff")
     @PreAuthorize("hasAnyRole('AUTHORITY','ADMIN')")
     public Map<String, Object> policyDiff(@RequestParam int fromMaxGrade, @RequestParam int toMaxGrade) {
+        int clampedFrom = Math.max(1, Math.min(fromMaxGrade, 16));
+        int clampedTo = Math.max(1, Math.min(toMaxGrade, 16));
         return Map.of(
-                "fromMaxGrade", fromMaxGrade, "eligibleBefore", eligiblePool(fromMaxGrade).size(),
-                "toMaxGrade", toMaxGrade, "eligibleAfter", eligiblePool(toMaxGrade).size(),
+                "fromMaxGrade", clampedFrom, "eligibleBefore", eligiblePool(clampedFrom).size(),
+                "toMaxGrade", clampedTo, "eligibleAfter", eligiblePool(clampedTo).size(),
                 "dataLabel", "synthetic demo scenario; not a board-issued policy");
     }
 
