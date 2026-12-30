@@ -14,7 +14,7 @@ public class User {
     @Column(name = "full_name", nullable = false, length = 120)
     private String fullName;
 
-    @Column(nullable = false, unique = true, length = 160)
+    @Column(nullable = false, unique = true, updatable = false, length = 160)
     private String email;
 
     @Column(name = "password_hash", nullable = false, length = 255)
@@ -51,11 +51,15 @@ public class User {
 
     public UUID getId() { return id; }
     public String getFullName() { return fullName; }
-    public String getEmail() { return email; }
+    public void setFullName(String fullName) { this.fullName = fullName; }
+    public String getEmail() { return email; } // Immutable by design (no setter)
     public String getPasswordHash() { return passwordHash; }
     public String getPhoneMasked() { return phoneMasked; }
+    public void setPhoneMasked(String phoneMasked) { this.phoneMasked = phoneMasked; }
     public UserRole getRole() { return role; }
+    public void setRole(UserRole role) { this.role = role; }
     public boolean isVerified() { return verified; }
+    public void setVerified(boolean verified) { this.verified = verified; }
     public boolean isDemoAccount() { return demoAccount; }
     public Instant getCreatedAt() { return createdAt; }
 }

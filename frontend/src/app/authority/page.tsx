@@ -3,13 +3,18 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import {
+  Activity,
   Bell,
   CheckCircle2,
-  ClipboardList,
+  ClipboardCheck,
+  Edit3,
   Eye,
   EyeOff,
+  Lock,
+  Search,
   ShieldAlert,
-  ShieldCheck,
+  Trash2,
+  Users,
   XCircle,
 } from "lucide-react";
 import { useApp } from "@/shared/components/AppContext";
@@ -19,12 +24,7 @@ import { DashboardSkeleton } from "@/components/Skeleton";
 import { apiRequest, ApiClientError } from "@/shared/lib/api";
 
 interface AuthorityDashboardDto {
-  summary: {
-    totalRequests: number;
-    pendingReview: number;
-    approved: number;
-    centresNotified: number;
-  };
+  summary: { totalRequests: number; pendingReview: number; approved: number; centresNotified: number };
   requests: Array<{
     id: string;
     examName: string;
@@ -47,37 +47,61 @@ interface AuthorityDashboardDto {
       authorityReason: string;
     }>;
   }>;
-  auditLogs: Array<{
-    id: string;
-    action: string;
-    actorEmail: string;
-    resourceType: string;
-    details: string;
-    createdAt: string;
-  }>;
+  auditLogs: Array<{ id: string; action: string; actorEmail: string; resourceType: string; details: string; createdAt: string }>;
 }
+
+interface AdminUserDto {
+  id: string;
+  fullName: string;
+  email: string;
+  role: "EXAMINEE" | "SCRIBE" | "AUTHORITY" | "ADMIN";
+  verified: boolean;
+  phoneMasked: string;
+  demoAccount: boolean;
+  createdAt: string;
+}
+
+type AdminTab = "review" | "users" | "requests" | "activity";
 
 export default function AuthorityDashboardPage() {
   const { lang, user, authLoading } = useApp();
   const { pushToast } = useToast();
   const isBn = lang === "bn";
+  const isAdmin = user?.role === "ADMIN";
 
+  const [tab, setTab] = useState<AdminTab>("review");
   const [data, setData] = useState<AuthorityDashboardDto | null>(null);
+  const [users, setUsers] = useState<AdminUserDto[]>([]);
+  const [logs, setLogs] = useState<AuthorityDashboardDto["auditLogs"]>([]);
+  const [logQuery, setLogQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [blindMode, setBlindMode] = useState(false);
-  const [modalTarget, setModalTarget] = useState<{ matchId: string; decision: "APPROVED" | "REJECTED"; label: string } | null>(null);
+
+  const [decisionModal, setDecisionModal] = useState<{ matchId: string; decision: "APPROVED" | "REJECTED" } | null>(null);
   const [reason, setReason] = useState("Policy 2025 Class 8 qualification verified; safeguarding noted.");
+
+  const [editingUser, setEditingUser] = useState<AdminUserDto | null>(null);
+  const [editingReq, setEditingReq] = useState<{ id: string; status: string; centreName: string } | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const res = await apiRequest<AuthorityDashboardDto>("/api/v1/authority/dashboard");
-      setData(res);
+      const dash = await apiRequest<AuthorityDashboardDto>("/api/v1/authority/dashboard");
+      setData(dash);
+      setLogs(dash.auditLogs);
+      if (user?.role === "ADMIN") {
+        const [uList, aLogs] = await Promise.all([
+          apiRequest<AdminUserDto[]>("/api/v1/admin/users"),
+          apiRequest<AuthorityDashboardDto["auditLogs"]>("/api/v1/admin/activity-logs"),
+        ]);
+        setUsers(uList);
+        setLogs(aLogs);
+      }
     } catch (e) {
       pushToast(e instanceof ApiClientError ? e.message : "Authority access required.", "error");
     } finally {
       setLoading(false);
     }
-  }, [pushToast]);
+  }, [user?.role, pushToast]);
 
   useEffect(() => {
     if (user && (user.role === "AUTHORITY" || user.role === "ADMIN")) void load();
@@ -85,14 +109,14 @@ export default function AuthorityDashboardPage() {
   }, [user, authLoading, load]);
 
   const confirmDecision = async () => {
-    if (!modalTarget || !reason.trim()) return;
+    if (!decisionModal || !reason.trim()) return;
     try {
-      await apiRequest(`/api/v1/authority/matches/${modalTarget.matchId}/decision`, {
+      await apiRequest(`/api/v1/authority/matches/${decisionModal.matchId}/decision`, {
         method: "POST",
-        body: JSON.stringify({ decision: modalTarget.decision, reason: reason.trim() }),
+        body: JSON.stringify({ decision: decisionModal.decision, reason: reason.trim() }),
       });
-      pushToast(`Authority decision recorded: ${modalTarget.decision}`, "success");
-      setModalTarget(null);
+      pushToast(`Decision recorded: ${decisionModal.decision}`, "success");
+      setDecisionModal(null);
       await load();
     } catch (e) {
       pushToast(e instanceof ApiClientError ? e.message : "Decision failed", "error");
@@ -101,10 +125,7 @@ export default function AuthorityDashboardPage() {
 
   const notifyCentre = async (requestId: string) => {
     try {
-      const res = await apiRequest<{ simulatedNotice: string }>(
-        `/api/v1/authority/requests/${requestId}/notify-centre`,
-        { method: "POST" }
-      );
+      const res = await apiRequest<{ simulatedNotice: string }>(`/api/v1/authority/requests/${requestId}/notify-centre`, { method: "POST" });
       pushToast(res.simulatedNotice, "success");
       await load();
     } catch (e) {
@@ -112,9 +133,65 @@ export default function AuthorityDashboardPage() {
     }
   };
 
+  const saveUser = async () => {
+    if (!editingUser) return;
+    try {
+      await apiRequest(`/api/v1/admin/users/${editingUser.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          fullName: editingUser.fullName,
+          role: editingUser.role,
+          verified: editingUser.verified,
+        }),
+      });
+      pushToast("User updated (email remains fixed).", "success");
+      setEditingUser(null);
+      await load();
+    } catch (e) {
+      pushToast(e instanceof ApiClientError ? e.message : "Update failed", "error");
+    }
+  };
+
+  const deleteUser = async (id: string, email: string) => {
+    if (!confirm(`Delete account ${email}?`)) return;
+    try {
+      await apiRequest(`/api/v1/admin/users/${id}`, { method: "DELETE" });
+      pushToast(`Deleted ${email}`, "warning");
+      await load();
+    } catch (e) {
+      pushToast(e instanceof ApiClientError ? e.message : "Delete failed", "error");
+    }
+  };
+
+  const saveReq = async () => {
+    if (!editingReq) return;
+    try {
+      await apiRequest(`/api/v1/admin/requests/${editingReq.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: editingReq.status, centreName: editingReq.centreName }),
+      });
+      pushToast("Request updated.", "success");
+      setEditingReq(null);
+      await load();
+    } catch (e) {
+      pushToast(e instanceof ApiClientError ? e.message : "Update failed", "error");
+    }
+  };
+
+  const deleteReq = async (id: string) => {
+    if (!confirm("Delete this examination request?")) return;
+    try {
+      await apiRequest(`/api/v1/admin/requests/${id}`, { method: "DELETE" });
+      pushToast("Request deleted.", "warning");
+      await load();
+    } catch (e) {
+      pushToast(e instanceof ApiClientError ? e.message : "Delete failed", "error");
+    }
+  };
+
   if (authLoading || loading) {
     return (
-      <DashboardShell title={isBn ? "কর্তৃপক্ষ ড্যাশবোর্ড" : "Authority Dashboard"}>
+      <DashboardShell title={isAdmin ? "Super Admin Console" : "Authority Console"}>
         <DashboardSkeleton />
       </DashboardShell>
     );
@@ -122,142 +199,123 @@ export default function AuthorityDashboardPage() {
 
   if (!user || (user.role !== "AUTHORITY" && user.role !== "ADMIN")) {
     return (
-      <DashboardShell title={isBn ? "কর্তৃপক্ষ ড্যাশবোর্ড" : "Authority Dashboard"}>
-        <div className="saas-card mx-auto max-w-lg p-8 text-center">
+      <DashboardShell title="Authority Console">
+        <div className="saas-card mx-auto max-w-md p-10 text-center">
           <ShieldAlert className="mx-auto h-10 w-10 text-[var(--color-warning)]" />
-          <h2 className="mt-4 text-xl font-bold">{isBn ? "কর্তৃপক্ষ অ্যাক্সেস প্রয়োজন" : "Authority Role Required"}</h2>
-          <p className="mt-2 text-sm text-[var(--color-text-secondary)]">
-            {isBn ? "অনুমোদন প্যানেল দেখতে authority@shrutisathi.demo দিয়ে লগইন করুন।" : "Sign in with the Authority demo account to review nominations."}
-          </p>
-          <Link href="/login" className="btn-primary mt-5">{isBn ? "ডেমো লগইন" : "Go to Login"}</Link>
+          <h2 className="mt-4 text-xl font-bold">{isBn ? "অ্যাডমিন / কর্তৃপক্ষ অ্যাক্সেস প্রয়োজন" : "Authority / Admin Required"}</h2>
+          <Link href="/login" className="btn-primary mt-6">Sign in</Link>
         </div>
       </DashboardShell>
     );
   }
 
+  const filteredLogs = logs.filter((l) => {
+    const q = logQuery.trim().toLowerCase();
+    if (!q) return true;
+    return l.action.toLowerCase().includes(q) || l.actorEmail.toLowerCase().includes(q) || l.details.toLowerCase().includes(q);
+  });
+
   const total = Math.max(1, data?.summary.totalRequests ?? 1);
+  const approvedPct = Math.round(((data?.summary.approved ?? 0) / total) * 100);
+  const pendingPct = Math.round(((data?.summary.pendingReview ?? 0) / total) * 100);
 
   return (
     <DashboardShell
-      title={isBn ? "কর্তৃপক্ষ ড্যাশবোর্ড" : "Authority Console"}
-      subtitle={isBn ? "মানবিক যাচাই, ব্লাইন্ড রিভিউ ও অপরিবর্তনীয় অডিট ট্রেইল" : "Human verification, Blind Review & immutable audit trail"}
+      title={isAdmin ? (isBn ? "সুপার অ্যাডমিন কনসোল" : "Super Admin Console") : (isBn ? "কর্তৃপক্ষ কনসোল" : "Authority Console")}
+      subtitle={isAdmin ? "Full user, request & audit management (emails are immutable)" : "Human verification, Blind Review & audit log"}
     >
       {data && (
-        <>
-          {/* Blind Review Mode Toggle */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="status-badge status-success">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              {isBn ? "AI কখনো অনুমোদন দেয় না — চূড়ান্ত সিদ্ধান্ত মানুষের" : "Human-in-the-loop Approvals Active"}
-            </span>
-            <button
-              type="button"
-              onClick={() => setBlindMode(!blindMode)}
-              aria-pressed={blindMode}
-              className={`btn-secondary text-xs ${blindMode ? "border-[var(--color-brand-primary)] text-[var(--color-brand-primary)]" : ""}`}
-            >
-              {blindMode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              <span>{blindMode ? "Blind Review: ON (PII Hidden)" : "Enable Blind Review Mode"}</span>
-            </button>
-          </div>
-
-          {/* KPI Bento Grid */}
+        <div className="space-y-6">
+          {/* Osen-style clean KPI Row */}
           <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <div className="saas-card p-5">
-              <div className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">Total Requests</div>
-              <div className="mt-1.5 text-3xl font-bold">{data.summary.totalRequests}</div>
+              <div className="text-xs font-medium text-[var(--color-text-muted)]">Total Requests</div>
+              <div className="mt-2 text-3xl font-bold">{data.summary.totalRequests}</div>
             </div>
             <div className="saas-card p-5">
-              <div className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">Pending Review</div>
-              <div className="mt-1.5 text-3xl font-bold text-[var(--color-warning)]">{data.summary.pendingReview}</div>
-            </div>
-            <div className="saas-card p-5">
-              <div className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">Approved</div>
-              <div className="mt-1.5 text-3xl font-bold text-[var(--color-success)]">{data.summary.approved}</div>
-            </div>
-            <div className="saas-card p-5">
-              <div className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">Centres Notified</div>
-              <div className="mt-1.5 text-3xl font-bold text-[var(--color-brand-primary)]">{data.summary.centresNotified}</div>
-            </div>
-          </section>
-
-          {/* Lightweight Impact Analytics Visual Bar Chart */}
-          <section className="saas-card p-5">
-            <h2 className="text-sm font-bold">{isBn ? "অপারেশনাল ওভারভিউ (সিন্থেটিক ডেটা)" : "Operational Breakdown (Synthetic Demo Metrics)"}</h2>
-            <div className="mt-4 grid gap-3 sm:grid-cols-3">
-              <div>
-                <div className="flex justify-between text-xs"><span>Approved</span><span className="font-bold">{Math.round((data.summary.approved / total) * 100)}%</span></div>
-                <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-[var(--color-bg-elevated)]">
-                  <div className="h-full rounded-full bg-[var(--color-success)]" style={{ width: `${Math.round((data.summary.approved / total) * 100)}%` }} />
-                </div>
+              <div className="text-xs font-medium text-[var(--color-text-muted)]">Pending Review</div>
+              <div className="mt-2 text-3xl font-bold text-[var(--color-warning)]">{data.summary.pendingReview}</div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--color-bg-elevated)]">
+                <div className="h-full bg-[var(--color-warning)]" style={{ width: `${pendingPct}%` }} />
               </div>
-              <div>
-                <div className="flex justify-between text-xs"><span>Pending Review</span><span className="font-bold">{Math.round((data.summary.pendingReview / total) * 100)}%</span></div>
-                <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-[var(--color-bg-elevated)]">
-                  <div className="h-full rounded-full bg-[var(--color-warning)]" style={{ width: `${Math.round((data.summary.pendingReview / total) * 100)}%` }} />
-                </div>
+            </div>
+            <div className="saas-card p-5">
+              <div className="text-xs font-medium text-[var(--color-text-muted)]">Approved</div>
+              <div className="mt-2 text-3xl font-bold text-[var(--color-success)]">{data.summary.approved}</div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--color-bg-elevated)]">
+                <div className="h-full bg-[var(--color-success)]" style={{ width: `${approvedPct}%` }} />
               </div>
-              <div>
-                <div className="flex justify-between text-xs"><span>Centres Notified</span><span className="font-bold">{Math.round((data.summary.centresNotified / total) * 100)}%</span></div>
-                <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-[var(--color-bg-elevated)]">
-                  <div className="h-full rounded-full bg-[var(--color-brand-primary)]" style={{ width: `${Math.round((data.summary.centresNotified / total) * 100)}%` }} />
-                </div>
+            </div>
+            <div className="saas-card p-5">
+              <div className="text-xs font-medium text-[var(--color-text-muted)]">{isAdmin ? "Total Accounts" : "Centres Notified"}</div>
+              <div className="mt-2 text-3xl font-bold text-[var(--color-brand-primary)]">
+                {isAdmin ? users.length : data.summary.centresNotified}
               </div>
             </div>
           </section>
 
-          <div className="grid gap-6 lg:grid-cols-12">
-            {/* Review Queue */}
-            <div className="space-y-4 lg:col-span-8">
-              {data.requests.map((r, idx) => (
-                <section key={r.id} className="saas-card p-6">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
+          {/* Clean Tab Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border)]">
+            <div role="tablist" className="flex gap-1">
+              <button role="tab" type="button" aria-selected={tab === "review"} onClick={() => setTab("review")} className={`inline-flex items-center gap-1.5 border-b-2 px-4 py-3 text-sm font-semibold ${tab === "review" ? "border-[var(--color-brand-primary)] text-[var(--color-brand-primary)]" : "border-transparent text-[var(--color-text-muted)]"}`}>
+                <ClipboardCheck className="h-4 w-4" /> Review
+              </button>
+              {isAdmin && (
+                <button role="tab" type="button" aria-selected={tab === "users"} onClick={() => setTab("users")} className={`inline-flex items-center gap-1.5 border-b-2 px-4 py-3 text-sm font-semibold ${tab === "users" ? "border-[var(--color-brand-primary)] text-[var(--color-brand-primary)]" : "border-transparent text-[var(--color-text-muted)]"}`}>
+                  <Users className="h-4 w-4" /> Users ({users.length})
+                </button>
+              )}
+              {isAdmin && (
+                <button role="tab" type="button" aria-selected={tab === "requests"} onClick={() => setTab("requests")} className={`inline-flex items-center gap-1.5 border-b-2 px-4 py-3 text-sm font-semibold ${tab === "requests" ? "border-[var(--color-brand-primary)] text-[var(--color-brand-primary)]" : "border-transparent text-[var(--color-text-muted)]"}`}>
+                  <Edit3 className="h-4 w-4" /> Manage
+                </button>
+              )}
+              <button role="tab" type="button" aria-selected={tab === "activity"} onClick={() => setTab("activity")} className={`inline-flex items-center gap-1.5 border-b-2 px-4 py-3 text-sm font-semibold ${tab === "activity" ? "border-[var(--color-brand-primary)] text-[var(--color-brand-primary)]" : "border-transparent text-[var(--color-text-muted)]"}`}>
+                <Activity className="h-4 w-4" /> Activity Log
+              </button>
+            </div>
+
+            {tab === "review" && (
+              <button type="button" onClick={() => setBlindMode(!blindMode)} className="btn-secondary mb-2 px-3 py-1.5 text-xs">
+                {blindMode ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                <span>{blindMode ? "Blind Review ON" : "Blind Review"}</span>
+              </button>
+            )}
+          </div>
+
+          {/* TAB 1: Review Queue */}
+          {tab === "review" && (
+            <div className="space-y-4">
+              {data.requests.map((r, i) => (
+                <section key={r.id} className="saas-card p-5">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <h2 className="text-lg font-bold">{r.examName}</h2>
-                      <p className="text-sm text-[var(--color-text-secondary)]">
-                        {blindMode ? `Candidate #${idx + 1} (Redacted — Blind Review)` : r.examineeName} • {r.subject} • {r.centreName}
+                      <h2 className="text-base font-bold">{r.examName}</h2>
+                      <p className="text-xs text-[var(--color-text-muted)]">
+                        {blindMode ? `Candidate #${i + 1} (Redacted)` : r.examineeName} • {r.subject} • {r.centreName} • +{r.extraTimeMinutes}m extra
                       </p>
-                      <div className="mt-1 text-xs text-[var(--color-text-muted)]">
-                        Policy {r.policyVersion} • {r.durationMinutes}m + {r.extraTimeMinutes}m extra
-                      </div>
                     </div>
-                    <div className="flex flex-col items-end gap-2">
+                    <div className="flex items-center gap-2">
                       <span className="status-badge status-warning">{r.status}</span>
                       <button type="button" onClick={() => void notifyCentre(r.id)} className="btn-secondary px-3 py-1 text-xs">
-                        <Bell className="h-3.5 w-3.5" />
-                        <span>{r.centreNotified ? "Centre Notified ✓" : "Notify Centre"}</span>
+                        <Bell className="h-3.5 w-3.5" /> {r.centreNotified ? "Notified" : "Notify"}
                       </button>
                     </div>
                   </div>
-
-                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <div className="mt-4 grid gap-3 md:grid-cols-2">
                     {r.matches.map((m) => (
-                      <div key={m.id} className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-bold text-[var(--color-brand-primary)]">{m.slotType}</span>
-                          <span className="text-xs text-[var(--color-text-muted)]">{m.status}</span>
+                      <div key={m.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-3.5">
+                        <div>
+                          <div className="text-xs font-bold text-[var(--color-brand-primary)]">{m.slotType} • {m.status}</div>
+                          <div className="text-sm font-semibold">{blindMode ? `Verified Scribe (${m.slotType})` : m.scribeName}</div>
+                          <div className="text-[11px] text-[var(--color-text-muted)]">Decision: {m.authorityDecision}</div>
                         </div>
-                        <div className="mt-1 font-semibold">
-                          {blindMode ? `Verified Scribe (${m.slotType})` : m.scribeName}
-                        </div>
-                        <div className="mt-1 text-xs text-[var(--color-text-muted)]">
-                          Decision: <strong>{m.authorityDecision}</strong>
-                          {m.authorityReason ? ` • ${m.authorityReason}` : ""}
-                        </div>
-                        <div className="mt-3 flex gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setModalTarget({ matchId: m.id, decision: "APPROVED", label: m.scribeName })}
-                            className="inline-flex items-center gap-1 rounded-lg bg-[var(--color-success)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90"
-                          >
+                        <div className="flex gap-1.5">
+                          <button type="button" onClick={() => setDecisionModal({ matchId: m.id, decision: "APPROVED" })} className="btn-primary px-3 py-1 text-xs">
                             <CheckCircle2 className="h-3.5 w-3.5" /> Approve
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => setModalTarget({ matchId: m.id, decision: "REJECTED", label: m.scribeName })}
-                            className="inline-flex items-center gap-1 rounded-lg bg-[var(--color-danger)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90"
-                          >
-                            <XCircle className="h-3.5 w-3.5" /> Reject
+                          <button type="button" onClick={() => setDecisionModal({ matchId: m.id, decision: "REJECTED" })} className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-3 py-1 text-xs font-semibold text-[var(--color-danger)]">
+                            <XCircle className="h-3.5 w-3.5" />
                           </button>
                         </div>
                       </div>
@@ -266,55 +324,183 @@ export default function AuthorityDashboardPage() {
                 </section>
               ))}
             </div>
+          )}
 
-            {/* Immutable Audit Log */}
-            <aside className="saas-card p-5 lg:col-span-4">
-              <h2 className="flex items-center gap-2 text-base font-bold">
-                <ClipboardList className="h-5 w-5 text-[var(--color-brand-primary)]" />
-                <span>{isBn ? "অপরিবর্তনীয় অডিট ট্রেইল" : "Immutable Audit Trail"}</span>
-              </h2>
-              <ul className="mt-4 space-y-2.5 text-xs">
-                {data.auditLogs.map((l) => (
-                  <li key={l.id} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-2.5">
-                    <div className="font-bold text-[var(--color-brand-primary)]">{l.action}</div>
-                    <p className="mt-0.5 text-[var(--color-text-secondary)]">{l.details}</p>
-                    <div className="mt-1 text-[10px] text-[var(--color-text-muted)]">{l.actorEmail}</div>
-                  </li>
-                ))}
-              </ul>
-            </aside>
-          </div>
-        </>
+          {/* TAB 2: Super Admin User Management */}
+          {tab === "users" && isAdmin && (
+            <div className="saas-card overflow-x-auto">
+              <table className="w-full min-w-[680px] text-left text-sm">
+                <thead className="border-b border-[var(--color-border)] bg-[var(--color-bg-elevated)] text-xs uppercase text-[var(--color-text-muted)]">
+                  <tr>
+                    <th className="px-4 py-3">Name</th>
+                    <th className="px-4 py-3">Fixed Email</th>
+                    <th className="px-4 py-3">Role</th>
+                    <th className="px-4 py-3">Verified</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--color-border)]">
+                  {users.map((u) => (
+                    <tr key={u.id} className="hover:bg-[var(--color-surface-hover)]">
+                      <td className="px-4 py-3 font-semibold">{u.fullName}</td>
+                      <td className="px-4 py-3 text-xs text-[var(--color-text-secondary)]">
+                        <Lock className="mr-1 inline h-3 w-3 opacity-70" />
+                        {u.email}
+                      </td>
+                      <td className="px-4 py-3"><span className="status-badge status-success">{u.role}</span></td>
+                      <td className="px-4 py-3 text-xs">{u.verified ? "Yes" : "Pending"}</td>
+                      <td className="px-4 py-3 text-right">
+                        <button type="button" onClick={() => setEditingUser({ ...u })} className="btn-secondary mr-1.5 px-2.5 py-1 text-xs">
+                          <Edit3 className="h-3.5 w-3.5" /> Edit
+                        </button>
+                        <button type="button" disabled={u.id === user.id} onClick={() => void deleteUser(u.id, u.email)} className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--color-danger)] disabled:opacity-40">
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* TAB 3: Super Admin Request CRUD */}
+          {tab === "requests" && isAdmin && (
+            <div className="saas-card overflow-x-auto">
+              <table className="w-full min-w-[680px] text-left text-sm">
+                <thead className="border-b border-[var(--color-border)] bg-[var(--color-bg-elevated)] text-xs uppercase text-[var(--color-text-muted)]">
+                  <tr>
+                    <th className="px-4 py-3">Exam</th>
+                    <th className="px-4 py-3">Centre</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--color-border)]">
+                  {data.requests.map((r) => (
+                    <tr key={r.id} className="hover:bg-[var(--color-surface-hover)]">
+                      <td className="px-4 py-3 font-semibold">{r.examName} ({r.subject})</td>
+                      <td className="px-4 py-3 text-xs text-[var(--color-text-secondary)]">{r.centreName}</td>
+                      <td className="px-4 py-3"><span className="status-badge status-warning">{r.status}</span></td>
+                      <td className="px-4 py-3 text-right">
+                        <button type="button" onClick={() => setEditingReq({ id: r.id, status: r.status, centreName: r.centreName })} className="btn-secondary mr-1.5 px-2.5 py-1 text-xs">
+                          <Edit3 className="h-3.5 w-3.5" /> Edit
+                        </button>
+                        <button type="button" onClick={() => void deleteReq(r.id)} className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--color-danger)]">
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* TAB 4: Searchable Immutable Activity Log */}
+          {tab === "activity" && (
+            <div className="space-y-4">
+              <div className="relative max-w-sm">
+                <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[var(--color-text-muted)]" />
+                <input value={logQuery} onChange={(e) => setLogQuery(e.target.value)} placeholder="Search actions or actors..." className="input-field pl-9 text-sm" />
+              </div>
+              <div className="saas-card overflow-x-auto">
+                <table className="w-full min-w-[680px] text-left text-xs">
+                  <thead className="border-b border-[var(--color-border)] bg-[var(--color-bg-elevated)] uppercase text-[var(--color-text-muted)]">
+                    <tr>
+                      <th className="px-4 py-3">Action</th>
+                      <th className="px-4 py-3">Actor</th>
+                      <th className="px-4 py-3">Details</th>
+                      <th className="px-4 py-3">Timestamp</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--color-border)]">
+                    {filteredLogs.map((l) => (
+                      <tr key={l.id}>
+                        <td className="px-4 py-3 font-bold text-[var(--color-brand-primary)]">{l.action}</td>
+                        <td className="px-4 py-3">{l.actorEmail}</td>
+                        <td className="px-4 py-3 text-[var(--color-text-secondary)]">{l.details}</td>
+                        <td className="px-4 py-3 whitespace-nowrap text-[var(--color-text-muted)]">{new Date(l.createdAt).toLocaleString()}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
       )}
 
-      {/* Mandatory Reason Modal */}
-      {modalTarget && (
-        <div role="dialog" aria-modal="true" aria-labelledby="decision-modal-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+      {/* Decision Modal */}
+      {decisionModal && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <div className="saas-card w-full max-w-md p-6">
-            <h3 id="decision-modal-title" className="text-lg font-bold">
-              Confirm {modalTarget.decision} Decision
-            </h3>
-            <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-              Record a clear reason for audit trail accountability.
-            </p>
-            <label htmlFor="modal-reason" className="mt-4 mb-1 block text-xs font-semibold">
-              Mandatory Reason
-            </label>
-            <textarea
-              id="modal-reason"
-              rows={3}
-              required
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              className="input-field"
-            />
+            <h3 className="text-lg font-bold">Confirm {decisionModal.decision}</h3>
+            <textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} className="input-field mt-3" />
             <div className="mt-4 flex justify-end gap-2">
-              <button type="button" onClick={() => setModalTarget(null)} className="btn-secondary text-xs">
-                Cancel
-              </button>
-              <button type="button" onClick={() => void confirmDecision()} className="btn-primary text-xs">
-                Submit {modalTarget.decision}
-              </button>
+              <button type="button" onClick={() => setDecisionModal(null)} className="btn-secondary text-xs">Cancel</button>
+              <button type="button" onClick={() => void confirmDecision()} className="btn-primary text-xs">Submit</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit User Modal (Email strictly read-only!) */}
+      {editingUser && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="saas-card w-full max-w-md space-y-3 p-6">
+            <h3 className="text-lg font-bold">Edit User</h3>
+            <label className="block text-xs font-semibold">
+              Fixed Email (cannot be edited)
+              <input disabled readOnly value={editingUser.email} className="input-field mt-1 opacity-60" />
+            </label>
+            <label className="block text-xs font-semibold">
+              Full Name
+              <input value={editingUser.fullName} onChange={(e) => setEditingUser({ ...editingUser, fullName: e.target.value })} className="input-field mt-1" />
+            </label>
+            <label className="block text-xs font-semibold">
+              Role
+              <select value={editingUser.role} onChange={(e) => setEditingUser({ ...editingUser, role: e.target.value as AdminUserDto["role"] })} className="input-field mt-1">
+                <option value="EXAMINEE">EXAMINEE</option>
+                <option value="SCRIBE">SCRIBE</option>
+                <option value="AUTHORITY">AUTHORITY</option>
+                <option value="ADMIN">ADMIN</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-xs font-semibold">
+              <input type="checkbox" checked={editingUser.verified} onChange={(e) => setEditingUser({ ...editingUser, verified: e.target.checked })} />
+              Verified Account
+            </label>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setEditingUser(null)} className="btn-secondary text-xs">Cancel</button>
+              <button type="button" onClick={() => void saveUser()} className="btn-primary text-xs">Save User</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Request Modal */}
+      {editingReq && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="saas-card w-full max-w-md space-y-3 p-6">
+            <h3 className="text-lg font-bold">Edit Request</h3>
+            <label className="block text-xs font-semibold">
+              Status
+              <select value={editingReq.status} onChange={(e) => setEditingReq({ ...editingReq, status: e.target.value })} className="input-field mt-1">
+                <option value="SUBMITTED">SUBMITTED</option>
+                <option value="MATCHING">MATCHING</option>
+                <option value="AUTHORITY_REVIEW">AUTHORITY_REVIEW</option>
+                <option value="APPROVED">APPROVED</option>
+                <option value="REJECTED">REJECTED</option>
+              </select>
+            </label>
+            <label className="block text-xs font-semibold">
+              Centre Name
+              <input value={editingReq.centreName} onChange={(e) => setEditingReq({ ...editingReq, centreName: e.target.value })} className="input-field mt-1" />
+            </label>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setEditingReq(null)} className="btn-secondary text-xs">Cancel</button>
+              <button type="button" onClick={() => void saveReq()} className="btn-primary text-xs">Save Request</button>
             </div>
           </div>
         </div>
