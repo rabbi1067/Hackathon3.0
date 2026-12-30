@@ -149,7 +149,7 @@ export default function HomePage() {
             </span>
             <span className="inline-flex items-center gap-1.5">
               <CheckCircle2 className="h-3.5 w-3.5 text-[var(--color-success)]" />
-              {t("WCAG 2.2 AA লক্ষ্য করে বানানো", "Built towards WCAG 2.2 AA")}
+              {t("WCAG 2.2 AA লক্ষ্য করে বানানো", "Designed towards WCAG 2.2 AA")}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <CheckCircle2 className="h-3.5 w-3.5 text-[var(--color-success)]" />
@@ -268,7 +268,7 @@ export default function HomePage() {
                   <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--color-success-bg)] text-[var(--color-brand-primary)]">
                     <Icon className="h-5 w-5" aria-hidden="true" />
                   </span>
-                  <span className="font-mono text-2xl font-bold text-[var(--color-text-muted)] opacity-50">
+                  <span className="font-mono text-2xl font-bold text-[var(--color-text-muted)]">
                     {num}
                   </span>
                 </div>

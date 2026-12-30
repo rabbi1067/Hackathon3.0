@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { DashboardShell } from "@/components/DashboardShell";
 import { useToast } from "@/components/ToastProvider";
+import { useFocusTrap } from "@/shared/lib/useFocusTrap";
 
 type Phase = "ALL" | "LIVE" | "NEXT" | "LATER";
 
@@ -134,6 +135,7 @@ export default function RoadmapPage() {
   const [phase, setPhase] = useState<Phase>("ALL");
   const [q, setQ] = useState("");
   const [preview, setPreview] = useState<RoadmapModule | null>(null);
+  const previewTrap = useFocusTrap<HTMLDivElement>(!!preview, () => setPreview(null));
   const [ttsInput, setTtsInput] = useState("Hello, I need writing support for my upcoming exam.");
 
   const filtered = MODULES.filter((m) => {
@@ -224,12 +226,12 @@ export default function RoadmapPage() {
 
       {/* Interactive Prototype Preview Modal */}
       {preview && (
-        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="saas-card w-full max-w-md space-y-4 p-6">
+        <div role="dialog" aria-modal="true" aria-label={preview.name} className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div ref={previewTrap} tabIndex={-1} className="saas-card w-full max-w-md space-y-4 p-6">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <span className="status-badge status-warning text-[10px]">Prototype Preview</span>
-                <h3 className="mt-2 text-lg font-bold">{preview.name}</h3>
+                <h2 className="mt-2 text-lg font-bold">{preview.name}</h2>
               </div>
               <button type="button" onClick={() => setPreview(null)} className="btn-secondary p-1.5" aria-label="Close">
                 <X className="h-4 w-4" />

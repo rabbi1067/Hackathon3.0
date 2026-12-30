@@ -35,7 +35,7 @@ body {
   z-index: 100;
   padding: 10px 16px;
   background: var(--color-brand-primary);
-  color: #ffffff;
+  color: var(--color-brand-primary-text);
   font-weight: 700;
   border-radius: 8px;
 }

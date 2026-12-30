@@ -28,6 +28,7 @@ import { DashboardShell } from "@/components/DashboardShell";
 import { DashboardSkeleton } from "@/components/Skeleton";
 import { DonutRingChart, HorizontalMeterList, StatusBarChart, TrendAreaChart } from "@/components/AnalyticsCharts";
 import { apiRequest, ApiClientError } from "@/shared/lib/api";
+import { useFocusTrap } from "@/shared/lib/useFocusTrap";
 
 interface AuditEntry {
   id: string;
@@ -162,6 +163,10 @@ function AuthorityContent() {
   const [reason, setReason] = useState("Policy 2025 Class 8 qualification verified; safeguarding noted.");
   const [editingUser, setEditingUser] = useState<AdminUserDto | null>(null);
   const [editingReq, setEditingReq] = useState<{ id: string; examName: string; examLevel: string; subject: string; status: string; centreName: string; extraTimeMinutes: number } | null>(null);
+
+  const decisionTrap = useFocusTrap<HTMLDivElement>(!!decisionModal, () => setDecisionModal(null));
+  const userTrap = useFocusTrap<HTMLDivElement>(!!editingUser, () => setEditingUser(null));
+  const reqTrap = useFocusTrap<HTMLDivElement>(!!editingReq, () => setEditingReq(null));
 
   const load = useCallback(async () => {
     try {
@@ -316,11 +321,22 @@ function AuthorityContent() {
 
   if (!user || (user.role !== "AUTHORITY" && user.role !== "ADMIN")) {
     return (
-      <DashboardShell title="Executive Console">
+      <DashboardShell title={isBn ? "কর্তৃপক্ষ কনসোল" : "Executive Console"}>
         <div className="saas-card mx-auto max-w-md p-10 text-center">
-          <ShieldAlert className="mx-auto h-10 w-10 text-[var(--color-warning)]" />
-          <h2 className="mt-4 text-xl font-bold">Authority / Admin Access Required</h2>
-          <Link href="/login" className="btn-primary mt-6">Sign in</Link>
+          <ShieldAlert className="mx-auto h-10 w-10 text-[var(--color-warning)]" aria-hidden="true" />
+          <h2 className="mt-4 text-xl font-bold">{isBn ? "কর্তৃপক্ষ / অ্যাডমিন অ্যাক্সেস লাগবে" : "Authority / Admin Access Required"}</h2>
+          {user ? (
+            <>
+              <p className="mt-2 text-sm text-[var(--color-text-secondary)]">
+                {isBn ? "আপনি অন্য ভূমিকায় লগইন আছেন। আপনার ড্যাশবোর্ড আলাদা।" : "You are signed in with a different role. Your dashboard is separate."}
+              </p>
+              <Link href={user.role === "SCRIBE" ? "/scribe" : "/examinee"} className="btn-primary mt-6">
+                {isBn ? "আমার ড্যাশবোর্ড খুলুন" : "Open My Dashboard"}
+              </Link>
+            </>
+          ) : (
+            <Link href="/login" className="btn-primary mt-6">{isBn ? "লগইন করুন" : "Sign in"}</Link>
+          )}
         </div>
       </DashboardShell>
     );
@@ -345,15 +361,22 @@ function AuthorityContent() {
     return reqFilter === "ALL" || r.status === reqFilter;
   });
 
-  const trendPoints = [
-    { label: "D-6", value: Math.max(1, Math.round(logs.length * 0.2)) },
-    { label: "D-5", value: Math.max(1, Math.round(logs.length * 0.35)) },
-    { label: "D-4", value: Math.max(2, Math.round(logs.length * 0.45)) },
-    { label: "D-3", value: Math.max(1, Math.round(logs.length * 0.3)) },
-    { label: "D-2", value: Math.max(2, Math.round(logs.length * 0.65)) },
-    { label: "D-1", value: Math.max(2, Math.round(logs.length * 0.8)) },
-    { label: "Today", value: logs.length },
-  ];
+  // Real counts only: audit events bucketed by calendar day (last 7 days).
+  const trendPoints = Array.from({ length: 7 }, (_, i) => {
+    const day = new Date();
+    day.setHours(0, 0, 0, 0);
+    day.setDate(day.getDate() - (6 - i));
+    const next = new Date(day);
+    next.setDate(next.getDate() + 1);
+    const value = logs.filter((l) => {
+      const at = new Date(l.createdAt).getTime();
+      return at >= day.getTime() && at < next.getTime();
+    }).length;
+    return {
+      label: day.toLocaleDateString(isBn ? "bn-BD" : "en-GB", { weekday: "short" }),
+      value,
+    };
+  });
 
   const exportUsersCsv = () => {
     const rows = [
@@ -436,10 +459,10 @@ function AuthorityContent() {
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] px-5 py-3">
               <div className="flex items-center gap-2.5 text-sm font-medium">
                 <ShieldAlert className="h-4 w-4 shrink-0 text-[var(--color-warning)]" />
-                <span>{data.summary.pendingReview} pending review</span>
+                <span>{data.summary.pendingReview} {isBn ? "টি রিভিউ বাকি" : "pending review"}</span>
               </div>
               <Link href="/authority?view=review" className="btn-primary px-4 py-1.5 text-xs">
-                Open Reviews
+                {isBn ? "রিভিউ খুলুন" : "Open Reviews"}
               </Link>
             </div>
           )}
@@ -447,19 +470,19 @@ function AuthorityContent() {
           {/* Global KPI Row */}
           <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <div className="saas-card flex flex-col justify-between p-5">
-              <div className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Requests</div>
+              <div className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">{isBn ? "আবেদন" : "Requests"}</div>
               <div className="mt-2 text-3xl font-bold">{data.summary.totalRequests}</div>
             </div>
             <div className="saas-card flex flex-col justify-between p-5">
-              <div className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Pending</div>
+              <div className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">{isBn ? "বাকি" : "Pending"}</div>
               <div className="mt-2 text-3xl font-bold text-[var(--color-warning)]">{data.summary.pendingReview}</div>
             </div>
             <div className="saas-card flex flex-col justify-between p-5">
-              <div className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Approved</div>
+              <div className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">{isBn ? "অনুমোদিত" : "Approved"}</div>
               <div className="mt-2 text-3xl font-bold text-[var(--color-success)]">{data.summary.approved}</div>
             </div>
             <div className="saas-card flex flex-col justify-between p-5">
-              <div className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">{isAdmin ? "Users" : "Notified"}</div>
+              <div className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">{isAdmin ? (isBn ? "ইউজার" : "Users") : isBn ? "কেন্দ্রে জানানো" : "Notified"}</div>
               <div className="mt-2 flex items-baseline gap-2 text-3xl font-bold text-[var(--color-brand-primary)]">
                 <span>{isAdmin ? users.length : data.summary.centresNotified}</span>
                 {isAdmin && blockedCount > 0 && (
@@ -475,34 +498,34 @@ function AuthorityContent() {
               <div className="grid gap-6 lg:grid-cols-12">
                 <div className="lg:col-span-7">
                   <TrendAreaChart
-                    title="Platform Activity Trend"
-                    subtitle="Audit & workflow events (7-day window)"
+                    title={isBn ? "প্রতিদিনের অ্যাক্টিভিটি" : "Daily activity"}
+                    subtitle={isBn ? "অ্যাক্টিভিটি লগ থেকে আসল সংখ্যা (শেষ ৭ দিন)" : "Real counts from the activity log (last 7 days)"}
                     points={trendPoints}
                   />
                 </div>
                 <section className="saas-card min-w-0 p-6 lg:col-span-5">
                   <div className="flex items-center justify-between gap-2">
-                    <h2 className="text-base font-bold">Quick Actions</h2>
+                    <h2 className="text-base font-bold">{isBn ? "দ্রুত কাজ" : "Quick Actions"}</h2>
                     <span className="status-badge status-success">{isAdmin ? "Admin" : "Authority"}</span>
                   </div>
                   <div className="mt-4 grid grid-cols-2 gap-3">
                     <Link href="/authority?view=review" className="flex items-center gap-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-3.5 transition hover:border-[var(--color-brand-primary)]">
                       <ClipboardCheck className="h-4 w-4 shrink-0 text-[var(--color-brand-primary)]" />
-                      <span className="text-sm font-semibold">Reviews</span>
+                      <span className="text-sm font-semibold">{isBn ? "রিভিউ" : "Reviews"}</span>
                     </Link>
                     <Link href="/authority?view=analytics" className="flex items-center gap-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-3.5 transition hover:border-[var(--color-brand-primary)]">
                       <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--color-brand-accent)]" />
-                      <span className="text-sm font-semibold">Reports</span>
+                      <span className="text-sm font-semibold">{isBn ? "রিপোর্ট" : "Reports"}</span>
                     </Link>
                     {isAdmin && (
                       <Link href="/authority?view=users" className="flex items-center gap-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-3.5 transition hover:border-[var(--color-brand-primary)]">
                         <Users className="h-4 w-4 shrink-0 text-[var(--color-brand-primary)]" />
-                        <span className="text-sm font-semibold">Users</span>
+                        <span className="text-sm font-semibold">{isBn ? "ইউজার" : "Users"}</span>
                       </Link>
                     )}
                     <Link href="/authority?view=activity" className="flex items-center gap-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-3.5 transition hover:border-[var(--color-brand-primary)]">
                       <Activity className="h-4 w-4 shrink-0 text-[var(--color-brand-accent)]" />
-                      <span className="text-sm font-semibold">Activity Log</span>
+                      <span className="text-sm font-semibold">{isBn ? "অ্যাক্টিভিটি লগ" : "Activity Log"}</span>
                     </Link>
                   </div>
                   <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-3 text-center text-xs">
@@ -526,8 +549,8 @@ function AuthorityContent() {
                 {/* Live Requests Snapshot */}
                 <section className="saas-card min-w-0 overflow-x-auto p-5 lg:col-span-7">
                   <div className="flex items-center justify-between gap-2 pb-3">
-                    <h2 className="text-base font-bold">Active Requests</h2>
-                    <Link href="/authority?view=requests" className="text-xs font-semibold text-[var(--color-brand-primary)] hover:underline">Manage →</Link>
+                    <h2 className="text-base font-bold">{isBn ? "সক্রিয় আবেদন" : "Active Requests"}</h2>
+                    <Link href={isAdmin ? "/authority?view=requests" : "/authority?view=review"} className="text-xs font-semibold text-[var(--color-brand-primary)] hover:underline">{isBn ? "পরিচালনা →" : "Manage →"}</Link>
                   </div>
                   <table className="w-full min-w-[420px] text-left text-xs">
                     <thead className="border-b border-[var(--color-border)] text-[10px] uppercase text-[var(--color-text-muted)]">
@@ -554,9 +577,9 @@ function AuthorityContent() {
                 {/* Recent Activity */}
                 <section className="saas-card min-w-0 p-5 lg:col-span-5">
                   <div className="flex items-center justify-between gap-2">
-                    <h2 className="text-base font-bold">Recent Activity</h2>
+                    <h2 className="text-base font-bold">{isBn ? "সাম্প্রতিক অ্যাক্টিভিটি" : "Recent Activity"}</h2>
                     <Link href="/authority?view=activity" className="whitespace-nowrap text-xs font-semibold text-[var(--color-brand-primary)] hover:underline">
-                      View all →
+                      {isBn ? "সব দেখুন →" : "View all →"}
                     </Link>
                   </div>
                   <ul className="mt-3 space-y-2">
@@ -695,19 +718,19 @@ function AuthorityContent() {
               <div className="flex justify-end">
                 <button type="button" onClick={() => setBlindMode(!blindMode)} className="btn-secondary px-3.5 py-1.5 text-xs">
                   {blindMode ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                  <span>{blindMode ? "Blind Mode ON" : "Blind Mode"}</span>
+                  <span>{blindMode ? (isBn ? "ব্লাইন্ড মোড চালু" : "Blind Mode ON") : isBn ? "ব্লাইন্ড মোড" : "Blind Mode"}</span>
                 </button>
               </div>
               <div className="saas-card overflow-x-auto">
                 <table className="w-full min-w-[760px] text-left text-xs">
                   <thead className="border-b border-[var(--color-border)] bg-[var(--color-bg-elevated)] text-[11px] uppercase text-[var(--color-text-muted)]">
                     <tr>
-                      <th className="px-4 py-3">Exam</th>
-                      <th className="px-4 py-3">Examinee</th>
-                      <th className="px-4 py-3">Scribe</th>
-                      <th className="px-4 py-3">Slot</th>
-                      <th className="px-4 py-3">Decision</th>
-                      <th className="px-4 py-3 text-right">Actions</th>
+                      <th className="px-4 py-3">{isBn ? "পরীক্ষা" : "Exam"}</th>
+                      <th className="px-4 py-3">{isBn ? "পরীক্ষার্থী" : "Examinee"}</th>
+                      <th className="px-4 py-3">{isBn ? "শ্রুতিলিপিকার" : "Scribe"}</th>
+                      <th className="px-4 py-3">{isBn ? "ধরন" : "Slot"}</th>
+                      <th className="px-4 py-3">{isBn ? "সিদ্ধান্ত" : "Decision"}</th>
+                      <th className="px-4 py-3 text-right">{isBn ? "কাজ" : "Actions"}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--color-border)]">
@@ -737,12 +760,12 @@ function AuthorityContent() {
                           <td className="whitespace-nowrap px-4 py-3.5 text-right">
                             <div className="inline-flex items-center gap-1.5">
                               <button type="button" onClick={() => openDecisionModal(m, r, "APPROVED")} className="btn-primary px-2.5 py-1 text-[11px]">
-                                <CheckCircle2 className="h-3.5 w-3.5" /> Approve
+                                <CheckCircle2 className="h-3.5 w-3.5" /> {isBn ? "অনুমোদন" : "Approve"}
                               </button>
-                              <button type="button" onClick={() => openDecisionModal(m, r, "REJECTED")} className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-danger)]">
+                              <button type="button" onClick={() => openDecisionModal(m, r, "REJECTED")} aria-label={isBn ? "প্রত্যাখ্যান" : "Reject"} className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-danger)]">
                                 <XCircle className="h-3.5 w-3.5" />
                               </button>
-                              <button type="button" onClick={() => void notifyCentre(r.id)} title={r.centreNotified ? "Notified" : "Notify centre"} className="btn-secondary px-2 py-1 text-[11px]">
+                              <button type="button" onClick={() => void notifyCentre(r.id)} title={r.centreNotified ? (isBn ? "জানানো হয়েছে" : "Notified") : isBn ? "কেন্দ্রে জানান" : "Notify centre"} aria-label={r.centreNotified ? (isBn ? "কেন্দ্রে জানানো হয়েছে" : "Centre notified") : isBn ? "কেন্দ্রে জানান" : "Notify centre"} className="btn-secondary px-2 py-1 text-[11px]">
                                 <Bell className="h-3.5 w-3.5" />
                               </button>
                             </div>
@@ -1118,9 +1141,9 @@ function AuthorityContent() {
 
       {/* Decision Modal with Policy-Assisted Suggestions */}
       {decisionModal && (
-        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="saas-card w-full max-w-md p-6">
-            <h3 className="text-lg font-bold">Confirm {decisionModal.decision}</h3>
+        <div role="dialog" aria-modal="true" aria-labelledby="decision-modal-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div ref={decisionTrap} tabIndex={-1} className="saas-card w-full max-w-md p-6">
+            <h2 id="decision-modal-title" className="text-lg font-bold">{isBn ? "সিদ্ধান্ত নিশ্চিত করুন" : "Confirm"} {decisionModal.decision}</h2>
             {decisionModal.decision === "REJECTED" && (
               <div className="mt-3 space-y-1.5">
                 <div className="text-[11px] font-semibold uppercase text-[var(--color-text-muted)]">Policy-Assisted Reasons</div>
@@ -1145,8 +1168,8 @@ function AuthorityContent() {
             )}
             <textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} className="input-field mt-3" />
             <div className="mt-4 flex justify-end gap-2">
-              <button type="button" onClick={() => setDecisionModal(null)} className="btn-secondary text-xs">Cancel</button>
-              <button type="button" onClick={() => void confirmDecision()} className="btn-primary text-xs">Submit</button>
+              <button type="button" onClick={() => setDecisionModal(null)} className="btn-secondary text-xs">{isBn ? "বাতিল" : "Cancel"}</button>
+              <button type="button" onClick={() => void confirmDecision()} className="btn-primary text-xs">{isBn ? "জমা দিন" : "Submit"}</button>
             </div>
           </div>
         </div>
@@ -1154,9 +1177,9 @@ function AuthorityContent() {
 
       {/* Full Edit User Modal (Email strictly immutable) */}
       {editingUser && (
-        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="saas-card w-full max-w-md space-y-3 p-6">
-            <h3 className="text-lg font-bold">Edit User Account</h3>
+        <div role="dialog" aria-modal="true" aria-labelledby="edit-user-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div ref={userTrap} tabIndex={-1} className="saas-card w-full max-w-md space-y-3 p-6">
+            <h2 id="edit-user-title" className="text-lg font-bold">{isBn ? "ইউজার সম্পাদনা" : "Edit User Account"}</h2>
             <label className="block text-xs font-semibold">
               Email (Super Admin editable)
               <input
@@ -1188,8 +1211,8 @@ function AuthorityContent() {
               Verified Account
             </label>
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setEditingUser(null)} className="btn-secondary text-xs">Cancel</button>
-              <button type="button" onClick={() => void saveUser()} className="btn-primary text-xs">Save User</button>
+              <button type="button" onClick={() => setEditingUser(null)} className="btn-secondary text-xs">{isBn ? "বাতিল" : "Cancel"}</button>
+              <button type="button" onClick={() => void saveUser()} className="btn-primary text-xs">{isBn ? "সংরক্ষণ" : "Save User"}</button>
             </div>
           </div>
         </div>
@@ -1197,9 +1220,9 @@ function AuthorityContent() {
 
       {/* Edit Request Modal */}
       {editingReq && (
-        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="saas-card w-full max-w-md space-y-3 p-6">
-            <h3 className="text-lg font-bold">Edit Request</h3>
+        <div role="dialog" aria-modal="true" aria-labelledby="edit-request-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div ref={reqTrap} tabIndex={-1} className="saas-card w-full max-w-md space-y-3 p-6">
+            <h2 id="edit-request-title" className="text-lg font-bold">{isBn ? "আবেদন সম্পাদনা" : "Edit Request"}</h2>
             <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-3 text-xs">
               <div className="font-bold">{editingReq.examName}</div>
               <div className="mt-0.5 text-[var(--color-text-muted)]">{editingReq.examLevel} • {editingReq.subject} • +{editingReq.extraTimeMinutes}m</div>
@@ -1219,8 +1242,8 @@ function AuthorityContent() {
               <input value={editingReq.centreName} onChange={(e) => setEditingReq({ ...editingReq, centreName: e.target.value })} className="input-field mt-1" />
             </label>
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setEditingReq(null)} className="btn-secondary text-xs">Cancel</button>
-              <button type="button" onClick={() => void saveReq()} className="btn-primary text-xs">Save Request</button>
+              <button type="button" onClick={() => setEditingReq(null)} className="btn-secondary text-xs">{isBn ? "বাতিল" : "Cancel"}</button>
+              <button type="button" onClick={() => void saveReq()} className="btn-primary text-xs">{isBn ? "সংরক্ষণ" : "Save Request"}</button>
             </div>
           </div>
         </div>

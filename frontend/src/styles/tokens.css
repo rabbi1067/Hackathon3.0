@@ -70,14 +70,14 @@
   --color-brand-primary-hover: #094433;
   --color-brand-primary-text: #ffffff;
   --color-brand-secondary: #1b7f5f;
-  --color-brand-accent: #f5b82e;
+  --color-brand-accent: #8a5a00; /* darkened marigold: >=4.5:1 as text/icon on white */
   --color-brand-navy: #0c1a17;
   --color-brand-gradient: linear-gradient(135deg, #0e5c45 0%, #1b7f5f 70%, #d99b18 100%);
 
   --color-success: #0e5c45;
   --color-success-bg: #e8f5ee;
   --color-success-border: #a6d9bf;
-  --color-warning: #b4690e;
+  --color-warning: #8f5208; /* >=4.5:1 on white and warning bg */
   --color-warning-bg: #fff8e6;
   --color-warning-border: #f5d27a;
   --color-danger: #c0263b;

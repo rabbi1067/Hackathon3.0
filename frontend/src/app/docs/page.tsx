@@ -6,6 +6,7 @@ import { BookOpen, Check, Copy, KeyRound, Lock, Server, ShieldCheck } from "luci
 import { DashboardShell } from "@/components/DashboardShell";
 import { useToast } from "@/components/ToastProvider";
 import { apiRequest } from "@/shared/lib/api";
+import { useApp } from "@/shared/components/AppContext";
 
 type DocTab = "overview" | "accounts" | "api" | "policy" | "disclosures";
 
@@ -27,10 +28,17 @@ const ENDPOINTS = [
   ["GET", "/api/v1/admin/activity-logs", "Admin-only full system audit trail"],
   ["GET", "/api/v1/examination-requests/{id}/eligible-scribes", "Policy-aware scribe ranking"],
   ["POST", "/api/v1/matches/{id}/withdraw", "Atomic withdrawal & backup promotion"],
+  ["POST", "/api/v1/examination-requests/{id}/practice", "Confirm practice meeting (examinee, primary accepted + consent cleared)"],
+  ["GET", "/api/v1/examination-requests/{id}/readiness", "Readiness tasks (also embedded in request detail used by UI)"],
+  ["GET/POST", "/api/v1/reports", "Feedback & safety reports (submit in UI; admin resolves)"],
+  ["GET/POST", "/api/v1/scribe/availability", "Scribe availability window (Support page)"],
+  ["GET/POST", "/api/v1/admin/scribes", "Admin scribe roster: verify / pause matching (Support page)"],
   ["GET", "/actuator/health", "Public service health probe"],
 ];
 
 export default function DocsPage() {
+  const { lang } = useApp();
+  const isBn = lang === "bn";
   const { pushToast } = useToast();
   const [tab, setTab] = useState<DocTab>("overview");
   const [copied, setCopied] = useState<string | null>(null);
@@ -54,7 +62,7 @@ export default function DocsPage() {
   };
 
   return (
-    <DashboardShell title="Documentation" subtitle="Domain B · UN SDG 10 · Target 10.2">
+    <DashboardShell title={isBn ? "ডকুমেন্টেশন" : "Documentation"} subtitle="Domain B · UN SDG 10 · Target 10.2">
       <div className="space-y-5">
         {/* Clean Tabs */}
         <div role="tablist" className="flex flex-wrap gap-1.5 border-b border-[var(--color-border)] pb-3">
@@ -178,11 +186,11 @@ export default function DocsPage() {
           <div className="space-y-4">
             <div className="grid gap-4 md:grid-cols-2">
               <div className="saas-card p-5">
-                <h3 className="text-sm font-bold">Frontend</h3>
+                <h2 className="text-sm font-bold">Frontend</h2>
                 <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Next.js 15, React 19, TypeScript, Tailwind CSS v4, Lucide Icons, Zod. Same-origin `/api/v1/*` proxy rewrite.</p>
               </div>
               <div className="saas-card p-5">
-                <h3 className="text-sm font-bold">Backend</h3>
+                <h2 className="text-sm font-bold">Backend</h2>
                 <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Java 21 LTS, Spring Boot 3.4.5, Spring Security, JPA, Flyway, PostgreSQL / H2, OpenAPI.</p>
               </div>
             </div>
@@ -213,7 +221,7 @@ export default function DocsPage() {
         {tab === "policy" && (
           <div className="grid gap-4 md:grid-cols-2">
             <section className="saas-card space-y-2 p-5 text-xs">
-              <h3 className="text-sm font-bold">2025 Demo Policy Engine</h3>
+              <h2 className="text-sm font-bold">2025 Demo Policy Engine</h2>
               <ul className="list-disc space-y-1.5 pl-4 text-[var(--color-text-secondary)]">
                 <li>Level-specific rules (`SSC` → max `CLASS_8`). Never assumes `grade - 1`.</li>
                 <li>Extra time: `15 min / hour`, minimum `10 min` (`180m → 45m`, `30m → 10m`).</li>
@@ -221,7 +229,7 @@ export default function DocsPage() {
               </ul>
             </section>
             <section className="saas-card space-y-2 p-5 text-xs">
-              <h3 className="text-sm font-bold">Security Controls</h3>
+              <h2 className="text-sm font-bold">Security Controls</h2>
               <ul className="list-disc space-y-1.5 pl-4 text-[var(--color-text-secondary)]">
                 <li>Server-side RBAC + ownership checks (BOLA/IDOR protection).</li>
                 <li>Activity logs scoped strictly: `ADMIN` sees all; others see own only.</li>
@@ -238,6 +246,14 @@ export default function DocsPage() {
             <h2 className="text-sm font-bold text-[var(--color-text-primary)]">AI, Libraries &amp; Synthetic Data</h2>
             <p>All accounts, exam requests, SMS/OTP notices, and centre alerts in this build are synthetic demo data. Printed Bengali applications carry a draft watermark and are not official approvals.</p>
             <p>AI coding tools (Antigravity / Gemini, OpenAI Codex) assisted with scaffolding, UI polish, documentation, and tests. Matching and policy decisions are deterministic backend Java rules reviewed by humans.</p>
+            <h2 className="text-sm font-bold text-[var(--color-text-primary)]">Feature status — what is real, simulated, or prototype</h2>
+            <ul className="list-disc space-y-1.5 pl-4">
+              <li><strong>Working in UI + API:</strong> role dashboards (examinee / scribe / authority / admin), exam request create with real date-time, language and accommodations, scribe nomination, accept/withdraw with backup promotion, authority approve/reject, readiness checklist with practice confirmation, guardian consent link, zero-PII SOS link, printable Bangla draft, profile/settings, support reports, scribe availability, admin scribe roster (verify/pause), audit activity log.</li>
+              <li><strong>Simulated (labelled in UI):</strong> SMS/consent notices and centre notification are simulated messages — no real SMS or email is sent. SOS volunteer interest returns a simulated notice. All accounts and exam data are synthetic demo data.</li>
+              <li><strong>Prototype / demo only (labelled):</strong> the /features page (compatibility, counterfactual, panic shield, QR pass, certificate, voice intake, coordination chat, pacing, accommodation bundle, policy simulator, supply–demand analytics, notice reader, centre profiles) runs on synthetic in-browser data unless a section says otherwise; roadmap previews are prototypes. Chat does not message a real person; the notice reader never uploads or stores the image and does no OCR.</li>
+              <li><strong>API-only:</strong> readiness list endpoint (the UI reads the same tasks embedded in request detail); health probe.</li>
+              <li><strong>Not claimed:</strong> this build is designed towards WCAG 2.2 AA (লক্ষ্য করে বানানো) — it is not WCAG certified. AI never decides eligibility or approval.</li>
+            </ul>
             <p>Source repository: <a href="https://github.com/rabbi1067/Hackathon3.0" className="font-semibold text-[var(--color-brand-primary)] underline">github.com/rabbi1067/Hackathon3.0</a></p>
           </section>
         )}

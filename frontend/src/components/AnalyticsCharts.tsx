@@ -8,6 +8,33 @@ export interface ChartDatum {
   color?: string;
 }
 
+function ChartDataTable({ title, rows }: { title: string; rows: ChartDatum[] }) {
+  return (
+    <details className="mt-3">
+      <summary className="cursor-pointer text-xs font-semibold text-[var(--color-brand-primary)]">
+        Data table / তথ্যের টেবিল
+      </summary>
+      <table className="mt-2 w-full text-left text-xs">
+        <caption className="sr-only">{title}</caption>
+        <thead>
+          <tr className="border-b border-[var(--color-border)]">
+            <th scope="col" className="py-1 pr-3">Label</th>
+            <th scope="col" className="py-1 text-right">Value</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.label} className="border-b border-[var(--color-border)]">
+              <td className="py-1 pr-3">{r.label}</td>
+              <td className="py-1 text-right font-semibold">{r.value}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </details>
+  );
+}
+
 export function TrendAreaChart({
   title,
   subtitle,
@@ -57,7 +84,7 @@ export function TrendAreaChart({
         )}
       </div>
 
-      <svg viewBox={`0 0 ${w} ${h}`} className="mt-3 h-48 w-full overflow-visible" role="img" aria-label={title}>
+      <svg viewBox={`0 0 ${w} ${h}`} className="mt-3 h-48 w-full overflow-visible" role="group" aria-label={`${title}: ${points.map((p) => `${p.label} ${p.value}`).join(", ")}`}>
         <defs>
           <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor={color} stopOpacity="0.32" />
@@ -84,8 +111,13 @@ export function TrendAreaChart({
           <g
             key={c.label}
             className="cursor-pointer"
+            tabIndex={0}
+            role="img"
+            aria-label={`${c.label}: ${c.value}`}
             onMouseEnter={() => setHoverIdx(i)}
             onMouseLeave={() => setHoverIdx(null)}
+            onFocus={() => setHoverIdx(i)}
+            onBlur={() => setHoverIdx(null)}
           >
             <circle cx={c.x} cy={c.y} r={hoverIdx === i ? 6 : 4} fill="var(--color-surface)" stroke={color} strokeWidth="2.5" />
             <text x={c.x} y={h - 10} textAnchor="middle" fontSize="10" fill="var(--color-text-muted)">
@@ -94,6 +126,7 @@ export function TrendAreaChart({
           </g>
         ))}
       </svg>
+      <ChartDataTable title={title} rows={points} />
     </section>
   );
 }
@@ -113,7 +146,7 @@ export function StatusBarChart({ title, data }: { title: string; data: ChartDatu
   return (
     <section className="saas-card min-w-0 p-5">
       <h3 className="text-sm font-bold text-[var(--color-text-primary)]">{title}</h3>
-      <svg viewBox={`0 0 ${w} ${h}`} className="mt-3 h-48 w-full" role="img" aria-label={title}>
+      <svg viewBox={`0 0 ${w} ${h}`} className="mt-3 h-48 w-full" role="img" aria-label={`${title}: ${data.map((d) => `${d.label} ${d.value}`).join(", ")}`}>
         {[0, 0.5, 1].map((t) => {
           const gy = padTop + innerH - t * innerH;
           return <line key={t} x1={padX} y1={gy} x2={w - padX} y2={gy} stroke="var(--color-border)" strokeDasharray="3 3" />;
@@ -135,6 +168,7 @@ export function StatusBarChart({ title, data }: { title: string; data: ChartDatu
           );
         })}
       </svg>
+      <ChartDataTable title={title} rows={data} />
     </section>
   );
 }
@@ -160,7 +194,7 @@ export function DonutRingChart({
       <h3 className="text-sm font-bold text-[var(--color-text-primary)]">{title}</h3>
       <div className="mt-4 flex flex-1 flex-wrap items-center justify-center gap-6">
         <div className="relative h-40 w-40 shrink-0">
-          <svg viewBox="0 0 110 110" className="h-full w-full -rotate-90" role="img" aria-label={title}>
+          <svg viewBox="0 0 110 110" className="h-full w-full -rotate-90" role="img" aria-label={`${title}: ${segments.map((seg) => `${seg.label} ${seg.value}`).join(", ")}`}>
             <circle cx="55" cy="55" r={r} fill="none" stroke="var(--color-bg-elevated)" strokeWidth="14" />
             {segments.map((s) => {
               const frac = s.value / total;
@@ -200,6 +234,7 @@ export function DonutRingChart({
           ))}
         </ul>
       </div>
+      <ChartDataTable title={title} rows={segments} />
     </section>
   );
 }
@@ -225,7 +260,14 @@ export function HorizontalMeterList({
               <span className="text-[var(--color-text-secondary)]">{item.label}</span>
               <span className="text-[var(--color-text-primary)]">{item.value} ({pct}%)</span>
             </div>
-            <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-[var(--color-bg-elevated)]">
+            <div
+              className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-[var(--color-bg-elevated)]"
+              role="progressbar"
+              aria-label={item.label}
+              aria-valuenow={item.value}
+              aria-valuemin={0}
+              aria-valuemax={denom}
+            >
               <div
                 className="h-full rounded-full transition-all duration-300"
                 style={{
@@ -237,6 +279,7 @@ export function HorizontalMeterList({
           </div>
         );
       })}
+      <ChartDataTable title={title} rows={items} />
     </section>
   );
 }

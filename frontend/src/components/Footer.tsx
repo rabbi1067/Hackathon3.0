@@ -130,16 +130,16 @@ export function Footer() {
               {isBn ? "সিন্থেটিক DEMO DATA" : "Synthetic DEMO DATA"}
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#86d8a6]/30 bg-[#86d8a6]/10 px-2.5 py-1 text-[11px] font-semibold text-[#86d8a6]">
-              {isBn ? "WCAG 2.2 AA লক্ষ্য" : "Towards WCAG 2.2 AA"}
+              {isBn ? "WCAG 2.2 AA লক্ষ্য করে বানানো" : "Designed towards WCAG 2.2 AA"}
             </span>
           </div>
         </div>
 
         {/* Platform */}
         <div className="lg:col-span-2">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-white">
             {isBn ? "প্ল্যাটফর্ম" : "Platform"}
-          </h3>
+          </h2>
           <ul className="mt-4 space-y-2.5 text-sm">
             <li><Link href="/" className="transition hover:text-white">{isBn ? "হোম" : "Home"}</Link></li>
             <li><Link href="/examinee" className="transition hover:text-white">{isBn ? "পরীক্ষার্থী ড্যাশবোর্ড" : "Examinee Dashboard"}</Link></li>
@@ -151,9 +151,9 @@ export function Footer() {
 
         {/* Standards & Policy */}
         <div className="lg:col-span-3">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-white">
             {isBn ? "নীতিমালা ও মানদণ্ড" : "Policy & Standards"}
-          </h3>
+          </h2>
           <ul className="mt-4 space-y-2.5 text-sm">
             <li>
               <a
@@ -198,9 +198,9 @@ export function Footer() {
 
         {/* Engineering & Transparency */}
         <div className="lg:col-span-3">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-white">
             {isBn ? "ইঞ্জিনিয়ারিং ও স্বচ্ছতা" : "Engineering & Transparency"}
-          </h3>
+          </h2>
           <ul className="mt-4 space-y-2.5 text-sm">
             <li><Link href="/roadmap" className="transition hover:text-white">{isBn ? "ShomotaSetu ভবিষ্যৎ রোডম্যাপ" : "ShomotaSetu Future Roadmap"}</Link></li>
             <li>

@@ -6,7 +6,9 @@ import {
   Award, BarChart3, CheckCircle2, ClipboardList, Gauge, Mic, QrCode,
   ShieldAlert, Sparkles, Volume2, Wand2,
 } from "lucide-react";
+import Link from "next/link";
 import { useApp } from "@/shared/components/AppContext";
+import { useFocusTrap } from "@/shared/lib/useFocusTrap";
 
 /**
  * Feature showcase surfaces. Anything computed in the browser from the
@@ -126,6 +128,27 @@ export default function FeaturesPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   useEffect(() => { if (palette) paletteRef.current?.focus(); }, [palette]);
+  const paletteTrap = useFocusTrap<HTMLDivElement>(palette, () => setPalette(false));
+
+  /* Notice reader (prototype): image stays in this browser tab only —
+     never uploaded or stored; no OCR is performed. */
+  const [noticeImg, setNoticeImg] = useState<string>("");
+  const [noticeText, setNoticeText] = useState("");
+  const clearNotice = () => {
+    if (noticeImg) URL.revokeObjectURL(noticeImg);
+    setNoticeImg("");
+    setNoticeText("");
+  };
+  const readNotice = () => {
+    if (!("speechSynthesis" in window) || !noticeText.trim()) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(noticeText.trim());
+    u.lang = lang === "bn" ? "bn-BD" : "en-US";
+    window.speechSynthesis.speak(u);
+  };
+
+  /* Centre accessibility profiles (synthetic demo data) */
+  const [centreNeed, setCentreNeed] = useState<string>("all");
 
   const nav = [
     ["compatibility", t("বিষয় ও গতি ম্যাচিং", "Subject & speed matching")],
@@ -139,6 +162,8 @@ export default function FeaturesPage() {
     ["bundle", t("সহায়তা প্যাকেজ", "Accommodation bundle")],
     ["policy", t("নীতিমালা সিমুলেটর", "Policy simulator")],
     ["analytics", t("চাহিদা বিশ্লেষণ", "Supply–demand analytics")],
+    ["notice", t("নোটিশ পাঠক", "Notice reader")],
+    ["centres", t("কেন্দ্রের সুবিধা", "Centre accessibility")],
   ] as const;
 
   return (
@@ -162,7 +187,7 @@ export default function FeaturesPage() {
 
       {palette && (
         <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-24" role="dialog" aria-modal="true" aria-label={t("কমান্ড প্যালেট", "Command palette")}>
-          <div className="saas-card w-full max-w-md p-4">
+          <div ref={paletteTrap} tabIndex={-1} className="saas-card w-full max-w-md p-4">
             <input ref={paletteRef} className="input-field min-h-12" placeholder={t("খুঁজুন… (Esc চাপলে বন্ধ)", "Search… (Esc to close)")} aria-label={t("খুঁজুন", "Search")} />
             <ul className="mt-3 grid gap-1">
               {nav.map(([id, label]) => (
@@ -288,7 +313,10 @@ export default function FeaturesPage() {
           <input className="input-field min-h-12 flex-1" value={chatInput} onChange={(e) => setChatInput(e.target.value)} placeholder={t("বার্তা লিখুন", "Write a message")} aria-label={t("বার্তা", "Message")} />
           <button type="submit" className="btn-primary min-h-12 px-5">{t("পাঠান", "Send")}</button>
         </form>
-        <p className="mt-2 text-xs text-[var(--color-text-muted)]">{t("[ডেমো] আসল চ্যাট কর্তৃপক্ষের অনুমোদনের পরেই খোলে, রিপোর্ট বাটনসহ।", "[Demo] Real chat opens only after authority approval, with a report button.")}</p>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <Link href="/support" className="btn-secondary min-h-12 px-4 text-sm">{t("অভিযোগ জানান", "Report a problem")}</Link>
+          <p className="text-xs text-[var(--color-text-muted)]">{t("[ডেমো প্রোটোটাইপ] বার্তা কারো কাছে যায় না। আসল চ্যাট কর্তৃপক্ষের অনুমোদনের পরেই খুলবে।", "[Demo prototype] Messages go to nobody. Real chat opens only after authority approval.")}</p>
+        </div>
       </Section>
 
       <div className="grid gap-8 lg:grid-cols-2">
@@ -347,6 +375,92 @@ export default function FeaturesPage() {
           <p className="mt-3 text-xs text-[var(--color-text-muted)]">{t("[সিন্থেটিক ডেমো] বোর্ড গ্রহণ করলে জেলাভিত্তিক আসল চিত্র আসবে।", "[Synthetic demo] District-level reality arrives with board adoption.")}</p>
         </Section>
       </div>
+
+      <Section id="notice" icon={ClipboardList} title={t("নোটিশ পাঠক (প্রোটোটাইপ)", "Notice reader (prototype)")}>
+        <p className="text-sm text-[var(--color-text-secondary)]">
+          {t("[ডেমো] ছবি এই ব্রাউজারেই থাকে — আপলোড বা সংরক্ষণ হয় না, OCR-ও হয় না। নোটিশের লেখা নিজে লিখে/বসিয়ে শুনুন।",
+             "[Demo] The image stays in this browser — never uploaded or stored, and no OCR is performed. Type or paste the notice text to hear it read aloud.")}
+        </p>
+        <label className="mt-4 block text-xs font-semibold">
+          {t("নোটিশের ছবি (ঐচ্ছিক, শুধু দেখার জন্য)", "Notice image (optional, view only)")}
+          <input
+            type="file"
+            accept="image/*"
+            className="input-field mt-1.5 min-h-12"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (noticeImg) URL.revokeObjectURL(noticeImg);
+              setNoticeImg(file ? URL.createObjectURL(file) : "");
+            }}
+          />
+        </label>
+        {noticeImg && (
+          <img src={noticeImg} /* local object URL preview, never uploaded */ alt={t("আপনার বেছে নেওয়া নোটিশের ছবি", "Your selected notice image")} className="mt-3 max-h-64 rounded-xl border border-[var(--color-border)]" />
+        )}
+        <label className="mt-4 block text-xs font-semibold">
+          {t("নোটিশের লেখা", "Notice text")}
+          <textarea
+            className="input-field mt-1.5 min-h-24"
+            value={noticeText}
+            onChange={(e) => setNoticeText(e.target.value)}
+            placeholder={t("যেমন: আগামীকাল সকাল ১০টায় SSC গণিত পরীক্ষা…", "e.g. SSC Math exam tomorrow at 10am…")}
+          />
+        </label>
+        <div className="mt-3 flex flex-wrap gap-3">
+          <button type="button" className="btn-primary min-h-12 px-5" disabled={!noticeText.trim()} onClick={readNotice}>
+            <Volume2 className="h-4 w-4" aria-hidden="true" /> {t("শুনুন", "Read aloud")}
+          </button>
+          <button type="button" className="btn-secondary min-h-12 px-5" onClick={clearNotice}>
+            {t("সব মুছুন", "Clear all")}
+          </button>
+        </div>
+      </Section>
+
+      <Section id="centres" icon={Gauge} title={t("কেন্দ্রের সুবিধা (সিন্থেটিক ডেমো)", "Centre accessibility profiles (synthetic demo)")}>
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t("সুবিধা অনুযায়ী ছাঁকুন", "Filter by facility")}>
+          {[
+            ["all", t("সব কেন্দ্র", "All centres")],
+            ["ramp", t("র‍্যাম্প", "Ramp")],
+            ["lift", t("লিফট", "Lift")],
+            ["quiet", t("নিরিবিলি কক্ষ", "Quiet room")],
+            ["largePrint", t("বড় হরফ", "Large print")],
+          ].map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={centreNeed === k}
+              onClick={() => setCentreNeed(k)}
+              className={`${centreNeed === k ? "btn-primary" : "btn-secondary"} min-h-12 px-4 text-sm`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+          {[
+            { name: t("মিরপুর কেন্দ্র (ডেমো)", "Mirpur Centre (demo)"), ramp: true, lift: false, quiet: true, largePrint: true },
+            { name: t("উত্তরা কেন্দ্র (ডেমো)", "Uttara Centre (demo)"), ramp: true, lift: true, quiet: false, largePrint: true },
+            { name: t("ধানমন্ডি কেন্দ্র (ডেমো)", "Dhanmondi Centre (demo)"), ramp: false, lift: true, quiet: true, largePrint: false },
+          ]
+            .filter((c) => centreNeed === "all" || c[centreNeed as "ramp" | "lift" | "quiet" | "largePrint"])
+            .map((c) => (
+              <li key={c.name} className="rounded-xl border border-[var(--color-border)] p-4">
+                <strong className="text-sm">{c.name}</strong>
+                <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
+                  {[
+                    c.ramp && t("র‍্যাম্প", "Ramp"),
+                    c.lift && t("লিফট", "Lift"),
+                    c.quiet && t("নিরিবিলি কক্ষ", "Quiet room"),
+                    c.largePrint && t("বড় হরফ", "Large print"),
+                  ].filter(Boolean).join(" · ")}
+                </p>
+              </li>
+            ))}
+        </ul>
+        <p className="mt-3 text-xs text-[var(--color-text-muted)]">
+          {t("[সিন্থেটিক ডেমো] আসল কেন্দ্রের তথ্য বোর্ড যাচাইয়ের পর যোগ হবে।", "[Synthetic demo] Real centre data arrives after board verification.")}
+        </p>
+      </Section>
     </div>
   );
 }
