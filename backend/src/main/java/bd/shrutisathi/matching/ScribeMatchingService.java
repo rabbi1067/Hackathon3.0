@@ -465,7 +465,7 @@ public class ScribeMatchingService {
     }
 
     private static String normalizeArea(String raw) {
-        return raw.trim().toLowerCase(Locale.ROOT).replaceAll("[.\-]", " ").replaceAll("\\s+", " ").trim();
+        return raw.trim().toLowerCase(Locale.ROOT).replaceAll("[.\\-]", " ").replaceAll("\\s+", " ").trim();
     }
 
     private static boolean citiesCompatible(String a, String b) {

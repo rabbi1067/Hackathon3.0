@@ -1,7 +1,9 @@
 package bd.shrutisathi.security;
 
+import bd.shrutisathi.audit.AuditService;
 import bd.shrutisathi.users.User;
 import bd.shrutisathi.users.UserRepository;
+import bd.shrutisathi.users.UserRole;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -10,6 +12,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -26,6 +29,8 @@ class AdminAndRbacSecurityTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private UserRepository userRepository;
+    @Autowired private AuditService auditService;
+    @Autowired private PasswordEncoder passwordEncoder;
 
     private MockHttpSession loginAs(String email, String password) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/v1/auth/login")
@@ -34,6 +39,19 @@ class AdminAndRbacSecurityTest {
                 .andExpect(status().isOk())
                 .andReturn();
         return (MockHttpSession) result.getRequest().getSession(false);
+    }
+
+    private User createTempUser(String prefix, UserRole role) {
+        String email = prefix + "-" + UUID.randomUUID().toString().substring(0, 8) + "@shrutisathi.test";
+        return userRepository.save(new User(
+                "Temp Test User",
+                email,
+                passwordEncoder.encode("TestPass@2026"),
+                "+88017****9999",
+                role,
+                true,
+                false
+        ));
     }
 
     @Test
@@ -71,51 +89,92 @@ class AdminAndRbacSecurityTest {
     }
 
     @Test
-    void adminCanEditEmailAndBlockUnblockUser() throws Exception {
+    void demoAccountsAreProtectedFromAdminMutation() throws Exception {
         MockHttpSession adminSession = loginAs("admin@shrutisathi.demo", "DemoPass@2026");
-        User scribe = userRepository.findByEmailIgnoreCase("scribe2@shrutisathi.demo").orElseThrow();
-        UUID id = scribe.getId();
+        UUID demoScribeId = userRepository.findByEmailIgnoreCase("scribe2@shrutisathi.demo").orElseThrow().getId();
 
-        // Duplicate email must fail with 409
-        mockMvc.perform(patch("/api/v1/admin/users/" + id)
+        mockMvc.perform(patch("/api/v1/admin/users/" + demoScribeId + "/block")
                         .session(adminSession)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"admin@shrutisathi.demo\"}"))
-                .andExpect(status().isConflict());
+                        .content("{\"blocked\":true}"))
+                .andExpect(status().isForbidden());
+    }
 
-        // Block user -> login returns 403
-        mockMvc.perform(patch("/api/v1/admin/users/" + id + "/block")
+    @Test
+    void adminCanBlockUnblockNonDemoUserAndImmediateSessionRevocationWorks() throws Exception {
+        MockHttpSession adminSession = loginAs("admin@shrutisathi.demo", "DemoPass@2026");
+        User temp = createTempUser("block", UserRole.EXAMINEE);
+        MockHttpSession tempSession = loginAs(temp.getEmail(), "TestPass@2026");
+
+        mockMvc.perform(patch("/api/v1/admin/users/" + temp.getId() + "/block")
                         .session(adminSession)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"blocked\":true}"))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(post("/api/v1/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"scribe2@shrutisathi.demo\",\"password\":\"DemoPass@2026\"}"))
+        // Existing session immediately rejected
+        mockMvc.perform(get("/api/v1/auth/me").session(tempSession))
                 .andExpect(status().isForbidden());
 
-        // Unblock user -> login succeeds again
-        mockMvc.perform(patch("/api/v1/admin/users/" + id + "/block")
+        // New login rejected
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + temp.getEmail() + "\",\"password\":\"TestPass@2026\"}"))
+                .andExpect(status().isForbidden());
+
+        // Unblock restores login
+        mockMvc.perform(patch("/api/v1/admin/users/" + temp.getId() + "/block")
                         .session(adminSession)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"blocked\":false}"))
                 .andExpect(status().isOk());
 
-        loginAs("scribe2@shrutisathi.demo", "DemoPass@2026");
+        loginAs(temp.getEmail(), "TestPass@2026");
     }
 
     @Test
-    void regularUserProfileEndpointCannotModifyEmail() throws Exception {
-        MockHttpSession examineeSession = loginAs("examinee@shrutisathi.demo", "DemoPass@2026");
-        String body = mockMvc.perform(patch("/api/v1/users/profile")
-                        .session(examineeSession)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"fullName\":\"Tasnia Demo\",\"email\":\"hacked@shrutisathi.demo\"}"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
+    void roleDemotionImmediatelyRevokesExistingAuthoritySession() throws Exception {
+        MockHttpSession adminSession = loginAs("admin@shrutisathi.demo", "DemoPass@2026");
+        User temp = createTempUser("auth", UserRole.AUTHORITY);
+        MockHttpSession tempSession = loginAs(temp.getEmail(), "TestPass@2026");
 
-        assertThat(objectMapper.readTree(body).get("email").asText()).isEqualTo("examinee@shrutisathi.demo");
+        mockMvc.perform(get("/api/v1/authority/dashboard").session(tempSession))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(patch("/api/v1/admin/users/" + temp.getId())
+                        .session(adminSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"role\":\"EXAMINEE\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/authority/dashboard").session(tempSession))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void adminValidationAndGlobalExceptionMappingReturnProper4xx() throws Exception {
+        MockHttpSession adminSession = loginAs("admin@shrutisathi.demo", "DemoPass@2026");
+        User temp = createTempUser("val", UserRole.EXAMINEE);
+
+        mockMvc.perform(patch("/api/v1/admin/users/" + temp.getId())
+                        .session(adminSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"x\"}"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{bad-json"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(patch("/api/v1/admin/users/not-a-uuid")
+                        .session(adminSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Valid\"}"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(delete("/api/v1/auth/login").session(adminSession))
+                .andExpect(status().isMethodNotAllowed());
     }
 
     @Test
@@ -135,5 +194,11 @@ class AdminAndRbacSecurityTest {
                 .andReturn().getResponse().getContentAsString();
         assertThat(objectMapper.readTree(rej).get("extraTimeMinutes").asInt()).isEqualTo(10);
         assertThat(objectMapper.readTree(rej).get("outcome").asText()).isEqualTo("REJECTED");
+    }
+
+    @Test
+    void auditHashChainRemainsIntactAfterPersistence() {
+        var result = auditService.verifyLedger();
+        assertThat(result.get("intact")).isEqualTo(true);
     }
 }

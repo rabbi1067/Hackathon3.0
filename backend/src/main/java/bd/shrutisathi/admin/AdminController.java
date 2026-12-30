@@ -88,7 +88,7 @@ public class AdminController {
 
     @PatchMapping("/users/{id}")
     @Transactional
-    public Map<String, Object> updateUser(@PathVariable UUID id, @RequestBody UpdateUserDto dto, HttpServletRequest request) {
+    public Map<String, Object> updateUser(@PathVariable UUID id, @Valid @RequestBody UpdateUserDto dto, HttpServletRequest request) {
         User admin = CurrentUserResolver.require(userRepository);
         User target = userRepository.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User not found."));

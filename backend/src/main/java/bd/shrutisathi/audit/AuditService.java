@@ -36,7 +36,8 @@ public class AuditService {
                     ipAddress != null && !ipAddress.isBlank() ? ipAddress : "unknown");
             log.setPrevHash(prev);
             log.setCurrHash(sha256(prev + "|" + log.getActorEmail() + "|" + action + "|"
-                    + resourceType + "|" + resourceId + "|" + detailsRedacted + "|" + log.getCreatedAt()));
+                    + resourceType + "|" + resourceId + "|" + detailsRedacted + "|"
+                    + (log.getCreatedAt() != null ? log.getCreatedAt().toEpochMilli() : 0L)));
             auditLogRepository.save(log);
         }
     }
@@ -52,7 +53,7 @@ public class AuditService {
             }
             String recomputed = sha256(log.getPrevHash() + "|" + log.getActorEmail() + "|" + log.getAction()
                     + "|" + log.getResourceType() + "|" + log.getResourceId() + "|" + log.getDetailsRedacted()
-                    + "|" + log.getCreatedAt());
+                    + "|" + (log.getCreatedAt() != null ? log.getCreatedAt().toEpochMilli() : 0L));
             if (!recomputed.equals(log.getCurrHash())) {
                 return Map.of("intact", false, "checked", all.size(), "brokenAt", String.valueOf(log.getId()));
             }
