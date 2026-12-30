@@ -29,6 +29,7 @@ import { DashboardSkeleton } from "@/components/Skeleton";
 import { DonutRingChart, HorizontalMeterList, StatusBarChart, TrendAreaChart } from "@/components/AnalyticsCharts";
 import { apiRequest, ApiClientError } from "@/shared/lib/api";
 import { useFocusTrap } from "@/shared/lib/useFocusTrap";
+import { RoleFeatureGrid, RoleHero } from "@/components/RoleHome";
 
 interface AuditEntry {
   id: string;
@@ -37,7 +38,6 @@ interface AuditEntry {
   resourceType: string;
   resourceId?: string;
   details: string;
-  ipAddress?: string;
   createdAt: string;
 }
 
@@ -61,6 +61,7 @@ interface AuthorityDashboardDto {
       scribeName: string;
       status: string;
       safeguardingCleared: boolean;
+      safeguardingRequired?: boolean;
       authorityDecision: string;
       authorityReason: string;
     }>;
@@ -101,12 +102,6 @@ function logResourceLabel(resourceType: string): string {
   return resourceType || "System";
 }
 
-function shortIp(ip?: string): string {
-  if (!ip) return "internal";
-  if (ip === "0:0:0:0:0:0:0:1" || ip === "::1") return "localhost";
-  return ip;
-}
-
 function shortActionLabel(action: string): string {
   const map: Record<string, string> = {
     LOGIN_SUCCESS: "Login",
@@ -144,6 +139,10 @@ function AuthorityContent() {
   const [logs, setLogs] = useState<AuditEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [blindMode, setBlindMode] = useState(false);
+  // Admin-only: simulated guardian SMS (demo) links, keyed by match id.
+  // Examinees/scribes never receive or see these.
+  const [consentSms, setConsentSms] = useState<Record<string, { consentUrl?: string; simulatedSmsNotice?: string }>>({});
+  const [sosInterests, setSosInterests] = useState<Array<Record<string, unknown>> | null>(null);
 
   const [logQuery, setLogQuery] = useState("");
   const [logFilter, setLogFilter] = useState<"ALL" | "ADMIN" | "AUTH" | "REQUEST" | "DESTRUCTIVE">("ALL");
@@ -180,6 +179,12 @@ function AuthorityContent() {
         ]);
         setUsers(uList);
         setLogs(aLogs);
+        try {
+          const interests = await apiRequest<Array<Record<string, unknown>>>("/api/v1/admin/sos-volunteer-interests");
+          setSosInterests(Array.isArray(interests) ? interests : []);
+        } catch {
+          setSosInterests([]);
+        }
       }
     } catch (e) {
       pushToast(e instanceof ApiClientError ? e.message : "Authority access required.", "error");
@@ -205,6 +210,41 @@ function AuthorityContent() {
       await load();
     } catch (e) {
       pushToast(e instanceof ApiClientError ? e.message : "Decision failed", "error");
+    }
+  };
+
+  const sendSimulatedGuardianSms = async (matchId: string) => {
+    type ConsentRes = {
+      consentUrl?: string;
+      url?: string;
+      link?: string;
+      simulatedSmsNotice?: string;
+      notice?: string;
+      message?: string;
+      label?: string;
+    };
+    try {
+      let res: ConsentRes;
+      try {
+        res = await apiRequest<ConsentRes>(
+          `/api/v1/admin/guardian-consents/${matchId}/simulated-sms-link`,
+          { method: "POST" },
+        );
+      } catch (e) {
+        if (e instanceof ApiClientError && e.status === 404) {
+          res = await apiRequest<ConsentRes>(`/api/v1/matches/${matchId}/consent-link`, { method: "POST" });
+        } else throw e;
+      }
+      setConsentSms((prev) => ({
+        ...prev,
+        [matchId]: {
+          consentUrl: res.consentUrl ?? res.url ?? res.link,
+          simulatedSmsNotice: res.simulatedSmsNotice ?? res.notice ?? res.message ?? res.label,
+        },
+      }));
+      pushToast("Simulated guardian SMS (demo) created. No real SMS was sent.", "info");
+    } catch (e) {
+      pushToast(e instanceof ApiClientError ? e.message : "Could not create simulated guardian SMS (demo)", "error");
     }
   };
 
@@ -312,6 +352,7 @@ function AuthorityContent() {
     users: { bn: "ইউজার", en: "Users" },
     requests: { bn: "রিকোয়েস্ট", en: "Requests" },
     activity: { bn: "অ্যাক্টিভিটি লগ", en: "Activity Log" },
+    sos: { bn: "SOS আগ্রহ", en: "SOS Interests" },
   };
   const currentTitle = titles[view] ?? titles.overview;
 
@@ -426,14 +467,14 @@ function AuthorityContent() {
     if (logActor !== "ALL" && l.actorEmail !== logActor) return false;
     if (logFilter !== "ALL" && logCategory(l.action) !== logFilter) return false;
     const q = logQuery.trim().toLowerCase();
-    return !q || l.action.toLowerCase().includes(q) || l.actorEmail.toLowerCase().includes(q) || l.details.toLowerCase().includes(q) || (l.ipAddress ?? "").toLowerCase().includes(q);
+    return !q || l.action.toLowerCase().includes(q) || l.actorEmail.toLowerCase().includes(q) || l.details.toLowerCase().includes(q);
   });
 
   const exportLogsCsv = () => {
     const rows = [
-      ["Time", "Actor", "Action", "ResourceType", "Details", "IPAddress"].join(","),
+      ["Time", "Actor", "Action", "ResourceType", "Details"].join(","),
       ...filteredLogs.map((l) =>
-        [new Date(l.createdAt).toISOString(), l.actorEmail, l.action, l.resourceType, l.details, l.ipAddress ?? "internal"]
+        [new Date(l.createdAt).toISOString(), l.actorEmail, l.action, l.resourceType, l.details]
           .map((v) => `"${String(v).replace(/"/g, '""')}"`)
           .join(","),
       ),
@@ -454,6 +495,23 @@ function AuthorityContent() {
     <DashboardShell title={isBn ? currentTitle.bn : currentTitle.en}>
       {data && (
         <div className="space-y-6">
+          {view === "overview" && user && (
+            <>
+              <RoleHero
+                isBn={isBn}
+                name={user.fullName}
+                role={isAdmin ? "ADMIN" : "AUTHORITY"}
+                subtitleBn={isAdmin ? "ইউজার, আবেদন, রিভিউ ও অডিট — সব এক জায়গায়।" : "রিভিউ, সিদ্ধান্ত ও কেন্দ্রে জানানো — সব এক জায়গায়।"}
+                subtitleEn={isAdmin ? "Users, requests, reviews and audit — all in one place." : "Reviews, decisions and centre notices — all in one place."}
+                actions={
+                  <Link href="/authority?view=review" className="btn-primary px-4 py-2 text-xs">
+                    {isBn ? "রিভিউ খুলুন" : "Open reviews"}
+                  </Link>
+                }
+              />
+              <RoleFeatureGrid isBn={isBn} role={isAdmin ? "ADMIN" : "AUTHORITY"} />
+            </>
+          )}
           {/* Action Banner on Overview */}
           {view === "overview" && data.summary.pendingReview > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] px-5 py-3">
@@ -604,7 +662,7 @@ function AuthorityContent() {
                               {shortActionLabel(l.action)}
                             </span>
                             <span className="shrink-0 font-mono text-[10px] text-[var(--color-text-muted)]">
-                              {shortIp(l.ipAddress)}
+                              {new Date(l.createdAt).toLocaleDateString(isBn ? "bn-BD" : "en-GB")}
                             </span>
                           </div>
                           <div className="mt-1 truncate text-xs text-[var(--color-text-secondary)]">{l.actorEmail}</div>
@@ -765,6 +823,11 @@ function AuthorityContent() {
                               <button type="button" onClick={() => openDecisionModal(m, r, "REJECTED")} aria-label={isBn ? "প্রত্যাখ্যান" : "Reject"} className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-danger)]">
                                 <XCircle className="h-3.5 w-3.5" />
                               </button>
+                              {isAdmin && m.safeguardingRequired && !m.safeguardingCleared && (
+                                <button type="button" onClick={() => void sendSimulatedGuardianSms(m.id)} className="btn-secondary px-2.5 py-1 text-[11px]">
+                                  {isBn ? "সিমুলেটেড অভিভাবক SMS (ডেমো)" : "Simulated guardian SMS (demo)"}
+                                </button>
+                              )}
                               <button type="button" onClick={() => void notifyCentre(r.id)} title={r.centreNotified ? (isBn ? "জানানো হয়েছে" : "Notified") : isBn ? "কেন্দ্রে জানান" : "Notify centre"} aria-label={r.centreNotified ? (isBn ? "কেন্দ্রে জানানো হয়েছে" : "Centre notified") : isBn ? "কেন্দ্রে জানান" : "Notify centre"} className="btn-secondary px-2 py-1 text-[11px]">
                                 <Bell className="h-3.5 w-3.5" />
                               </button>
@@ -776,6 +839,22 @@ function AuthorityContent() {
                   </tbody>
                 </table>
               </div>
+            </div>
+          )}
+
+          {isAdmin && Object.keys(consentSms).length > 0 && view === "review" && (
+            <div className="saas-card space-y-2 p-4 text-xs">
+              <p className="font-bold">{isBn ? "সিমুলেটেড অভিভাবক SMS (ডেমো) — শুধু অ্যাডমিন" : "Simulated guardian SMS (demo) — admin only"}</p>
+              {Object.entries(consentSms).map(([matchId, res]) => (
+                <p key={matchId} className="text-[var(--color-text-secondary)]">
+                  {res.simulatedSmsNotice ?? (isBn ? "সিমুলেটেড বার্তা তৈরি হয়েছে; আসল SMS পাঠানো হয়নি।" : "Simulated message created; no real SMS was sent.")}{" "}
+                  {res.consentUrl && (
+                    <Link href={res.consentUrl.replace(/^https?:\/\/[^/]+/, "")} className="font-bold text-[var(--color-brand-primary)] underline">
+                      {isBn ? "সম্মতির পেজ খুলুন (ডেমো)" : "Open consent page (demo)"}
+                    </Link>
+                  )}
+                </p>
+              ))}
             </div>
           )}
 
@@ -831,12 +910,17 @@ function AuthorityContent() {
                           </span>
                         </td>
                         <td className="px-4 py-3 text-right">
-                          <button type="button" onClick={() => setEditingUser({ ...u })} title="Edit user" className="btn-secondary mr-1.5 px-2.5 py-1 text-xs">
+                          {u.demoAccount && (
+                            <span className="status-badge status-warning mr-1.5 text-[9px]" title={isBn ? "ডেমো অ্যাকাউন্ট সুরক্ষিত" : "Demo account protected"}>
+                              {isBn ? "ডেমো সুরক্ষিত" : "Demo protected"}
+                            </span>
+                          )}
+                          <button type="button" disabled={u.demoAccount} onClick={() => setEditingUser({ ...u })} title={u.demoAccount ? "Demo account protected" : "Edit user"} className="btn-secondary mr-1.5 px-2.5 py-1 text-xs disabled:opacity-40">
                             <Edit3 className="h-3.5 w-3.5" />
                           </button>
                           <button
                             type="button"
-                            disabled={u.id === user.id}
+                            disabled={u.id === user.id || u.demoAccount}
                             onClick={() => void toggleBlock(u)}
                             title={u.blocked ? "Unblock user" : "Block user"}
                             className="btn-secondary mr-1.5 px-2.5 py-1 text-xs text-[var(--color-warning)] disabled:opacity-40"
@@ -845,7 +929,7 @@ function AuthorityContent() {
                           </button>
                           <button
                             type="button"
-                            disabled={u.id === user.id}
+                            disabled={u.id === user.id || u.demoAccount}
                             onClick={() => void deleteUser(u.id, u.email)}
                             title="Delete user"
                             className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--color-danger)] disabled:opacity-40"
@@ -900,7 +984,7 @@ function AuthorityContent() {
                   </thead>
                   <tbody className="divide-y divide-[var(--color-border)]">
                     {filteredRequests.length === 0 ? (
-                      <tr><td colSpan={6} className="px-4 py-10 text-center text-sm text-[var(--color-text-muted)]">No matching requests.</td></tr>
+                      <tr><td colSpan={5} className="px-4 py-10 text-center text-sm text-[var(--color-text-muted)]">No matching requests.</td></tr>
                     ) : (
                       filteredRequests.map((r) => (
                         <tr key={r.id} className="hover:bg-[var(--color-surface-hover)]">
@@ -936,6 +1020,38 @@ function AuthorityContent() {
                 </table>
               </div>
             </div>
+          )}
+
+          {/* VIEW: SOS VOLUNTEER INTERESTS (admin, synthetic demo data) */}
+          {view === "sos" && isAdmin && (
+            <section className="space-y-3">
+              <p className="text-xs text-[var(--color-text-muted)]">
+                {isBn
+                  ? "সিন্থেটিক ডেমো আগ্রহ — আসল SMS/বার্তা পাঠানো হয়নি, প্রতিস্থাপনের নিশ্চয়তা নেই।"
+                  : "Synthetic demo interests — no real message was sent and no replacement is guaranteed."}
+              </p>
+              {(sosInterests ?? []).length === 0 ? (
+                <div className="saas-card p-10 text-center text-sm text-[var(--color-text-muted)]">
+                  {isBn ? "এখনো কোনো SOS আগ্রহ জমা পড়েনি।" : "No SOS volunteer interests yet."}
+                </div>
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {(sosInterests ?? []).map((item, i) => (
+                    <div key={String(item.interestId ?? item.id ?? i)} className="saas-card space-y-1 p-4 text-xs">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-bold">{String(item.fullName ?? item.name ?? (isBn ? "স্বেচ্ছাসেবক" : "Volunteer"))}</span>
+                        <span className="status-badge status-warning text-[9px]">{isBn ? "সিন্থেটিক ডেমো" : "Synthetic demo"}</span>
+                      </div>
+                      {item.status != null && <p>{isBn ? "অবস্থা" : "Status"}: {String(item.status)}</p>}
+                      {item.gradeLevel != null && <p>{isBn ? "শ্রেণি" : "Class"}: {String(item.gradeLevel)}</p>}
+                      {item.institution != null && <p>{String(item.institution)}</p>}
+                      {item.examLevel != null && <p>{String(item.examLevel)}{item.locationArea != null ? ` • ${String(item.locationArea)}` : ""}</p>}
+                      {item.createdAt != null && <p className="text-[var(--color-text-muted)]">{new Date(String(item.createdAt)).toLocaleString(isBn ? "bn-BD" : "en-GB")}</p>}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
           )}
 
           {/* VIEW: MODERN ACTIVITY LOG */}
@@ -981,7 +1097,7 @@ function AuthorityContent() {
                     <input
                       value={logQuery}
                       onChange={(e) => setLogQuery(e.target.value)}
-                      placeholder="Search action, user, details, or IP..."
+                      placeholder="Search action, user, or details..."
                       className="input-field pl-10 text-sm"
                     />
                   </div>
@@ -1005,7 +1121,7 @@ function AuthorityContent() {
               {/* Quick Search Tags */}
               <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                 <span className="font-semibold text-[var(--color-text-muted)]">Tags:</span>
-                {["LOGIN", "BLOCKED", "UNBLOCKED", "UPDATED", "DELETED", "DECISION", "0:0:0:0:0:0:0:1"].map((tag) => (
+                {["LOGIN", "BLOCKED", "UNBLOCKED", "UPDATED", "DELETED", "DECISION"].map((tag) => (
                   <button
                     key={tag}
                     type="button"
@@ -1016,7 +1132,7 @@ function AuthorityContent() {
                         : "border-[var(--color-border)] bg-[var(--color-bg-elevated)] text-[var(--color-text-secondary)] hover:border-[var(--color-brand-primary)]"
                     }`}
                   >
-                    #{tag === "0:0:0:0:0:0:0:1" ? "localhost" : tag.toLowerCase()}
+                    #{tag.toLowerCase()}
                   </button>
                 ))}
               </div>
@@ -1065,7 +1181,6 @@ function AuthorityContent() {
                       <th className="px-4 py-3">User</th>
                       <th className="px-4 py-3">Action</th>
                       <th className="px-4 py-3">Target / Details</th>
-                      <th className="px-4 py-3">IP Address</th>
                       <th className="px-4 py-3 text-right">Open</th>
                     </tr>
                   </thead>
@@ -1117,9 +1232,6 @@ function AuthorityContent() {
                             </td>
                             <td className="max-w-[280px] px-4 py-3.5 text-[var(--color-text-secondary)]">
                               <span className="line-clamp-2">{l.details}</span>
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-3.5 font-mono text-[11px] text-[var(--color-text-secondary)]">
-                              {shortIp(l.ipAddress)}
                             </td>
                             <td className="whitespace-nowrap px-4 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
                               <Link href={target.href} className="btn-secondary inline-flex items-center gap-1 px-2.5 py-1 text-[11px]">
@@ -1230,6 +1342,9 @@ function AuthorityContent() {
             <label className="block text-xs font-semibold">
               Status
               <select value={editingReq.status} onChange={(e) => setEditingReq({ ...editingReq, status: e.target.value })} className="input-field mt-1">
+                {!["SUBMITTED", "MATCHING", "AUTHORITY_REVIEW", "APPROVED", "REJECTED"].includes(editingReq.status) && (
+                  <option value={editingReq.status}>{editingReq.status}</option>
+                )}
                 <option value="SUBMITTED">SUBMITTED</option>
                 <option value="MATCHING">MATCHING</option>
                 <option value="AUTHORITY_REVIEW">AUTHORITY_REVIEW</option>

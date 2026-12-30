@@ -19,6 +19,7 @@ import { useApp } from "@/shared/components/AppContext";
 import { useToast } from "@/components/ToastProvider";
 import { DashboardShell } from "@/components/DashboardShell";
 import { DashboardSkeleton } from "@/components/Skeleton";
+import { RoleFeatureGrid, RoleHero } from "@/components/RoleHome";
 import { apiRequest, ApiClientError } from "@/shared/lib/api";
 
 interface ScribeMatchDto {
@@ -45,6 +46,10 @@ interface ReadinessTaskDto {
   dueAt: string;
   status: string;
   evidenceNote: string;
+  // Optional fields the backend may add; rendered only when present.
+  deadlineAt?: string;
+  late?: boolean;
+  evidenceStatus?: string;
 }
 
 interface ExamRequestDto {
@@ -66,6 +71,12 @@ interface ExamRequestDto {
   policyReasonBn: string;
   policyReasonEn: string;
   centreNotified: boolean;
+  // Optional fields the backend may add; rendered only when present.
+  lateRequest?: boolean;
+  lateRequestWarning?: string;
+  lateRequestWarningBn?: string;
+  lateRequestWarningEn?: string;
+  disabilityEvidenceStatus?: string;
   matches?: ScribeMatchDto[];
   readiness?: ReadinessTaskDto[];
 }
@@ -97,16 +108,21 @@ export default function ExamineePortalPage() {
   const isBn = lang === "bn";
 
   const [tab, setTab] = useState<TabKey>("overview");
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    if (t === "scribes" || t === "checklist" || t === "overview") setTab(t);
+  }, []);
   const [requests, setRequests] = useState<ExamRequestDto[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<ExamRequestDto | null>(null);
   const [candidates, setCandidates] = useState<CandidateDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [sosResult, setSosResult] = useState<{ sosUrl: string; publicSummary: string } | null>(null);
-  const [consentResult, setConsentResult] = useState<{ consentUrl: string; simulatedSmsNotice: string } | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [scribeQuery, setScribeQuery] = useState("");
   const [scribeFilter, setScribeFilter] = useState<"ALL" | "ELIGIBLE" | "INELIGIBLE" | "ASSIGNED">("ALL");
+  const [evidenceType, setEvidenceType] = useState("DISABILITY_CERTIFICATE");
+  const [evidenceBusy, setEvidenceBusy] = useState(false);
 
   const [form, setForm] = useState({
     examStartsAt: (() => {
@@ -258,16 +274,20 @@ export default function ExamineePortalPage() {
     }
   };
 
-  const handleConsentLink = async (matchId: string) => {
+  const submitEvidence = async () => {
+    if (!selectedId) return;
+    setEvidenceBusy(true);
     try {
-      const res = await apiRequest<{ consentUrl: string; simulatedSmsNotice: string }>(
-        `/api/v1/matches/${matchId}/consent-link`,
-        { method: "POST" }
-      );
-      setConsentResult(res);
-      pushToast("Simulated consent link created.", "info");
+      await apiRequest(`/api/v1/examination-requests/${selectedId}/readiness/disability-evidence`, {
+        method: "POST",
+        body: JSON.stringify({ evidenceType }),
+      });
+      pushToast(isBn ? "প্রমাণপত্রের ধরন জমা হয়েছে।" : "Evidence type submitted.", "success");
+      await loadDetail(selectedId);
     } catch (e) {
-      pushToast(e instanceof ApiClientError ? e.message : "Could not create consent link", "error");
+      pushToast(e instanceof ApiClientError ? e.message : "Evidence submission failed", "error");
+    } finally {
+      setEvidenceBusy(false);
     }
   };
 
@@ -311,6 +331,14 @@ export default function ExamineePortalPage() {
           : undefined
       }
     >
+      <div className="space-y-6">
+      <RoleHero
+        isBn={isBn}
+        name={user.fullName}
+        role="EXAMINEE"
+        subtitleBn="আবেদন, শ্রুতিলিপিকার ও প্রস্তুতি — সব এক জায়গায়।"
+        subtitleEn="Your request, scribes and readiness — all in one place."
+      />
       {/* Calm Control Bar: Request Selector + New Request */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
@@ -321,7 +349,6 @@ export default function ExamineePortalPage() {
               onChange={(e) => {
                 setSelectedId(e.target.value);
                 setSosResult(null);
-                setConsentResult(null);
               }}
               className="input-field max-w-xs py-2 text-sm font-medium"
             >
@@ -574,9 +601,11 @@ export default function ExamineePortalPage() {
                         </div>
                         <div className="flex flex-wrap gap-2">
                           {m.safeguardingRequired && !m.safeguardingCleared && m.status !== "WITHDRAWN" && (
-                            <button type="button" onClick={() => void handleConsentLink(m.id)} className="btn-secondary px-3 py-1.5 text-xs">
-                              Consent Link
-                            </button>
+                            <span className="text-xs text-[var(--color-text-muted)]">
+                              {isBn
+                                ? "অভিভাবকের সম্মতি বাকি — অ্যাডমিন সিমুলেটেড SMS (ডেমো) পাঠাবেন; লিংক এখানে দেখানো হয় না।"
+                                : "Guardian consent pending — an admin sends the simulated SMS (demo); the link is not shown here."}
+                            </span>
                           )}
                           {m.status !== "WITHDRAWN" && m.status !== "REJECTED" && (
                             <button
@@ -593,14 +622,6 @@ export default function ExamineePortalPage() {
                   </div>
                 )}
 
-                {consentResult && (
-                  <div className="saas-card p-4 text-xs">
-                    <span className="text-[var(--color-text-secondary)]">{consentResult.simulatedSmsNotice} </span>
-                    <Link href={consentResult.consentUrl.replace(/^https?:\/\/[^/]+/, "")} className="font-bold text-[var(--color-brand-primary)] underline">
-                      Open Consent →
-                    </Link>
-                  </div>
-                )}
               </section>
             </div>
           )}
@@ -716,6 +737,30 @@ export default function ExamineePortalPage() {
                   ? "প্রতিটি ধাপ সংশ্লিষ্ট কাজ শেষ হলেই নিজে থেকে সম্পন্ন হয়। অনুশীলনী বৈঠক এখান থেকে নিশ্চিত করা যায়।"
                   : "Each step completes automatically when its real action happens. The practice meeting can be confirmed here."}
               </p>
+              <div className="saas-card space-y-1.5 p-4 text-xs text-[var(--color-text-secondary)]">
+                <p>
+                  {isBn
+                    ? "সময়সীমা: আবেদন এবং প্রাইমারি ও ব্যাকআপ শ্রুতিলেখক নির্বাচন পরীক্ষার অন্তত ৭ দিন আগে শেষ করার লক্ষ্য; প্রতিটি ধাপের শেষ তারিখ নিচে দেখানো হয়েছে।"
+                    : "Deadlines: the request and primary + backup scribe nomination target at least 7 days before the exam; each step's due date is shown below."}
+                </p>
+                {(detail.lateRequest ||
+                  new Date(detail.examStartsAt).getTime() - Date.now() < 7 * 24 * 60 * 60 * 1000 ||
+                  (detail.readiness ?? []).some((t) => t.late || t.status === "OVERDUE")) && (
+                  <p role="alert" className="font-semibold text-[var(--color-warning)]">
+                    {(isBn ? detail.lateRequestWarningBn : detail.lateRequestWarningEn) ??
+                      detail.lateRequestWarning ??
+                      (isBn
+                        ? "সতর্কতা: এটি দেরিতে করা আবেদন হতে পারে (পরীক্ষার ৭ দিনের কম বাকি) — কিছু ধাপের সময় পেরিয়ে যেতে পারে, কর্তৃপক্ষের সিদ্ধান্ত লাগতে পারে।"
+                        : "Warning: this may be a late request (less than 7 days before the exam) — some steps may already be overdue and authority review may be needed.")}
+                  </p>
+                )}
+                {detail.disabilityEvidenceStatus && (
+                  <p>
+                    {isBn ? "প্রতিবন্ধকতার প্রমাণপত্রের অবস্থা: " : "Disability evidence status: "}
+                    <span className="font-semibold">{detail.disabilityEvidenceStatus}</span>
+                  </p>
+                )}
+              </div>
               <div className="saas-card divide-y divide-[var(--color-border)]">
                 {(detail.readiness ?? []).map((t) => {
                   const done = t.status === "COMPLETED";
@@ -730,7 +775,8 @@ export default function ExamineePortalPage() {
                         <div className="text-sm font-semibold">{isBn ? t.titleBn : t.titleEn}</div>
                         <div className="text-xs text-[var(--color-text-muted)]">
                           {t.ownerRole}
-                          {t.dueAt ? ` • ${isBn ? "শেষ সময়" : "Due"} ${new Date(t.dueAt).toLocaleDateString(isBn ? "bn-BD" : "en-GB")}` : ""}
+                          {(t.deadlineAt ?? t.dueAt) ? ` • ${isBn ? "শেষ সময়" : "Due"} ${new Date(t.deadlineAt ?? t.dueAt).toLocaleDateString(isBn ? "bn-BD" : "en-GB")}` : ""}
+                          {t.evidenceStatus ? ` • ${isBn ? "প্রমাণপত্র" : "Evidence"}: ${t.evidenceStatus}` : ""}
                           {t.evidenceNote ? ` • ${t.evidenceNote}` : ""}
                         </div>
                       </div>
@@ -752,9 +798,23 @@ export default function ExamineePortalPage() {
                           </button>
                         )}
                         {!done && t.taskKey === "GUARDIAN_CONSENT" && (
-                          <button type="button" onClick={() => setTab("overview")} className="btn-secondary px-3 py-1.5 text-xs">
-                            {isBn ? "সম্মতির লিংক দেখুন" : "See consent link"}
-                          </button>
+                          <span className="text-xs text-[var(--color-text-muted)]">
+                            {isBn ? "অ্যাডমিন সিমুলেটেড SMS (ডেমো) পাঠাবেন" : "Admin sends simulated SMS (demo)"}
+                          </span>
+                        )}
+                        {!done && t.taskKey === "DISABILITY_EVIDENCE" && (
+                          <span className="flex flex-wrap items-center gap-1.5">
+                            <label className="sr-only" htmlFor="evidence-type">{isBn ? "প্রমাণপত্রের ধরন" : "Evidence type"}</label>
+                            <select id="evidence-type" value={evidenceType} onChange={(e) => setEvidenceType(e.target.value)} className="input-field w-auto py-1.5 text-xs">
+                              <option value="DISABILITY_CERTIFICATE">{isBn ? "প্রতিবন্ধকতার সনদ" : "Disability certificate"}</option>
+                              <option value="MEDICAL_CERTIFICATE">{isBn ? "চিকিৎসা সনদ" : "Medical certificate"}</option>
+                              <option value="SCHOOL_LETTER">{isBn ? "প্রতিষ্ঠানের চিঠি" : "Institution letter"}</option>
+                              <option value="OTHER">{isBn ? "অন্যান্য" : "Other"}</option>
+                            </select>
+                            <button type="button" disabled={evidenceBusy} onClick={() => void submitEvidence()} className="btn-primary px-3 py-1.5 text-xs disabled:opacity-50">
+                              {evidenceBusy ? "…" : isBn ? "জমা দিন" : "Submit"}
+                            </button>
+                          </span>
                         )}
                         {!done && t.taskKey === "APPLICATION_DRAFT" && (
                           <Link href={`/print/${detail.id}`} className="btn-secondary px-3 py-1.5 text-xs">
@@ -781,6 +841,9 @@ export default function ExamineePortalPage() {
           )}
         </div>
       )}
+
+      <RoleFeatureGrid isBn={isBn} role="EXAMINEE" />
+      </div>
     </DashboardShell>
   );
 }

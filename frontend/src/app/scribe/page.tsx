@@ -7,6 +7,7 @@ import { useApp } from "@/shared/components/AppContext";
 import { useToast } from "@/components/ToastProvider";
 import { DashboardShell } from "@/components/DashboardShell";
 import { DashboardSkeleton } from "@/components/Skeleton";
+import { RoleFeatureGrid, RoleHero, StatCards } from "@/components/RoleHome";
 import { apiRequest, ApiClientError } from "@/shared/lib/api";
 
 interface ScribeDashboardDto {
@@ -98,6 +99,28 @@ export default function ScribePortalPage() {
       title={isBn ? "শ্রুতিলিপিকার ড্যাশবোর্ড" : "Scribe Dashboard"}
       subtitle={isBn ? "আমন্ত্রণ গ্রহণ/প্রত্যাহার ও সেফগার্ডিং অবস্থা" : "Invitations, conflict checks & safeguarding status"}
     >
+      <div className="space-y-6">
+      <RoleHero
+        isBn={isBn}
+        name={user.fullName}
+        role="SCRIBE"
+        subtitleBn="আমন্ত্রণ গ্রহণ করুন, সময়সূচি জানান, পরীক্ষার দিন প্রস্তুত থাকুন।"
+        subtitleEn="Accept invitations, set availability, be ready on exam day."
+        actions={
+          <Link href="/support" className="btn-primary px-4 py-2 text-xs">
+            {isBn ? "সময়সূচি ঠিক করুন" : "Set availability"}
+          </Link>
+        }
+      />
+      <StatCards
+        isBn={isBn}
+        stats={[
+          { labelBn: "মোট আমন্ত্রণ", labelEn: "Invitations", value: String((data?.assignments ?? []).length) },
+          { labelBn: "অপেক্ষমাণ", labelEn: "Pending", value: String((data?.assignments ?? []).filter((a) => a.status === "NOMINATED").length) },
+          { labelBn: "গৃহীত", labelEn: "Accepted", value: String((data?.assignments ?? []).filter((a) => a.status === "ACCEPTED" || a.status === "APPROVED").length) },
+          { labelBn: "সম্পন্ন পরীক্ষা", labelEn: "Completed exams", value: data?.profile ? String(data.profile.completedExams) : "—", hintBn: data?.profile ? `যাচাই: ${data.profile.verificationStatus}` : undefined, hintEn: data?.profile ? `Verification: ${data.profile.verificationStatus}` : undefined },
+        ]}
+      />
       {user.role !== "SCRIBE" && user.role !== "ADMIN" && (
         <div className="saas-card flex flex-wrap items-center justify-between gap-3 border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] p-4 text-sm">
           <span>{isBn ? "এটি শ্রুতিলিপিকারদের ড্যাশবোর্ড। আপনার নিজের ড্যাশবোর্ড আলাদা।" : "This is the scribe dashboard. Your own dashboard is separate."}</span>
@@ -140,7 +163,7 @@ export default function ScribePortalPage() {
         </section>
       )}
 
-      <section className="space-y-4">
+      <section id="invitations" className="scroll-mt-24 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="flex items-center gap-2 text-base font-bold">
             <Users className="h-4 w-4 text-[var(--color-brand-primary)]" />
@@ -226,6 +249,9 @@ export default function ScribePortalPage() {
           </div>
         )}
       </section>
+
+      <RoleFeatureGrid isBn={isBn} role="SCRIBE" />
+      </div>
     </DashboardShell>
   );
 }

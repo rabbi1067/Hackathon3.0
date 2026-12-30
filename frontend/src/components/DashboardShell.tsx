@@ -4,13 +4,8 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import React, { Suspense, useEffect, useRef, useState } from "react";
 import {
-  Activity,
-  BarChart3,
   Bell,
   BookOpen,
-  ClipboardCheck,
-  Compass,
-  Edit3,
   Home,
   LayoutDashboard,
   LifeBuoy,
@@ -24,10 +19,11 @@ import {
   Sun,
   Type,
   UserCircle2,
-  Users,
 } from "lucide-react";
 import { useApp } from "@/shared/components/AppContext";
 import { ListenButton } from "@/components/ListenButton";
+import { ACCOUNT_SIDEBAR, ROLE_FEATURES, ROLE_SIDEBAR, type RoleKey } from "@/components/RoleHome";
+import { Sparkles } from "lucide-react";
 
 interface DashboardShellProps {
   title: string;
@@ -45,13 +41,19 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
   const [profileOpen, setProfileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [fontOpen, setFontOpen] = useState(false);
+  const [hash, setHash] = useState("");
+  const [search, setSearch] = useState("");
+  useEffect(() => {
+    const sync = () => setHash(window.location.hash);
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, [pathname]);
   const menuRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
   const fontRef = useRef<HTMLDivElement>(null);
 
   const isBn = lang === "bn";
-  const currentView = searchParams?.get("view") ?? "overview";
-  const isAdmin = user?.role === "ADMIN";
   const isStaff = user?.role === "AUTHORITY" || user?.role === "ADMIN";
   const linkClass = (active: boolean) =>
     `flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold transition ${
@@ -155,12 +157,21 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
         <nav aria-label={isBn ? "ড্যাশবোর্ড মেনু" : "Dashboard menu"} className="mt-2 flex-1 space-y-0.5 px-2.5">
           {user ? (
             <>
-              {sectionLabel("আমার অ্যাকাউন্ট", "My account", true)}
-              {navLink(myDashboard.href, isBn ? myDashboard.bn : myDashboard.en, LayoutDashboard,
-                pathname === myDashboard.href.split("?")[0] && (!isStaff || currentView === "overview"))}
-              {navLink("/profile", isBn ? "আমার প্রোফাইল" : "My Profile", UserCircle2, pathname === "/profile")}
-              {navLink("/settings", isBn ? "সেটিংস" : "Settings", Settings, pathname === "/settings")}
-              {navLink("/support", isBn ? "সহায়তা ও অভিযোগ" : "Support & Reports", LifeBuoy, pathname === "/support")}
+              {sectionLabel("মেনু", "Menu", true)}
+              {ROLE_SIDEBAR[user.role as RoleKey].map((item) => {
+                const [path, query] = item.href.split("?");
+                const [cleanPath, itemHash] = path.split("#");
+                const params = new URLSearchParams(query ?? "");
+                const active =
+                  pathname === cleanPath &&
+                  (itemHash ? hash === `#${itemHash}` : !hash) &&
+                  [...params.entries()].every(([k, v]) => (searchParams?.get(k) ?? (k === "view" ? "overview" : null)) === v) && (params.size > 0 || !searchParams?.get("tab"));
+                return navLink(item.href, `${isBn ? item.bn : item.en}${item.demo ? (isBn ? " (ডেমো)" : " (demo)") : ""}`, item.icon, active);
+              })}
+              {sectionLabel("অ্যাকাউন্ট", "Account")}
+              {ACCOUNT_SIDEBAR.filter((item) => !(user.role === "SCRIBE" && item.href === "/support")).map((item) =>
+                navLink(item.href, isBn ? item.bn : item.en, item.icon, pathname === item.href),
+              )}
             </>
           ) : (
             <>
@@ -170,19 +181,8 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
             </>
           )}
 
-          {isStaff && (
-            <>
-              {sectionLabel("কর্তৃপক্ষ", "Authority")}
-              {navLink("/authority?view=analytics", isBn ? "রিপোর্ট" : "Reports", BarChart3, pathname === "/authority" && currentView === "analytics")}
-              {navLink("/authority?view=review", isBn ? "রিভিউ" : "Reviews", ClipboardCheck, pathname === "/authority" && currentView === "review")}
-              {isAdmin && navLink("/authority?view=requests", isBn ? "রিকোয়েস্ট" : "Requests", Edit3, pathname === "/authority" && currentView === "requests")}
-              {isAdmin && navLink("/authority?view=users", isBn ? "ইউজার" : "Users", Users, pathname === "/authority" && currentView === "users")}
-              {navLink("/authority?view=activity", isBn ? "অ্যাক্টিভিটি লগ" : "Activity Log", Activity, pathname === "/authority" && currentView === "activity")}
-            </>
-          )}
-
           {sectionLabel("আরও", "More")}
-          {navLink("/roadmap", isBn ? "রোডম্যাপ" : "Roadmap", Compass, pathname === "/roadmap")}
+          {navLink("/features", isBn ? "সব সুবিধা" : "All features", Sparkles, pathname === "/features" && !hash)}
           {navLink("/docs", isBn ? "ডক্স" : "Docs", BookOpen, pathname === "/docs")}
         </nav>
 
@@ -215,6 +215,35 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
+            {user && (
+              <form
+                role="search"
+                className="hidden sm:block"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const q = search.trim().toLowerCase();
+                  const hit = ROLE_FEATURES[user.role as RoleKey].find(
+                    (f) => f.titleEn.toLowerCase().includes(q) || f.titleBn.includes(search.trim()),
+                  );
+                  router.push(hit ? hit.href : "/features");
+                }}
+              >
+                <label className="sr-only" htmlFor="dash-search">{isBn ? "টুল খুঁজুন" : "Search tools"}</label>
+                <input
+                  id="dash-search"
+                  list="dash-search-tools"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder={isBn ? "টুল খুঁজুন…" : "Search tools…"}
+                  className="input-field w-40 py-1.5 text-xs"
+                />
+                <datalist id="dash-search-tools">
+                  {ROLE_FEATURES[user.role as RoleKey].map((f) => (
+                    <option key={f.href + f.titleEn} value={isBn ? f.titleBn : f.titleEn} />
+                  ))}
+                </datalist>
+              </form>
+            )}
             {readAloudText && <ListenButton text={readAloudText} />}
             <button type="button" onClick={() => setLang(lang === "bn" ? "en" : "bn")} className="rounded-full border border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] px-3 py-1 text-xs font-semibold hover:border-[var(--color-brand-primary)]">
               {lang === "bn" ? "EN" : "বাংলা"}
@@ -352,6 +381,7 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
         {(user
           ? [
               { href: myDashboard.href, bn: "ড্যাশবোর্ড", en: "Dashboard", Icon: LayoutDashboard, active: pathname === myDashboard.href.split("?")[0] },
+              { href: "/features", bn: "টুলস", en: "Tools", Icon: Sparkles, active: pathname === "/features" },
               { href: "/profile", bn: "প্রোফাইল", en: "Profile", Icon: UserCircle2, active: pathname === "/profile" },
               { href: "/support", bn: "সহায়তা", en: "Support", Icon: LifeBuoy, active: pathname === "/support" },
               { href: "/settings", bn: "সেটিংস", en: "Settings", Icon: Settings, active: pathname === "/settings" },
