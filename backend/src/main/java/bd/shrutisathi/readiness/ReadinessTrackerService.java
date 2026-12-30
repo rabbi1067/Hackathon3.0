@@ -18,28 +18,44 @@ public class ReadinessTrackerService {
         this.readinessTaskRepository = readinessTaskRepository;
     }
 
+    /** Every readiness deadline sits at least this many days before the exam. */
+    public static final int MIN_DAYS_BEFORE_EXAM = 7;
+
+    /** True when a request was created inside the minimum preparation window. */
+    public static boolean isLateRequest(Instant createdAt, Instant examStartsAt) {
+        return createdAt != null && examStartsAt != null
+                && createdAt.isAfter(examStartsAt.minus(Duration.ofDays(MIN_DAYS_BEFORE_EXAM)));
+    }
+
     @Transactional
     public void initializeTasks(ExaminationRequest request) {
-        Instant examAt = request.getExamStartsAt();
-        Instant sevenDaysBefore = examAt.minus(Duration.ofDays(7));
-        Instant fiveDaysBefore = examAt.minus(Duration.ofDays(5));
-        Instant threeDaysBefore = examAt.minus(Duration.ofDays(3));
-        Instant twoDaysBefore = examAt.minus(Duration.ofDays(2));
-        Instant oneDayBefore = examAt.minus(Duration.ofDays(1));
+        // Policy target: everything (including the written centre notice) is due
+        // at least 7 days before the exam, never 1-5 days before. Sequence is
+        // conveyed by sortOrder; a request created inside the 7-day window is
+        // flagged late (see ExaminationController) and its tasks read OVERDUE.
+        Instant dueAt = request.getExamStartsAt().minus(Duration.ofDays(MIN_DAYS_BEFORE_EXAM));
 
         List<ReadinessTask> tasks = List.of(
-                new ReadinessTask(request, "REQUEST_COMPLETE", "পরীক্ষার আবেদন সম্পন্ন", "Exam request submitted", "EXAMINEE", sevenDaysBefore, "COMPLETED", 1),
-                new ReadinessTask(request, "PRIMARY_MATCH", "প্রাইমারি শ্রুতিলিপিকার নির্বাচন", "Primary scribe nominated", "EXAMINEE", sevenDaysBefore, "PENDING", 2),
-                new ReadinessTask(request, "BACKUP_MATCH", "ব্যাকআপ শ্রুতিলিপিকার নির্বাচন", "Backup scribe nominated", "EXAMINEE", sevenDaysBefore, "PENDING", 3),
-                new ReadinessTask(request, "SCRIBE_ACCEPTANCE", "শ্রুতিলিপিকারের সম্মতি নিশ্চিত", "Scribe acceptance confirmed", "SCRIBE", fiveDaysBefore, "PENDING", 4),
-                new ReadinessTask(request, "GUARDIAN_CONSENT", "অভিভাবকের সম্মতি (অপ্রাপ্তবয়স্ক হলে)", "Guardian safeguarding consent", "SCRIBE", fiveDaysBefore, "PENDING", 5),
-                new ReadinessTask(request, "PRACTICE_MEETING", "প্রস্তুতিমূলক সাক্ষাৎ / অনুশীলন", "Examinee-scribe preparation meeting", "EXAMINEE", threeDaysBefore, "PENDING", 6),
-                new ReadinessTask(request, "APPLICATION_DRAFT", "বাংলা আবেদনপত্রের খসড়া প্রস্তুত", "Printable Bangla application draft ready", "EXAMINEE", twoDaysBefore, "PENDING", 7),
-                new ReadinessTask(request, "AUTHORITY_DECISION", "পরীক্ষা কর্তৃপক্ষের অনুমোদন", "Examination authority decision", "AUTHORITY", twoDaysBefore, "PENDING", 8),
-                new ReadinessTask(request, "CENTRE_NOTIFICATION", "পরীক্ষা কেন্দ্রকে অবহিতকরণ", "Examination centre notified", "AUTHORITY", oneDayBefore, "PENDING", 9)
+                new ReadinessTask(request, "REQUEST_COMPLETE", "পরীক্ষার আবেদন সম্পন্ন", "Exam request submitted", "EXAMINEE", dueAt, "COMPLETED", 1),
+                new ReadinessTask(request, "DISABILITY_EVIDENCE",
+                        "প্রতিবন্ধিতার প্রমাণ প্রস্তুত: সুবর্ণ নাগরিক কার্ড অথবা সিভিল সার্জন / উপজেলা স্বাস্থ্য কমপ্লেক্সের সার্টিফিকেট (শুধু স্ট্যাটাস, আপলোড নয়)",
+                        "Disability evidence ready: Suborno Nagorik card OR Civil Surgeon / Upazila Health Complex certificate (status only, no upload)",
+                        "EXAMINEE", dueAt, "PENDING", 2),
+                new ReadinessTask(request, "PRIMARY_MATCH", "প্রাইমারি শ্রুতিলিপিকার নির্বাচন", "Primary scribe nominated", "EXAMINEE", dueAt, "PENDING", 3),
+                new ReadinessTask(request, "BACKUP_MATCH", "ব্যাকআপ শ্রুতিলিপিকার নির্বাচন", "Backup scribe nominated", "EXAMINEE", dueAt, "PENDING", 4),
+                new ReadinessTask(request, "SCRIBE_ACCEPTANCE", "শ্রুতিলিপিকারের সম্মতি নিশ্চিত", "Scribe acceptance confirmed", "SCRIBE", dueAt, "PENDING", 5),
+                new ReadinessTask(request, "GUARDIAN_CONSENT", "অভিভাবকের সম্মতি (অপ্রাপ্তবয়স্ক হলে)", "Guardian safeguarding consent", "SCRIBE", dueAt, "PENDING", 6),
+                new ReadinessTask(request, "PRACTICE_MEETING", "প্রস্তুতিমূলক সাক্ষাৎ / অনুশীলন", "Examinee-scribe preparation meeting", "EXAMINEE", dueAt, "PENDING", 7),
+                new ReadinessTask(request, "APPLICATION_DRAFT", "বাংলা আবেদনপত্রের খসড়া প্রস্তুত", "Printable Bangla application draft ready", "EXAMINEE", dueAt, "PENDING", 8),
+                new ReadinessTask(request, "AUTHORITY_DECISION", "পরীক্ষা কর্তৃপক্ষের অনুমোদন", "Examination authority decision", "AUTHORITY", dueAt, "PENDING", 9),
+                new ReadinessTask(request, "CENTRE_NOTIFICATION",
+                        "পরীক্ষা কেন্দ্রকে লিখিত নোটিশ (পরীক্ষার অন্তত ৭ দিন আগে)",
+                        "Written notice to examination centre (at least 7 days before the exam)",
+                        "AUTHORITY", dueAt, "PENDING", 10)
         );
         tasks.get(0).setCompletedAt(Instant.now());
         tasks.get(0).setEvidenceNote("Request created in platform");
+        tasks.get(1).setEvidenceNote("Status only: confirm which evidence you hold; never upload the document here.");
         readinessTaskRepository.saveAll(tasks);
     }
 

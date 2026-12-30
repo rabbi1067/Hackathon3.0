@@ -178,6 +178,33 @@ public class ExaminationController {
         return readinessTrackerService.getTasks(id).stream().map(this::toTaskDto).toList();
     }
 
+    public record DisabilityEvidenceDto(
+            @NotBlank @Pattern(regexp = "SUBORNO_NAGORIK_CARD|CIVIL_SURGEON_CERTIFICATE|UPAZILA_CERTIFICATE")
+            String evidenceType
+    ) {}
+
+    /**
+     * Checklist confirmation only: the examinee states which disability
+     * evidence they hold (Suborno Nagorik card OR Civil Surgeon / Upazila
+     * Health Complex certificate). No document upload is accepted or stored.
+     */
+    @PostMapping("/{id}/readiness/disability-evidence")
+    public Map<String, Object> confirmDisabilityEvidence(@PathVariable UUID id,
+                                                         @Valid @RequestBody DisabilityEvidenceDto dto) {
+        User actor = CurrentUserResolver.require(userRepository);
+        ExaminationRequest req = findAuthorized(id, actor);
+        if (!req.getExaminee().getId().equals(actor.getId())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
+                    "Only the examinee can confirm their own disability evidence status.");
+        }
+        readinessTrackerService.markCompleted(id, "DISABILITY_EVIDENCE",
+                "Evidence held (status only, no upload): " + dto.evidenceType());
+        auditService.record(actor, "DISABILITY_EVIDENCE_CONFIRMED", "ExaminationRequest", id.toString(),
+                "Disability evidence type confirmed by examinee (status only): " + dto.evidenceType());
+        return Map.of("taskKey", "DISABILITY_EVIDENCE", "status", "COMPLETED",
+                "evidenceType", dto.evidenceType(), "uploadAccepted", false);
+    }
+
     @PostMapping("/{id}/sos-link")
     public Map<String, Object> generateSos(@PathVariable UUID id) {
         User actor = CurrentUserResolver.require(userRepository);
@@ -246,6 +273,15 @@ public class ExaminationController {
         m.put("policyReasonBn", r.getPolicyReasonBn() != null ? r.getPolicyReasonBn() : "");
         m.put("policyReasonEn", r.getPolicyReasonEn() != null ? r.getPolicyReasonEn() : "");
         m.put("centreNotified", r.isCentreNotified());
+        boolean lateRequest = ReadinessTrackerService.isLateRequest(r.getCreatedAt(), r.getExamStartsAt());
+        m.put("lateRequestWarning", lateRequest);
+        m.put("lateRequest", lateRequest);
+        m.put("lateRequestWarningBn", lateRequest
+                ? "সতর্কতা: আবেদনটি পরীক্ষার ৭ দিনের কম সময় আগে করা হয়েছে; লিখিত কেন্দ্র-নোটিশসহ সব প্রস্তুতির সময়সীমা (পরীক্ষার অন্তত ৭ দিন আগে) ইতিমধ্যে পেরিয়ে গেছে। কর্তৃপক্ষের সঙ্গে দ্রুত যোগাযোগ করুন।"
+                : "");
+        m.put("lateRequestWarningEn", lateRequest
+                ? "Warning: this request was created less than 7 days before the exam; every readiness deadline (at least 7 days before the exam, including the written centre notice) has already passed. Contact the authority urgently."
+                : "");
         m.put("createdAt", r.getCreatedAt().toString());
         return m;
     }
@@ -254,7 +290,12 @@ public class ExaminationController {
         Map<String, Object> detail = toRequestSummary(r);
         detail.put("notes", r.getNotes() != null ? r.getNotes() : "");
         detail.put("matches", matchRepository.findByRequestIdOrderBySlotTypeAsc(r.getId()).stream().map(this::toMatchDto).toList());
-        detail.put("readiness", readinessTrackerService.getTasks(r.getId()).stream().map(this::toTaskDto).toList());
+        var tasks = readinessTrackerService.getTasks(r.getId());
+        detail.put("readiness", tasks.stream().map(this::toTaskDto).toList());
+        detail.put("disabilityEvidenceStatus", tasks.stream()
+                .filter(t -> "DISABILITY_EVIDENCE".equals(t.getTaskKey()))
+                .map(ReadinessTask::getStatus)
+                .findFirst().orElse("PENDING"));
         return detail;
     }
 
