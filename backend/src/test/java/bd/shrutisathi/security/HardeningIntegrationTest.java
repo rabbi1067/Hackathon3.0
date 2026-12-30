@@ -250,7 +250,7 @@ class HardeningIntegrationTest {
         JsonNode json = objectMapper.readTree(body);
         assertThat(json.get("lateRequestWarning").asBoolean()).isTrue();
         assertThat(json.get("lateRequest").asBoolean()).isTrue();
-        assertThat(json.get("disabilityEvidenceStatus").asText()).isEqualTo("PENDING");
+        assertThat(json.get("disabilityEvidenceStatus").asText()).isEqualTo("OVERDUE");
         assertThat(json.get("lateRequestWarningEn").asText()).contains("7 days");
 
         Instant latestDue = examAt.minus(Duration.ofDays(7));
