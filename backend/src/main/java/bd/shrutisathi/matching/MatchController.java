@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Map;
 import java.util.UUID;
 
+@org.springframework.transaction.annotation.Transactional
 @RestController
 @RequestMapping("/api/v1/matches")
 public class MatchController {
@@ -47,9 +48,16 @@ public class MatchController {
 
     @PostMapping("/{id}/consent-link")
     public Map<String, Object> createConsentLink(@PathVariable UUID id) {
-        CurrentUserResolver.require(userRepository);
+        User actor = CurrentUserResolver.require(userRepository);
         ScribeMatch m = matchRepository.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "MATCH_NOT_FOUND", "Match not found."));
+        if (!actor.getId().equals(m.getRequest().getExaminee().getId()) && !actor.getId().equals(m.getScribe().getId())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Only participants can request consent.");
+        }
+        if (!m.isSafeguardingRequired() || m.isSafeguardingCleared()
+                || !java.util.Set.of("NOMINATED", "ACCEPTED").contains(m.getStatus())) {
+            throw new ApiException(HttpStatus.CONFLICT,"INVALID_STATE","Consent is not required for this assignment.");
+        }
         return consentService.createConsentLink(m);
     }
 }

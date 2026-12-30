@@ -9,18 +9,10 @@ html {
 body {
   background-color: var(--color-bg);
   color: var(--color-text-primary);
-  font-family: var(--font-hind-siliguri), var(--font-inter), system-ui, -apple-system, sans-serif;
-  line-height: 1.65;
+  font-family: var(--font-noto-bengali), var(--font-inter), system-ui, -apple-system, sans-serif;
+  line-height: 1.6;
   overflow-x: hidden;
   transition: background-color 0.2s ease, color 0.2s ease;
-}
-
-[data-theme="dark"] body {
-  background-image:
-    radial-gradient(circle at 12% 10%, rgba(0, 184, 190, 0.14), transparent 36%),
-    radial-gradient(circle at 88% 18%, rgba(242, 181, 68, 0.08), transparent 32%),
-    radial-gradient(circle at 50% 90%, rgba(36, 91, 143, 0.12), transparent 45%);
-  background-attachment: fixed;
 }
 
 *:focus-visible {
@@ -34,8 +26,8 @@ body {
   left: 16px;
   z-index: 100;
   padding: 10px 16px;
-  background: var(--color-brand-accent);
-  color: #070d18;
+  background: var(--color-brand-primary);
+  color: #ffffff;
   font-weight: 700;
   border-radius: 8px;
 }
@@ -43,17 +35,17 @@ body {
   top: 12px;
 }
 
-.glass-card {
+.glass-card,
+.saas-card {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
   box-shadow: var(--shadow-glass);
-  border-radius: 1.25rem;
-  transition: border-color 0.25s ease, transform 0.25s ease, background-color 0.25s ease;
+  border-radius: 1rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
 }
 
-.glass-card:hover {
+.glass-card:hover,
+.saas-card:hover {
   border-color: var(--color-border-strong);
 }
 
@@ -68,20 +60,21 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  padding: 0.72rem 1.35rem;
-  border-radius: 9999px;
-  background: linear-gradient(135deg, #008c92 0%, #00b8be 100%);
+  gap: 0.45rem;
+  padding: 0.65rem 1.25rem;
+  border-radius: 0.75rem;
+  background: var(--color-brand-primary);
   color: #ffffff;
   font-weight: 600;
-  font-size: 0.95rem;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 0.9rem;
+  border: 1px solid transparent;
   cursor: pointer;
-  transition: transform 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+  transition: background-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
 }
 .btn-primary:hover:not(:disabled) {
+  background: var(--color-brand-primary-hover);
   transform: translateY(-1px);
-  box-shadow: 0 10px 26px rgba(0, 184, 190, 0.30);
+  box-shadow: var(--shadow-elevated);
 }
 .btn-primary:disabled {
   opacity: 0.55;
@@ -98,40 +91,84 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  padding: 0.7rem 1.25rem;
-  border-radius: 9999px;
+  gap: 0.45rem;
+  padding: 0.62rem 1.15rem;
+  border-radius: 0.75rem;
   background: var(--color-surface-solid);
   color: var(--color-text-primary);
   font-weight: 600;
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   border: 1px solid var(--color-border-strong);
   cursor: pointer;
-  transition: transform 0.18s ease, background-color 0.18s ease;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
 }
 .btn-secondary:hover:not(:disabled) {
-  transform: translateY(-1px);
   background: var(--color-surface-hover);
 }
 
 .input-field {
   width: 100%;
-  padding: 0.68rem 0.95rem;
-  border-radius: 0.75rem;
+  padding: 0.62rem 0.9rem;
+  border-radius: 0.65rem;
   background: var(--color-surface-solid);
   color: var(--color-text-primary);
-  border: 1px solid var(--color-border);
-  font-size: 0.98rem;
-  transition: border-color 0.18s ease;
+  border: 1px solid var(--color-border-strong);
+  font-size: 0.95rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .input-field:focus {
   border-color: var(--color-brand-primary);
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.15);
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.65rem;
+  border-radius: 9999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  border: 1px solid transparent;
+}
+.status-success {
+  color: var(--color-success);
+  background: var(--color-success-bg);
+  border-color: var(--color-success-border);
+}
+.status-warning {
+  color: var(--color-warning);
+  background: var(--color-warning-bg);
+  border-color: var(--color-warning-border);
+}
+.status-danger {
+  color: var(--color-danger);
+  background: var(--color-danger-bg);
+  border-color: var(--color-danger-border);
+}
+
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--color-bg-elevated) 25%,
+    var(--color-border) 50%,
+    var(--color-bg-elevated) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+  border-radius: 0.75rem;
+}
+
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
 }
 
 .reveal-up {
   opacity: 0;
-  transform: translateY(20px);
-  transition: opacity 0.65s ease, transform 0.65s ease;
+  transform: translateY(16px);
+  transition: opacity 0.5s ease, transform 0.5s ease;
 }
 .reveal-up.is-visible {
   opacity: 1;
@@ -139,33 +176,13 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-  .reveal-up {
-    opacity: 1;
-    transform: none;
-    transition: none;
-  }
-  .glass-card, .btn-primary, .btn-secondary {
-    transition: none;
-  }
+  html { scroll-behavior: auto; }
+  .reveal-up { opacity: 1; transform: none; transition: none; }
+  .skeleton { animation: none; }
 }
 
 @media print {
-  header, footer, nav, .no-print {
-    display: none !important;
-  }
-  body {
-    background: #ffffff !important;
-    color: #000000 !important;
-    background-image: none !important;
-  }
-  .print-sheet {
-    border: none !important;
-    box-shadow: none !important;
-    background: #ffffff !important;
-    color: #000000 !important;
-    padding: 0 !important;
-  }
+  header, footer, nav, aside, .no-print { display: none !important; }
+  body { background: #ffffff !important; color: #000000 !important; }
+  .print-sheet { border: none !important; box-shadow: none !important; padding: 0 !important; }
 }

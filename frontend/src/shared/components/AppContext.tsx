@@ -23,7 +23,7 @@ interface AppContextValue {
 const AppContext = createContext<AppContextValue | undefined>(undefined);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<AppTheme>("dark");
+  const [theme, setThemeState] = useState<AppTheme>("light");
   const [lang, setLangState] = useState<AppLang>("bn");
   const [fontScale, setFontScaleState] = useState<number>(1.0);
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -46,9 +46,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const savedTheme = localStorage.getItem("ss-theme") as AppTheme | null;
       const savedLang = localStorage.getItem("ss-lang") as AppLang | null;
       const savedScale = Number(localStorage.getItem("ss-font-scale"));
+      if (!savedTheme && matchMedia("(prefers-color-scheme: dark)").matches) setThemeState("dark");
       if (savedTheme && ["dark", "light", "high-contrast"].includes(savedTheme)) setThemeState(savedTheme);
       if (savedLang && ["bn", "en"].includes(savedLang)) setLangState(savedLang);
-      if (!Number.isNaN(savedScale) && savedScale >= 0.9 && savedScale <= 1.4) setFontScaleState(savedScale);
+      if (!Number.isNaN(savedScale) && savedScale >= 0.9 && savedScale <= 1.6) setFontScaleState(savedScale);
     } catch {
       // ignore storage restrictions
     }
@@ -79,7 +80,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setAnnouncement(l === "bn" ? "ভাষা বাংলায় পরিবর্তন করা হয়েছে" : "Language switched to English");
   };
   const setFontScale = (s: number) => {
-    const clamped = Math.max(0.9, Math.min(1.4, Math.round(s * 10) / 10));
+    const clamped = Math.max(0.9, Math.min(1.6, Math.round(s * 10) / 10));
     setFontScaleState(clamped);
     setAnnouncement(`Text scale set to ${Math.round(clamped * 100)}%`);
   };

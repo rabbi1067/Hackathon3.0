@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, ShieldAlert, ShieldCheck, Users } from "lucide-react";
 import { useApp } from "@/shared/components/AppContext";
+import { useToast } from "@/components/ToastProvider";
+import { DashboardShell } from "@/components/DashboardShell";
+import { DashboardSkeleton } from "@/components/Skeleton";
 import { apiRequest, ApiClientError } from "@/shared/lib/api";
 
 interface ScribeDashboardDto {
@@ -37,76 +40,79 @@ interface ScribeDashboardDto {
 
 export default function ScribePortalPage() {
   const { lang, user, authLoading } = useApp();
+  const { pushToast } = useToast();
   const isBn = lang === "bn";
   const [data, setData] = useState<ScribeDashboardDto | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     try {
       const res = await apiRequest<ScribeDashboardDto>("/api/v1/scribe/assignments");
       setData(res);
     } catch (e) {
-      setError(e instanceof ApiClientError ? e.message : "Failed to load assignments");
+      pushToast(e instanceof ApiClientError ? e.message : "Failed to load assignments", "error");
+    } finally {
+      setLoading(false);
     }
-  }, []);
+  }, [pushToast]);
 
   useEffect(() => {
     if (user) void load();
-  }, [user, load]);
+    else if (!authLoading) setLoading(false);
+  }, [user, authLoading, load]);
 
   const act = async (path: string, body?: object, msg?: string) => {
-    setError(null);
-    setMessage(null);
     try {
       await apiRequest(path, { method: "POST", body: body ? JSON.stringify(body) : undefined });
-      setMessage(msg ?? "Updated successfully.");
+      pushToast(msg ?? "Updated successfully.", "success");
       await load();
     } catch (e) {
-      setError(e instanceof ApiClientError ? e.message : "Action failed");
+      pushToast(e instanceof ApiClientError ? e.message : "Action failed", "error");
     }
   };
 
-  if (authLoading) return <div className="py-12 text-center text-sm">Loading...</div>;
+  if (authLoading || loading) {
+    return (
+      <DashboardShell title={isBn ? "শ্রুতিলিপিকার ড্যাশবোর্ড" : "Scribe Dashboard"}>
+        <DashboardSkeleton />
+      </DashboardShell>
+    );
+  }
+
   if (!user) {
     return (
-      <div className="glass-card mx-auto max-w-lg p-8 text-center">
-        <ShieldAlert className="mx-auto h-10 w-10 text-amber-300" />
-        <h1 className="mt-4 text-2xl font-bold">{isBn ? "লগইন প্রয়োজন" : "Sign in Required"}</h1>
-        <Link href="/login" className="btn-primary mt-5">{isBn ? "ডেমো লগইন" : "Go to Login"}</Link>
-      </div>
+      <DashboardShell title={isBn ? "শ্রুতিলিপিকার ড্যাশবোর্ড" : "Scribe Dashboard"}>
+        <div className="saas-card mx-auto max-w-lg p-8 text-center">
+          <ShieldAlert className="mx-auto h-10 w-10 text-[var(--color-warning)]" />
+          <h2 className="mt-4 text-xl font-bold">{isBn ? "লগইন প্রয়োজন" : "Sign in Required"}</h2>
+          <Link href="/login" className="btn-primary mt-5">{isBn ? "ডেমো লগইন" : "Go to Login"}</Link>
+        </div>
+      </DashboardShell>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <span className="text-xs font-semibold uppercase tracking-wider text-teal-300">
-          {isBn ? "শ্রুতিলিপিকার পোর্টাল • DEMO DATA" : "Scribe Portal • DEMO DATA"}
-        </span>
-        <h1 className="text-3xl font-bold">{isBn ? "আমার প্রোফাইল ও অ্যাসাইনমেন্ট" : "My Profile & Exam Assignments"}</h1>
-      </div>
-
-      {message && <div role="status" className="rounded-xl border border-emerald-400/40 bg-emerald-500/10 p-3 text-sm text-emerald-200">{message}</div>}
-      {error && <div role="alert" className="rounded-xl border border-red-400/40 bg-red-500/10 p-3 text-sm text-red-200">{error}</div>}
-
+    <DashboardShell
+      title={isBn ? "শ্রুতিলিপিকার ড্যাশবোর্ড" : "Scribe Dashboard"}
+      subtitle={isBn ? "আমন্ত্রণ গ্রহণ/প্রত্যাহার ও সেফগার্ডিং অবস্থা" : "Invitations, conflict checks & safeguarding status"}
+    >
       {data?.profile && (
-        <section className="glass-card grid gap-4 p-6 sm:grid-cols-4">
-          <div>
-            <div className="text-xs text-[var(--color-text-muted)]">Qualification</div>
-            <div className="text-lg font-bold text-teal-300">Class {data.profile.gradeLevel}</div>
+        <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <div className="saas-card p-5">
+            <div className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">Qualification</div>
+            <div className="mt-1.5 text-2xl font-bold text-[var(--color-brand-primary)]">Class {data.profile.gradeLevel}</div>
           </div>
-          <div>
-            <div className="text-xs text-[var(--color-text-muted)]">Institution</div>
-            <div className="text-sm font-semibold">{data.profile.institution}</div>
+          <div className="saas-card p-5">
+            <div className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">Institution</div>
+            <div className="mt-1.5 text-sm font-bold">{data.profile.institution}</div>
           </div>
-          <div>
-            <div className="text-xs text-[var(--color-text-muted)]">Service Area</div>
-            <div className="text-sm font-semibold">{data.profile.serviceArea}</div>
+          <div className="saas-card p-5">
+            <div className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">Service Area</div>
+            <div className="mt-1.5 text-sm font-bold">{data.profile.serviceArea}</div>
           </div>
-          <div>
-            <div className="text-xs text-[var(--color-text-muted)]">Verification &amp; Score</div>
-            <div className="inline-flex items-center gap-1.5 text-sm font-bold text-emerald-300">
+          <div className="saas-card p-5">
+            <div className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">Verification</div>
+            <div className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-bold text-[var(--color-success)]">
               <ShieldCheck className="h-4 w-4" />
               {data.profile.verificationStatus} ({data.profile.reliabilityScore}%)
             </div>
@@ -115,47 +121,61 @@ export default function ScribePortalPage() {
       )}
 
       <section className="space-y-4">
-        <h2 className="flex items-center gap-2 text-xl font-bold">
-          <Users className="h-5 w-5 text-cyan-300" />
+        <h2 className="flex items-center gap-2 text-lg font-bold">
+          <Users className="h-5 w-5 text-[var(--color-brand-primary)]" />
           <span>{isBn ? "নির্ধারিত পরীক্ষার আমন্ত্রণ" : "Assigned Examination Invitations"}</span>
         </h2>
 
-        <div className="grid gap-4 md:grid-cols-2">
-          {(data?.assignments ?? []).map((a) => (
-            <div key={a.matchId} className="glass-card p-6">
-              <div className="flex items-center justify-between gap-2">
-                <span className="rounded-full bg-teal-500/20 px-2.5 py-0.5 text-xs font-bold text-teal-300">{a.slotType}</span>
-                <span className="rounded-full bg-amber-400/15 px-2.5 py-0.5 text-xs font-bold text-amber-300">{a.status}</span>
+        {(data?.assignments ?? []).length === 0 ? (
+          <div className="saas-card p-10 text-center text-sm text-[var(--color-text-muted)]">
+            {isBn ? "এই মুহূর্তে কোনো নতুন আমন্ত্রণ নেই।" : "No pending examination invitations right now."}
+          </div>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2">
+            {(data?.assignments ?? []).map((a) => (
+              <div key={a.matchId} className="saas-card p-6">
+                <div className="flex items-center justify-between gap-2">
+                  <span className={`status-badge ${a.slotType === "PRIMARY" ? "status-success" : "status-warning"}`}>
+                    {a.slotType}
+                  </span>
+                  <span className="text-xs font-semibold text-[var(--color-text-muted)]">{a.status}</span>
+                </div>
+                <h3 className="mt-2.5 text-lg font-bold">{a.examName}</h3>
+                <p className="text-sm text-[var(--color-text-secondary)]">
+                  {a.subject} • {a.centreName}
+                </p>
+                <div className="mt-2 text-xs text-[var(--color-text-muted)]">
+                  {a.durationMinutes}m + {a.extraTimeMinutes}m extra • Supervisor: {a.chaperoneName}
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <span className={`status-badge ${a.safeguardingCleared ? "status-success" : "status-warning"}`}>
+                    {a.safeguardingCleared ? "Guardian Consent Cleared" : "Consent Pending"}
+                  </span>
+                  <span className="status-badge border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] text-[var(--color-text-secondary)]">
+                    Authority: {a.authorityDecision}
+                  </span>
+                </div>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {a.status === "NOMINATED" && (
+                    <button type="button" onClick={() => void act(`/api/v1/matches/${a.matchId}/accept`, undefined, "Assignment accepted.")} className="btn-primary px-4 py-1.5 text-xs">
+                      <CheckCircle2 className="h-3.5 w-3.5" /> Accept Invitation
+                    </button>
+                  )}
+                  {a.status !== "WITHDRAWN" && a.status !== "REJECTED" && (
+                    <button
+                      type="button"
+                      onClick={() => void act(`/api/v1/matches/${a.matchId}/withdraw`, { reason: "Unavailable (scribe portal)" }, "Withdrawn & backup promotion checked.")}
+                      className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-4 py-1.5 text-xs font-semibold text-[var(--color-danger)]"
+                    >
+                      Decline / Withdraw
+                    </button>
+                  )}
+                </div>
               </div>
-              <h3 className="mt-2 text-lg font-bold">{a.examName}</h3>
-              <p className="text-sm text-[var(--color-text-secondary)]">
-                {a.subject} • {a.centreName}
-              </p>
-              <div className="mt-2 text-xs text-[var(--color-text-muted)]">
-                Duration: {a.durationMinutes}m + {a.extraTimeMinutes}m extra • Chaperone: {a.chaperoneName}
-              </div>
-              <div className="mt-2 flex flex-wrap gap-2 text-xs">
-                <span className={`rounded px-2 py-0.5 ${a.safeguardingCleared ? "bg-emerald-500/15 text-emerald-300" : "bg-amber-500/15 text-amber-300"}`}>
-                  {a.safeguardingCleared ? "Guardian Consent Cleared" : "Guardian Consent Pending"}
-                </span>
-                <span className="rounded bg-white/10 px-2 py-0.5">Authority: {a.authorityDecision}</span>
-              </div>
-              <div className="mt-4 flex flex-wrap gap-2">
-                {a.status === "NOMINATED" && (
-                  <button type="button" onClick={() => void act(`/api/v1/matches/${a.matchId}/accept`, undefined, "Assignment accepted.")} className="btn-primary px-4 py-1.5 text-xs">
-                    <CheckCircle2 className="h-3.5 w-3.5" /> Accept
-                  </button>
-                )}
-                {a.status !== "WITHDRAWN" && a.status !== "REJECTED" && (
-                  <button type="button" onClick={() => void act(`/api/v1/matches/${a.matchId}/withdraw`, { reason: "Unavailable (scribe portal)" }, "Withdrawn & backup promotion checked.")} className="rounded-full border border-red-400/40 px-4 py-1.5 text-xs font-semibold text-red-300 hover:bg-red-500/10">
-                    Withdraw
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </section>
-    </div>
+    </DashboardShell>
   );
 }

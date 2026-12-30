@@ -78,4 +78,15 @@ public class ReadinessTrackerService {
         }
         return tasks;
     }
+
+    public void reopen(UUID requestId, String... keys) {
+        for (String key : keys) {
+            readinessTaskRepository.findByRequestIdAndTaskKey(requestId,key).ifPresent(task -> {
+                task.setStatus("PENDING");
+                task.setCompletedAt(null);
+                task.setEvidenceNote(null);
+                readinessTaskRepository.save(task);
+            });
+        }
+    }
 }

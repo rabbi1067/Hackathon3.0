@@ -107,4 +107,18 @@ public class ScribeProfile {
     public int getCompletedExams() { return completedExams; }
     public String getVerificationStatus() { return verificationStatus; }
     public boolean isActive() { return active; }
+
+    public boolean covers(Instant start, Instant end) {
+        return (availableFrom == null || !start.isBefore(availableFrom))
+                && (availableUntil == null || !end.isAfter(availableUntil));
+    }
+    public Instant getAvailableFrom() { return availableFrom; }
+    public Instant getAvailableUntil() { return availableUntil; }
+    public void schedule(Instant from, Instant until) {
+        availableFrom = from;
+        availableUntil = until;
+        availabilitySummary = from == null ? "Open schedule" : from + " – " + until;
+    }
+    public void setActive(boolean value) { active = value; }
+    public void verify(boolean value) { verificationStatus = value ? "VERIFIED" : "PENDING"; }
 }

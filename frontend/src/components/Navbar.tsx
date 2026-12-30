@@ -1,253 +1,75 @@
 "use client";
-
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
-import {
-  ChevronDown,
-  Contrast,
-  Globe,
-  LogOut,
-  Menu,
-  Moon,
-  ShieldCheck,
-  Sun,
-  UserCheck,
-  X,
-} from "lucide-react";
+import { useState, useEffect } from "react";
+import { BookOpen, Moon, Sun, Accessibility, LogOut, Menu, X, Volume2 } from "lucide-react";
 import { useApp } from "@/shared/components/AppContext";
 
 export function Navbar() {
-  const pathname = usePathname();
-  const router = useRouter();
-  const { theme, setTheme, lang, setLang, fontScale, setFontScale, user, logout } = useApp();
-  const [openMenu, setOpenMenu] = useState<string | null>(null);
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const {theme,setTheme,lang,setLang,user,logout,fontScale,setFontScale}=useApp();
+  const pathname=usePathname();
+  const router=useRouter();
+  const bn=lang==="bn";
+  const t=(a:string,b:string)=>bn?a:b;
+  const [panel,open]=useState("");
+  const [motion,reduce]=useState(false);
+  const [spacing,space]=useState(false);
+  const [message,setMessage]=useState("");
+  useEffect(()=>{
+    try {
+      reduce(localStorage.getItem("ss-motion")==="true");
+      space(localStorage.getItem("ss-spacing")==="true");
+    } catch {}
+    const close=(e:KeyboardEvent)=>{if(e.key==="Escape") open("")};
+    window.addEventListener("keydown",close);
+    return ()=>window.removeEventListener("keydown",close);
+  },[]);
+  useEffect(()=>{
+    document.documentElement.dataset.motion=String(motion);
+    document.documentElement.dataset.spacing=String(spacing);
+    try {
+      localStorage.setItem("ss-motion",String(motion));
+      localStorage.setItem("ss-spacing",String(spacing));
+    } catch {}
+  },[motion,spacing]);
+  function speak(){
+    if(!window.speechSynthesis) return setMessage(t("এই ব্রাউজারে ভয়েস নেই","Speech unavailable"));
+    const speech=window.speechSynthesis;
+    if(speech.speaking){speech.cancel();return}
+    const reading=new SpeechSynthesisUtterance(document.querySelector("main")?.innerText.slice(0,3000));
+    reading.lang=bn?"bn-BD":"en-US";
+    reading.onerror=()=>setMessage(t("ডিভাইসের ভয়েস সেটিংস দেখুন","Check device voice settings"));
+    speech.speak(reading);
+  }
+  const dashboard=user?.role==="SCRIBE"?"/scribe":user?.role==="EXAMINEE"?"/examinee":"/authority";
+  if(pathname.startsWith("/examinee")||pathname.startsWith("/scribe")||pathname.startsWith("/authority")) return null;
+  const links=<>
+    <Link href="/">{t("হোম","Home")}</Link>
+    <Link href="/#steps">{t("কীভাবে কাজ করে","How it works")}</Link>
+    <Link href="/#policy-simulator">{t("যোগ্যতা যাচাই","Eligibility")}</Link>
+    <Link href="/#help">{t("সহায়তা","Help")}</Link>
 
-  const isBn = lang === "bn";
-
-  const cycleTheme = () => {
-    if (theme === "dark") setTheme("high-contrast");
-    else if (theme === "high-contrast") setTheme("light");
-    else setTheme("dark");
-  };
-
-  const handleLogout = async () => {
-    await logout();
-    router.push("/");
-  };
-
-  const dashboardHref =
-    user?.role === "AUTHORITY" || user?.role === "ADMIN"
-      ? "/authority"
-      : user?.role === "SCRIBE"
-        ? "/scribe"
-        : "/examinee";
-
-  return (
-    <header className="sticky top-0 z-50 px-3 pt-3 sm:px-6 no-print">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
-        {/* Brand mark */}
-        <Link
-          href="/"
-          className="flex items-center gap-2.5 rounded-full border border-[var(--color-border)] bg-[var(--color-pill-bg)] px-4 py-2 text-white shadow-lg backdrop-blur-xl"
-        >
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-[#00a3a8] to-[#f2b544] text-[#070d18]">
-            <ShieldCheck className="h-4.5 w-4.5" aria-hidden="true" />
-          </span>
-          <span className="leading-tight">
-            <span className="block text-sm font-bold tracking-tight text-white">
-              {isBn ? "শ্রুতিসাথী" : "ShrutiSathi"}
-            </span>
-            <span className="block text-[10px] font-medium text-teal-300">
-              SDG 10 • Target 10.2
-            </span>
-          </span>
-        </Link>
-
-        {/* Center pill navigation (inspired by reference screenshot) */}
-        <nav
-          aria-label={isBn ? "প্রধান নেভিগেশন" : "Primary navigation"}
-          className="hidden items-center gap-1 rounded-full border border-white/10 bg-[var(--color-pill-bg)] px-3 py-1.5 text-sm font-medium text-slate-100 shadow-2xl backdrop-blur-xl lg:flex"
-          onMouseLeave={() => setOpenMenu(null)}
-        >
-          <Link
-            href="/"
-            className={`relative rounded-full px-3.5 py-1.5 transition hover:text-white ${
-              pathname === "/" ? "text-white" : "text-slate-300"
-            }`}
-          >
-            {isBn ? "হোম" : "Home"}
-            {pathname === "/" && (
-              <span className="absolute inset-x-3 -bottom-0.5 h-0.5 rounded-full bg-[#f2b544]" />
-            )}
-          </Link>
-
-          {/* Services dropdown */}
-          <div className="relative" onMouseEnter={() => setOpenMenu("services")}>
-            <button
-              type="button"
-              onClick={() => setOpenMenu(openMenu === "services" ? null : "services")}
-              aria-expanded={openMenu === "services"}
-              className={`relative inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 transition hover:text-white ${
-                pathname.startsWith("/examinee") || pathname.startsWith("/scribe") || pathname.startsWith("/authority")
-                  ? "text-white"
-                  : "text-slate-300"
-              }`}
-            >
-              {isBn ? "সেবাসমূহ" : "Services"}
-              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-              {(pathname.startsWith("/examinee") || pathname.startsWith("/scribe") || pathname.startsWith("/authority")) && (
-                <span className="absolute inset-x-3 -bottom-0.5 h-0.5 rounded-full bg-[#f2b544]" />
-              )}
-            </button>
-            {openMenu === "services" && (
-              <div className="absolute left-0 top-full mt-2 w-64 rounded-2xl border border-white/10 bg-[#0b1320]/95 p-2 shadow-2xl backdrop-blur-xl">
-                <Link href="/examinee" onClick={() => setOpenMenu(null)} className="block rounded-xl px-3.5 py-2.5 hover:bg-white/10">
-                  <div className="text-sm font-semibold text-white">{isBn ? "পরীক্ষার্থী পোর্টাল" : "Examinee Portal"}</div>
-                  <div className="text-xs text-slate-400">{isBn ? "আবেদন, ম্যাচিং ও ৭-দিনের প্রস্তুতি" : "Requests, matching & readiness"}</div>
-                </Link>
-                <Link href="/scribe" onClick={() => setOpenMenu(null)} className="block rounded-xl px-3.5 py-2.5 hover:bg-white/10">
-                  <div className="text-sm font-semibold text-white">{isBn ? "শ্রুতিলিপিকার পোর্টাল" : "Scribe Portal"}</div>
-                  <div className="text-xs text-slate-400">{isBn ? "অ্যাসাইনমেন্ট গ্রহণ ও সেফগার্ডিং" : "Accept invites & safeguarding"}</div>
-                </Link>
-                <Link href="/authority" onClick={() => setOpenMenu(null)} className="block rounded-xl px-3.5 py-2.5 hover:bg-white/10">
-                  <div className="text-sm font-semibold text-white">{isBn ? "কর্তৃপক্ষ ড্যাশবোর্ড" : "Authority Dashboard"}</div>
-                  <div className="text-xs text-slate-400">{isBn ? "যাচাই, অনুমোদন ও অডিট লগ" : "Review, approve & audit trail"}</div>
-                </Link>
-              </div>
-            )}
-          </div>
-
-          <Link
-            href="/#policy-simulator"
-            className="relative rounded-full px-3.5 py-1.5 text-slate-300 transition hover:text-white"
-          >
-            {isBn ? "পলিসি ইঞ্জিন" : "Policy Engine"}
-          </Link>
-
-          <Link
-            href="/roadmap"
-            className={`relative rounded-full px-3.5 py-1.5 transition hover:text-white ${
-              pathname === "/roadmap" ? "text-white" : "text-slate-300"
-            }`}
-          >
-            {isBn ? "রোডম্যাপ" : "Roadmap"}
-            {pathname === "/roadmap" && (
-              <span className="absolute inset-x-3 -bottom-0.5 h-0.5 rounded-full bg-[#f2b544]" />
-            )}
-          </Link>
-
-          <Link
-            href="/docs"
-            className={`relative rounded-full px-3.5 py-1.5 transition hover:text-white ${
-              pathname === "/docs" ? "text-white" : "text-slate-300"
-            }`}
-          >
-            {isBn ? "ডক্স" : "Docs"}
-            {pathname === "/docs" && (
-              <span className="absolute inset-x-3 -bottom-0.5 h-0.5 rounded-full bg-[#f2b544]" />
-            )}
-          </Link>
-        </nav>
-
-        {/* Right controls: A11y + Lang + Auth */}
-        <div className="flex items-center gap-1.5 rounded-full border border-white/10 bg-[var(--color-pill-bg)] px-2.5 py-1.5 shadow-lg backdrop-blur-xl">
-          <button
-            type="button"
-            onClick={() => setLang(lang === "bn" ? "en" : "bn")}
-            className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold text-slate-200 transition hover:bg-white/10 hover:text-white"
-            aria-label="Toggle language between Bangla and English"
-            title="Language"
-          >
-            <Globe className="h-3.5 w-3.5 text-teal-300" aria-hidden="true" />
-            <span>{lang === "bn" ? "EN" : "বাং"}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={cycleTheme}
-            className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold text-slate-200 transition hover:bg-white/10 hover:text-white"
-            aria-label={`Switch contrast theme (current: ${theme})`}
-            title={`Theme: ${theme}`}
-          >
-            {theme === "dark" && <Moon className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />}
-            {theme === "high-contrast" && <Contrast className="h-3.5 w-3.5 text-yellow-300" aria-hidden="true" />}
-            {theme === "light" && <Sun className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setFontScale(fontScale >= 1.2 ? 1.0 : fontScale + 0.1)}
-            className="hidden rounded-full px-2 py-1 text-xs font-bold text-slate-200 transition hover:bg-white/10 sm:inline-flex"
-            aria-label={`Adjust text size (current ${Math.round(fontScale * 100)}%)`}
-            title="Text size"
-          >
-            A{fontScale > 1.0 ? "+" : ""}
-          </button>
-
-          {user ? (
-            <div className="hidden items-center gap-1.5 sm:flex">
-              <Link
-                href={dashboardHref}
-                className="inline-flex items-center gap-1.5 rounded-full bg-teal-500/20 px-3 py-1 text-xs font-semibold text-teal-200 transition hover:bg-teal-500/30"
-              >
-                <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{user.role}</span>
-              </Link>
-              <button
-                type="button"
-                onClick={() => void handleLogout()}
-                className="rounded-full p-1.5 text-slate-300 transition hover:bg-white/10 hover:text-red-300"
-                aria-label="Sign out"
-                title="Sign out"
-              >
-                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            </div>
-          ) : (
-            <Link
-              href="/login"
-              className="hidden rounded-full bg-[#00a3a8] px-3.5 py-1 text-xs font-semibold text-white transition hover:bg-[#00b8be] sm:inline-flex"
-            >
-              {isBn ? "লগইন" : "Sign In"}
-            </Link>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setMobileOpen(!mobileOpen)}
-            className="rounded-full p-1.5 text-slate-200 hover:bg-white/10 lg:hidden"
-            aria-label="Toggle mobile menu"
-            aria-expanded={mobileOpen}
-          >
-            {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-          </button>
-        </div>
+  </>;
+  return <header className="site-head no-print" onClick={e=>{if((e.target as Element).closest("a")) open("")}}>
+    <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-4 sm:px-6">
+      <Link href="/" className="wordmark"><span className="symbol"><BookOpen size={25}/></span>{t("শ্রুতিসাথী","ShrutiSathi")}</Link>
+      <nav className="nav-links hidden lg:flex gap-6 font-semibold">{links}</nav>
+      <div className="flex items-center gap-1 sm:gap-2">
+        <button onClick={()=>setLang(bn?"en":"bn")} className="tool font-semibold">{bn?"EN":"বাং"}</button>
+        <button className="tool" aria-label={theme==="dark"?t("দিন","Light"):t("রাত","Dark")} onClick={()=>setTheme(theme==="dark"?"light":"dark")}>{theme==="dark"?<Sun/>:<Moon/>}</button>
+        <button className="tool" aria-expanded={panel==="access"} aria-label={t("সহায়ক সেটিংস","Accessibility")} onClick={()=>open(panel==="access"?"":"access")}><Accessibility/></button>
+        <Link href={user?dashboard:"/login"} className="btn-primary hidden sm:inline-flex">{user?t("ড্যাশবোর্ড","Dashboard"):t("লগইন","Sign in")}</Link>
+        {user&&<button className="tool" aria-label={t("লগআউট","Log out")} onClick={async()=>{await logout();router.push("/")}}><LogOut/></button>}
+        <button className="tool mobile-toggle lg:hidden" aria-label={t("মেনু","Menu")} aria-expanded={panel==="menu"} onClick={()=>open(panel==="menu"?"":"menu")}>{panel==="menu"?<X/>:<Menu/>}</button>
       </div>
-
-      {/* Mobile drawer */}
-      {mobileOpen && (
-        <div className="mx-auto mt-2 max-w-7xl rounded-2xl border border-white/10 bg-[#0b1320]/95 p-4 text-sm text-slate-100 shadow-2xl backdrop-blur-xl lg:hidden">
-          <div className="flex flex-col gap-2">
-            <Link href="/" onClick={() => setMobileOpen(false)} className="rounded-xl px-3 py-2 hover:bg-white/10">{isBn ? "হোম" : "Home"}</Link>
-            <Link href="/examinee" onClick={() => setMobileOpen(false)} className="rounded-xl px-3 py-2 hover:bg-white/10">{isBn ? "পরীক্ষার্থী পোর্টাল" : "Examinee Portal"}</Link>
-            <Link href="/scribe" onClick={() => setMobileOpen(false)} className="rounded-xl px-3 py-2 hover:bg-white/10">{isBn ? "শ্রুতিলিপিকার পোর্টাল" : "Scribe Portal"}</Link>
-            <Link href="/authority" onClick={() => setMobileOpen(false)} className="rounded-xl px-3 py-2 hover:bg-white/10">{isBn ? "কর্তৃপক্ষ ড্যাশবোর্ড" : "Authority Dashboard"}</Link>
-            <Link href="/roadmap" onClick={() => setMobileOpen(false)} className="rounded-xl px-3 py-2 hover:bg-white/10">{isBn ? "রোডম্যাপ" : "Roadmap"}</Link>
-            <Link href="/docs" onClick={() => setMobileOpen(false)} className="rounded-xl px-3 py-2 hover:bg-white/10">{isBn ? "ডকুমেন্টেশন (/docs)" : "Documentation (/docs)"}</Link>
-            {user ? (
-              <button type="button" onClick={() => { setMobileOpen(false); void handleLogout(); }} className="rounded-xl px-3 py-2 text-left text-red-300 hover:bg-white/10">
-                {isBn ? "লগআউট" : "Sign Out"} ({user.role})
-              </button>
-            ) : (
-              <Link href="/login" onClick={() => setMobileOpen(false)} className="mt-1 rounded-xl bg-[#00a3a8] px-3 py-2 text-center font-semibold text-white">
-                {isBn ? "লগইন / ডেমো অ্যাক্সেস" : "Sign In / Demo Access"}
-              </Link>
-            )}
-          </div>
-        </div>
-      )}
-    </header>
-  );
+    </div>
+    {panel==="menu"&&<nav className="grid gap-5 p-5 lg:hidden">{links}<Link href={user?dashboard:"/login"} className="btn-primary">{user?t("ড্যাশবোর্ড","Dashboard"):t("লগইন","Sign in")}</Link></nav>}
+    {panel==="access"&&<div className="mx-auto flex flex-wrap items-center justify-center gap-4 p-4">
+      <label>{t("লেখার আকার","Text size")} {Math.round(fontScale*100)}% <input type="range" min="1" max="1.6" step=".1" value={fontScale} onChange={e=>setFontScale(+e.target.value)}/></label>
+      <label><input type="checkbox" checked={theme==="high-contrast"} onChange={e=>setTheme(e.target.checked?"high-contrast":"light")}/> {t("উচ্চ কনট্রাস্ট","High contrast")}</label>
+      <label><input type="checkbox" checked={motion} onChange={e=>reduce(e.target.checked)}/> {t("গতি কমান","Reduce motion")}</label>
+      <label><input type="checkbox" checked={spacing} onChange={e=>space(e.target.checked)}/> {t("লাইনের ফাঁক","Line spacing")}</label>
+      <button className="btn-secondary" onClick={speak}><Volume2/>{t("শুনুন / থামুন","Read / Stop")}</button><span role="status">{message}</span>
+    </div>}
+  </header>
 }

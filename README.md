@@ -7,16 +7,18 @@
 - **UN Target:** **Target 10.2**
 - **Repository:** https://github.com/rabbi1067/Hackathon3.0
 
-> **Honesty & Scope Notice:** Only **ShrutiSathi** is implemented in this competition build. Long-term ShomotaSetu modules (DressAble AI, MedAssist, MoveAble, VoiceBridge, LearnAble, WorkBridge, SafeConnect, CareCircle) are roadmap-only. All accounts, SMS/OTP notices, exam records, and documents are **synthetic / simulated demo data**.
+Students who cannot write independently need a confirmed scribe, a backup and a clear way to see which approvals are still missing. ShrutiSathi brings these steps into one Bengali and English workflow.
+
+> Use fictional data only. Registration, scheduling, eligibility, account review, consent records, reports and assignment changes use the backend. Accounts and exam examples are synthetic. SMS, email and examination centre delivery are simulated. No external identity or government verification is performed.
 
 ## Architecture (Separate Frontend & Backend)
 
 - `/frontend` — **Next.js 15 (App Router) + React 19 + TypeScript + Tailwind CSS v4 + Lucide React**
-  - Accessible Light / Dark / **High-Contrast 7:1 Yellow-Black** themes, text scaling, Bangla/English toggle, keyboard navigation, `aria-live="polite"`.
+  - Accessible Light / Dark / high contrast themes, text scaling, Bangla/English toggle, keyboard navigation, `aria-live="polite"`.
   - Same-origin `/api/v1/*` rewrite proxy to Spring Boot backend (eliminates cross-origin cookie issues).
-- `/backend` — **Java 21 LTS + Spring Boot 3.4.5 (Modular Monolith) + Spring Security + Spring Data JPA + Flyway + PostgreSQL (Supabase prod) / H2 PostgreSQL-mode (local) + OpenAPI/Swagger**
+- `/backend` — **Java 21 LTS + Spring Boot 3.4.5 (Modular Monolith) + Spring Security + Spring Data JPA + Flyway + PostgreSQL (production profile) / H2 PostgreSQL-mode (local) + OpenAPI/Swagger**
   - SOLID architecture: Strategy Pattern (`ScribeEligibilityRule`), SRP services, constructor DI, `@Version` optimistic locking, BCrypt (cost 12), HttpOnly session cookies, sliding-window rate limiting, redacted audit logs.
-- `/docs` — [HLD.md](docs/HLD.md), [SECURITY.md](docs/SECURITY.md), [DEPLOYMENT.md](docs/DEPLOYMENT.md), [ASSET_SOURCES.md](docs/ASSET_SOURCES.md), [AI_DISCLOSURE.md](docs/AI_DISCLOSURE.md).
+- `/docs` is the public guide in [the Next.js app](frontend/src/app/docs/page.tsx).
 
 ## Pre-Created Demo Credentials (Instant Access)
 
@@ -24,6 +26,8 @@
 |---|---|---|---|
 | EXAMINEE | `examinee@shrutisathi.demo` | `DemoPass@2026` | `/examinee` |
 | SCRIBE (Class 8) | `scribe@shrutisathi.demo` | `DemoPass@2026` | `/scribe` |
+| Backup scribe | `scribe2@shrutisathi.demo` | `DemoPass@2026` | `/scribe` |
+| Grade 9 example | `scribe3@shrutisathi.demo` | `DemoPass@2026` | `/scribe` |
 | AUTHORITY | `authority@shrutisathi.demo` | `DemoPass@2026` | `/authority` |
 | ADMIN | `admin@shrutisathi.demo` | `DemoPass@2026` | `/authority` |
 
@@ -33,7 +37,7 @@
 ```bash
 cd backend
 export JAVA_HOME=/path/to/jdk-21
-mvn spring-boot:run
+mvn spring-boot:run -Dspring-boot.run.profiles=local
 # API: http://localhost:8080
 # Swagger UI: http://localhost:8080/swagger-ui.html
 # Health: http://localhost:8080/actuator/health
@@ -42,7 +46,7 @@ mvn spring-boot:run
 ### Frontend (Next.js)
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 # App: http://localhost:3000
 # Docs: http://localhost:3000/docs
@@ -62,6 +66,33 @@ cd frontend && npm run typecheck && npm run build
 - Unmapped exam levels return `NEEDS_AUTHORITY_REVIEW`.
 - 7-day readiness tracker is an internal target; guardian consent is a platform safeguarding workflow; printed Bangla letters are drafts, not official approval certificates.
 
-## Third-Party & AI Disclosure
+## What changed
 
-See [docs/AI_DISCLOSURE.md](docs/AI_DISCLOSURE.md) and the live `/docs` page.
+- A shorter homepage, eligibility form, responsive header, role-specific navigation and sign-in. The project guide, setup and synthetic activity counts live under /docs. Light, night and high contrast themes use Manrope and Noto Sans Bengali. Accessibility settings include bigger text, line spacing, reduced motion and optional reading of up to 3,000 characters via the browser's available voices.
+- Student and scribe registration uses fictional aliases. An alias signs in directly or with the @shrutisathi.demo suffix. Public registration cannot create an admin or authority. New scribes need profile verification in the admin roster.
+- Students choose date and time in Dhaka, language, centre and subject. A scored shortlist explains eligibility. Active slot and availability checks, profile locking and acceptance checks protect nominations. The stored score uses the same calculation as the shortlist.
+- The dashboard shows readiness progress, a practice confirmation, private guardian links, a printable application and SOS support. The guardian opens the private link without a login. Keep it private. Consent decisions cannot be submitted again after completion.
+- Scribes can set or clear one continuous availability window for new assignments. They can accept and withdraw invitations. Withdrawal or authority rejection reopens affected readiness tasks, clears stale centre notification state and checks whether a backup can take over while retaining its own acceptance and approval state.
+- Authorities can search and filter applications, record a reason, and issue a simulated notice after approval. Admins can verify or pause matching for a scribe and close submitted reports. Users can track their own accessibility, safety and feedback reports. Simulated notifications omit message bodies from server logs.
+- Docker supplies the backend URL at frontend build time. For custom hosts set BACKEND_INTERNAL_URL before npm run build or npm run dev. The default is http://localhost:8080. Set APP_ALLOWED_ORIGINS and APP_PUBLIC_BASE_URL to the deployed HTTPS origin and APP_COOKIE_SECURE=true for HTTPS. Configure database credentials outside source control.
+
+## Repeatable evaluation
+
+Use Java 21, Maven, Node 22 and Python 3. Start both services as described above with an empty local H2 database. H2 data resets on restart. With Docker, use a fresh test database and run docker compose up --build. Do not use these demo accounts with personal data.
+
+From the repository root run `python backend/smoke.py 8080` against a disposable local API. Substitute the actual API port. This creates synthetic accounts, reports and applications and changes assignment states. It checks role dashboards, signup restrictions, ownership, scribe verification, availability, report resolution, matching scores, guardian approval and replay handling, practice, print preview, centre notices, withdrawal, rejection recovery and SOS. Use a fresh instance for repeated testing to avoid shared state and login throttling.
+
+For manual evaluation, sign in as the examinee, create a future SSC exam, nominate the two grade 8 scribes and accept each invitation in its own account. Open the private guardian links, consent, then approve each as the authority. Withdraw the primary. Check the promoted backup and the reopened centre task. Check the same flow using keyboard navigation, high contrast, text scaling and a screen reader. The grade 9 sample should be ineligible for SSC.
+
+## Third-party and AI disclosure
+
+- Frontend dependencies and versions are in frontend/package.json and package-lock.json. They include Next.js, React, TypeScript, Tailwind CSS, PostCSS, Lucide React and Zod. Google Fonts supplies Manrope and Noto Sans Bengali via next/font. Speech uses the device/browser speech service. Sharp converted the new illustration to WebP.
+- Backend versions are in backend/pom.xml and the Spring Boot dependency management it imports. Spring Web, Security, Validation, Data JPA, Actuator, Flyway, PostgreSQL, H2, springdoc and Spring test libraries support the service. Docker Compose and GitHub Actions provide environment and build configuration. The smoke script uses only Python's standard library.
+- The initial project disclosure lists Antigravity and Gemini for scaffolding, documentation and initial artwork. OpenAI Codex assisted with the redesign, registration, backend workflows, tests and documentation. OpenAI ImageGen created frontend/public/brand/exam.webp for this project. Existing legacy illustrations are not shown on the redesigned homepage. No external student dataset is used.
+- The project-specific exam workflow combines eligibility rules, ranking, consent, backup handling, readiness, review and reporting. The app uses deterministic rules and human approval. No AI model decides eligibility. Synthetic counts are not real-world impact measurements.
+
+## Limits and submission checks
+
+This is a competition build. Alias registration has no verified identity or password recovery. Profile review is manual. Guardian links do not independently authenticate guardians. SOS interest and simulated notifications do not guarantee a replacement. A school must validate the configured rules before use. No accessibility certification is claimed.
+
+Before submitting, verify the public HTTPS app and /docs, all accounts, PostgreSQL and the exact public GitHub SHA. Record the same build in a public video up to three minutes, clearly labelling simulated delivery. Include all role credentials in the form. Keep links available through results and observe the portal deadline and freeze.

@@ -15,7 +15,7 @@ public class SimulatedNotificationAdapter implements NotificationService {
     @Override
     public String sendSimulated(String channel, String recipientLabel, String message) {
         String notice = "[SIMULATED " + channel.toUpperCase() + " — DEMO ONLY] To: " + recipientLabel + " | " + message;
-        log.info(notice);
+        log.info("Simulated {} notification recorded",channel);
         return notice;
     }
 }

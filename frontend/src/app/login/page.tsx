@@ -1,8 +1,8 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { KeyRound, ShieldCheck, UserCheck, Users } from "lucide-react";
+import { ArrowRight, ShieldCheck, UserCheck, Users, Eye, EyeOff } from "lucide-react";
 import { useApp } from "@/shared/components/AppContext";
 import { apiRequest, ApiClientError, AuthUser } from "@/shared/lib/api";
 
@@ -37,6 +37,8 @@ const DEMO_ACCOUNTS = [
     dest: "/authority",
     icon: ShieldCheck,
   },
+  { role:"SCRIBE", email:"scribe2@shrutisathi.demo",titleBn:"বিকল্প শ্রুতিলেখক",titleEn:"Backup scribe",descBn:"বিকল্প দায়িত্ব গ্রহণ করুন।",descEn:"Accept a backup assignment.",dest:"/scribe",icon:Users },
+  { role:"ADMIN",email:"admin@shrutisathi.demo",titleBn:"অ্যাডমিন",titleEn:"Administrator",descBn:"রিপোর্ট ও ব্যবহারকারী দেখুন।",descEn:"Review reports and accounts.",dest:"/authority",icon:ShieldCheck },
 ];
 
 export default function LoginPage() {
@@ -70,120 +72,62 @@ export default function LoginPage() {
     }
   };
 
-  const handleSubmit = (e: FormEvent) => {
+  const [signup,register]=useState(false);
+  const [scribe,choose]=useState(false);
+  const [visible,show]=useState(false);
+  const t=(bn:string,en:string)=>isBn?bn:en;
+  useEffect(()=>{
+    const join=new URLSearchParams(location.search).get("join");
+    if(location.hash==="#roles") document.getElementById("roles")?.setAttribute("open","");
+    if(join){register(true);choose(join==="scribe")}
+  },[]);
+  async function submit(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
-    void performLogin(email, password);
-  };
-
-  return (
-    <div className="mx-auto grid max-w-5xl gap-8 py-6 lg:grid-cols-12">
-      <div className="glass-card p-6 sm:p-8 lg:col-span-5">
-        <div className="mb-5 flex items-center gap-2 text-teal-300">
-          <KeyRound className="h-5 w-5" aria-hidden="true" />
-          <span className="text-xs font-semibold uppercase tracking-wider">
-            {isBn ? "সিকিউর সেশন লগইন" : "Secure Session Login"}
-          </span>
-        </div>
-        <h1 className="text-2xl font-bold">{isBn ? "শ্রুতিসাথীতে লগইন করুন" : "Sign in to ShrutiSathi"}</h1>
-        <p className="mt-1.5 text-sm text-[var(--color-text-secondary)]">
-          {isBn
-            ? "HttpOnly সেশন কুকি ব্যবহার করা হয়; ব্রাউজারে কোনো টোকেন লোকালস্টোরেজে রাখা হয় না।"
-            : "Uses HttpOnly server-side session cookies; no bearer tokens are stored in localStorage."}
-        </p>
-
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-          <div>
-            <label htmlFor="login-email" className="mb-1.5 block text-sm font-semibold">
-              {isBn ? "ইমেইল" : "Email"}
-            </label>
-            <input
-              id="login-email"
-              type="email"
-              required
-              autoComplete="username"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="input-field"
-              placeholder="examinee@shrutisathi.demo"
-            />
-          </div>
-          <div>
-            <label htmlFor="login-password" className="mb-1.5 block text-sm font-semibold">
-              {isBn ? "পাসওয়ার্ড" : "Password"}
-            </label>
-            <input
-              id="login-password"
-              type="password"
-              required
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="input-field"
-              placeholder="DemoPass@2026"
-            />
-          </div>
-
-          {error && (
-            <div role="alert" className="rounded-xl border border-red-400/40 bg-red-500/10 p-3 text-sm text-red-200">
-              {error}
-            </div>
-          )}
-
-          <button type="submit" disabled={loading} className="btn-primary w-full">
-            {loading ? (isBn ? "লগইন হচ্ছে..." : "Signing in...") : isBn ? "লগইন করুন" : "Sign In"}
-          </button>
-        </form>
-      </div>
-
-      <div className="space-y-4 lg:col-span-7">
-        <div className="glass-card p-6">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold">
-              {isBn ? "জাজদের জন্য ওয়ান-ক্লিক ডেমো অ্যাকাউন্ট" : "One-Click Judge Demo Access"}
-            </h2>
-            <span className="rounded-full bg-amber-400/15 px-2.5 py-0.5 text-xs font-semibold text-amber-300">
-              DEMO DATA
-            </span>
-          </div>
-          <p className="mt-1.5 text-sm text-[var(--color-text-secondary)]">
-            {isBn
-              ? "কোনো রেজিস্ট্রেশন বা OTP ছাড়াই প্রতিটি রোল তাৎক্ষণিক টেস্ট করুন। পাসওয়ার্ড: DemoPass@2026"
-              : "Test every role instantly without registration or email verification. Password: DemoPass@2026"}
-          </p>
-
-          <div className="mt-5 grid gap-3">
-            {DEMO_ACCOUNTS.map((acc) => {
-              const Icon = acc.icon;
-              return (
-                <button
-                  key={acc.role}
-                  type="button"
-                  disabled={loading}
-                  onClick={() => void performLogin(acc.email, "DemoPass@2026", acc.dest)}
-                  className="flex w-full items-start gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4 text-left transition hover:border-teal-400/50 hover:bg-[var(--color-surface-hover)]"
-                >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-500/15 text-teal-300">
-                    <Icon className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <div className="flex-1">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-bold text-[var(--color-text-primary)]">
-                        {isBn ? acc.titleBn : acc.titleEn}
-                      </span>
-                      <code className="rounded bg-black/25 px-2 py-0.5 text-xs text-teal-300">
-                        {acc.email}
-                      </code>
-                    </div>
-                    <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
-                      {isBn ? acc.descBn : acc.descEn}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
+    const handle=email.trim().toLowerCase();
+    if(!signup) return performLogin(handle.includes("@")?handle:handle+"@shrutisathi.demo",password);
+    setLoading(true);setError(null);
+    const fields=Object.fromEntries(new FormData(e.currentTarget));
+    try {
+      const created=await apiRequest<{email:string}>("/api/v1/auth/register",{
+        method:"POST",body:JSON.stringify({...fields,handle,password,role:scribe?"SCRIBE":"EXAMINEE",grade:scribe?Number(fields.grade):undefined})
+      });
+      await performLogin(created.email,password);
+    } catch(e){setError(e instanceof Error?e.message:"Please try again")}
+    finally{setLoading(false)}
+  }
+  return <div className="auth-layout">
+    <div className="auth-art"><img src="/brand/exam.webp" alt=""/><p>{t("পরীক্ষায় সমান সুযোগ, সবার অধিকার।","Equal access to every exam.")}</p></div>
+    <div className="auth-panel">
+      <h1>{signup?t("অ্যাকাউন্ট খুলুন","Create an account"):t("স্বাগতম","Welcome back")}</h1>
+      <p>{signup?t("শুধু কাল্পনিক তথ্য দিন।","Use fictional data only."):t("শ্রুতিসাথীতে লগইন করুন।","Sign in to ShrutiSathi.")}</p>
+      <form className="grid gap-4 my-5" onSubmit={submit}>
+        {signup&&<>
+          <label>{t("আমি একজন","I am a")}<select className="input-field" value={scribe?"SCRIBE":"EXAMINEE"} onChange={e=>choose(e.target.value==="SCRIBE")}>
+            <option value="EXAMINEE">{t("পরীক্ষার্থী","Student")}</option><option value="SCRIBE">{t("শ্রুতিলেখক","Scribe")}</option>
+          </select></label>
+          <label>{t("ছদ্মনাম","Display alias")}<input className="input-field" name="name" required maxLength={80}/></label>
+          {scribe&&<fieldset className="grid gap-3 sm:grid-cols-2">
+            <label>{t("শ্রেণি","Grade")}<input className="input-field" type="number" name="grade" min={1} max={16} required/></label>
+            <label>{t("কাল্পনিক জন্মতারিখ","Fictional birth date")}<input className="input-field" type="date" name="birth" required/></label>
+            {Object.entries({institution:t("প্রতিষ্ঠান","Institution"),area:t("এলাকা","Area"),languages:t("ভাষা","Languages"),subjects:t("বিষয়","Subjects")}).map(([name,label])=><label key={name}>{label}<input className="input-field" required name={name} maxLength={120}/></label>)}
+            <p className="sm:col-span-2">{t("যাচাইয়ের পর আপনার নাম তালিকায় আসবে।","An administrator must verify your profile before matching.")}</p>
+          </fieldset>}
+        </>}
+        <label>{signup?t("ইউজারনেম","Username"):t("ইউজারনেম বা ইমেইল","Username or email")}
+          <input value={email} required autoComplete="username" pattern={signup?"[a-zA-Z0-9_\\-]{3,40}":undefined} className="input-field" onChange={e=>setEmail(e.target.value)}/>
+          {signup&&<small>{t("৩–৪০টি ইংরেজি অক্ষর, সংখ্যা বা আন্ডারস্কোর","3–40 letters, digits or underscores")}</small>}
+        </label>
+        <label htmlFor="pass">{t("পাসওয়ার্ড","Password")}{signup&&t(" (অন্তত ১০ অক্ষর)"," (10+ characters)")}</label>
+        <div className="relative -mt-3"><input id="pass" className="input-field pr-14" type={visible?"text":"password"} minLength={signup?10:1} maxLength={72} required autoComplete={signup?"new-password":"current-password"} value={password} onChange={e=>setPassword(e.target.value)}/>
+          <button type="button" className="tool absolute top-1 right-1" aria-label={visible?t("লুকান","Hide password"):t("দেখুন","Show password")} onClick={()=>show(!visible)}>{visible?<EyeOff/>:<Eye/>}</button></div>
+        {error&&<p role="alert" className="text-red-300">{error}</p>}
+        <button disabled={loading} className="btn-primary">{loading?"…":signup?t("অ্যাকাউন্ট খুলুন","Create account"):t("লগইন করুন","Sign in")} <ArrowRight size={19}/></button>
+      </form>
+      <button className="text-link" onClick={()=>{register(!signup);setError(null);setPassword("");setEmail("")}}>{signup?t("আগেই অ্যাকাউন্ট আছে? লগইন করুন","Already registered? Sign in"):t("নতুন ব্যবহারকারী? অ্যাকাউন্ট খুলুন","New here? Create an account")}</button>
+      <details id="roles" className="mt-6 border-t border-[var(--color-border)] pt-4" >
+        <summary>{t("ডেমো অ্যাকাউন্ট","Demo accounts")}</summary>
+        <div className="grid gap-2 mt-3">{DEMO_ACCOUNTS.map(a=><button disabled={loading} key={a.email} className="btn-secondary" onClick={()=>performLogin(a.email,"DemoPass@2026",a.dest)}><a.icon size={18}/>{t(a.titleBn,a.titleEn)}</button>)}</div>
+      </details>
     </div>
-  );
+  </div>
 }

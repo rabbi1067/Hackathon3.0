@@ -33,6 +33,7 @@ public class PublicController {
                 "domain", "Domain B — UN SDG 10, Target 10.2",
                 "activePolicyVersion", active.getVersionLabel(),
                 "demoScribesAvailable", scribeProfileRepository.findByActiveTrue().size(),
+                "approved", requestRepository.countByStatus("APPROVED"),
                 "demoRequestsTracked", requestRepository.count(),
                 "dataNotice", "All metrics reflect synthetic demonstration data only."
         );

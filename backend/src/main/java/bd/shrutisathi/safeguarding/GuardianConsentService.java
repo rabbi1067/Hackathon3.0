@@ -87,6 +87,7 @@ public class GuardianConsentService {
         );
     }
 
+    @Transactional(readOnly=true)
     public Map<String, Object> inspectToken(String rawToken) {
         String hash = TokenHasher.sha256Hex(rawToken);
         GuardianConsent consent = consentRepository.findByTokenHash(hash)
@@ -125,6 +126,10 @@ public class GuardianConsentService {
         }
 
         consent.incrementAttempts();
+        if (!"PENDING".equals(consent.getStatus()) ||
+                !java.util.Set.of("NOMINATED","ACCEPTED").contains(consent.getMatch().getStatus())) {
+            throw new ApiException(HttpStatus.CONFLICT, "CONSENT_CLOSED", "This consent request is closed.");
+        }
         consent.setStatus(approved ? "APPROVED" : "REJECTED");
         consent.setSignedAt(Instant.now());
         consent.setSignatureNote(signatureNote != null ? signatureNote.trim() : (approved ? "Acknowledged" : "Declined"));
@@ -134,10 +139,10 @@ public class GuardianConsentService {
         match.setSafeguardingCleared(approved);
         matchRepository.save(match);
 
-        if (approved) {
+        if (approved && "PRIMARY".equals(match.getSlotType())) {
             readinessTrackerService.markCompleted(match.getRequest().getId(), "GUARDIAN_CONSENT",
                     "Guardian acknowledgement recorded (platform safeguard)");
-        } else {
+        } else if (!approved && "PRIMARY".equals(match.getSlotType())) {
             readinessTrackerService.markAtRisk(match.getRequest().getId(), "GUARDIAN_CONSENT",
                     "Guardian declined consent; backup required");
         }

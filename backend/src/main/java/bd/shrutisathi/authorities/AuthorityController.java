@@ -33,13 +33,15 @@ public class AuthorityController {
     private final NotificationService notificationService;
     private final AuditService auditService;
     private final UserRepository userRepository;
+    private final bd.shrutisathi.matching.ScribeMatchingService matching;
 
     public AuthorityController(ExaminationRequestRepository requestRepository,
                                ScribeMatchRepository matchRepository,
                                ReadinessTrackerService readinessTrackerService,
                                NotificationService notificationService,
                                AuditService auditService,
-                               UserRepository userRepository) {
+                               UserRepository userRepository, bd.shrutisathi.matching.ScribeMatchingService matching) {
+        this.matching = matching;
         this.requestRepository = requestRepository;
         this.matchRepository = matchRepository;
         this.readinessTrackerService = readinessTrackerService;
@@ -115,17 +117,25 @@ public class AuthorityController {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_DECISION", "Decision must be APPROVED or REJECTED.");
         }
 
+        if (!"ACCEPTED".equals(match.getStatus())) {
+            throw new ApiException(HttpStatus.CONFLICT,"NOT_ACCEPTED","Scribe acceptance required before a decision.");
+        }
+        if ("APPROVED".equals(normalized) && match.isSafeguardingRequired() && !match.isSafeguardingCleared()) {
+            throw new ApiException(HttpStatus.CONFLICT,"CONSENT_REQUIRED","Guardian consent is required first.");
+        }
         match.setAuthorityDecision(normalized);
         match.setAuthorityReason(dto.reason().trim());
         match.setAuthorityDecidedBy(authority);
         match.setAuthorityDecidedAt(Instant.now());
         if ("APPROVED".equals(normalized)) {
             match.setStatus("APPROVED");
-            match.getRequest().setStatus("APPROVED");
+            if ("PRIMARY".equals(match.getSlotType())) {
+                match.getRequest().setStatus("APPROVED");
             readinessTrackerService.markCompleted(match.getRequest().getId(), "AUTHORITY_DECISION",
                     "Approved by " + authority.getFullName() + ": " + dto.reason().trim());
+            }
         } else {
-            match.setStatus("REJECTED");
+            matching.reject(match,dto.reason().trim(),authority);
         }
         matchRepository.save(match);
         requestRepository.save(match.getRequest());
@@ -148,6 +158,9 @@ public class AuthorityController {
         ExaminationRequest req = requestRepository.findById(requestId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "REQUEST_NOT_FOUND", "Request not found."));
 
+        if (!"APPROVED".equals(req.getStatus())) {
+            throw new ApiException(HttpStatus.CONFLICT,"NOT_APPROVED","Approve the primary scribe first.");
+        }
         req.setCentreNotified(true);
         req.setCentreNotifiedAt(Instant.now());
         requestRepository.save(req);

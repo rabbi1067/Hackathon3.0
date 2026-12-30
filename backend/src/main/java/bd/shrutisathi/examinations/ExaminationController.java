@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+@org.springframework.transaction.annotation.Transactional
 @RestController
 @RequestMapping("/api/v1/examination-requests")
 public class ExaminationController {
@@ -61,7 +62,7 @@ public class ExaminationController {
             @NotBlank String examLevel,
             @NotBlank @Size(max = 160) String examName,
             @NotBlank @Size(max = 140) String subject,
-            @NotNull Instant examStartsAt,
+            @NotNull @jakarta.validation.constraints.Future Instant examStartsAt,
             @Min(15) @Max(600) int durationMinutes,
             @NotBlank @Size(max = 200) String centreName,
             @NotBlank @Size(max = 120) String locationArea,
@@ -145,6 +146,21 @@ public class ExaminationController {
         return toMatchDto(match);
     }
 
+    @PostMapping("/{id}/practice")
+    public Map<String, Boolean> practice(@PathVariable UUID id) {
+        var actor = CurrentUserResolver.require(userRepository);
+        var req = findAuthorized(id, actor);
+        if (!req.getExaminee().getId().equals(actor.getId()) ||
+                matchRepository.findByRequestIdOrderBySlotTypeAsc(id).stream().noneMatch(m ->
+                        "PRIMARY".equals(m.getSlotType()) && java.util.Set.of("ACCEPTED","APPROVED").contains(m.getStatus())
+                                && (!m.isSafeguardingRequired() || m.isSafeguardingCleared()))) {
+            throw new ApiException(HttpStatus.CONFLICT,"NOT_READY","Confirm the primary scribe and consent before practice.");
+        }
+        readinessTrackerService.markCompleted(id, "PRACTICE_MEETING","Confirmed by examinee");
+        auditService.record(actor,"PRACTICE_CONFIRMED","ExaminationRequest",id.toString(),"Practice confirmed");
+        return Map.of("completed",true);
+    }
+
     @GetMapping("/{id}/readiness")
     public List<Map<String, Object>> readiness(@PathVariable UUID id) {
         User actor = CurrentUserResolver.require(userRepository);
@@ -194,7 +210,7 @@ public class ExaminationController {
         ExaminationRequest req = requestRepository.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "REQUEST_NOT_FOUND", "Examination request not found."));
         // BOLA/IDOR protection: Examinees may only view their own requests.
-        if (actor.getRole() == UserRole.EXAMINEE && !req.getExaminee().getId().equals(actor.getId())) {
+        if (actor.getRole() == UserRole.SCRIBE || actor.getRole() == UserRole.EXAMINEE && !req.getExaminee().getId().equals(actor.getId())) {
             throw new ApiException(HttpStatus.NOT_FOUND, "REQUEST_NOT_FOUND", "Examination request not found.");
         }
         return req;

@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
-import { Hind_Siliguri, Inter } from "next/font/google";
+import { Inter, Noto_Sans_Bengali } from "next/font/google";
 import "./globals.css";
 import { AppProvider } from "@/shared/components/AppContext";
+import { ToastProvider } from "@/components/ToastProvider";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 
-const hindSiliguri = Hind_Siliguri({
-  subsets: ["bengali", "latin"],
+const notoBengali = Noto_Sans_Bengali({
+  subsets: ["bengali"],
   weight: ["400", "500", "600", "700"],
-  variable: "--font-hind-siliguri",
+  variable: "--font-noto-bengali",
   display: "swap",
 });
 
@@ -27,17 +28,19 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="bn" data-theme="dark" className={`${hindSiliguri.variable} ${inter.variable}`}>
+    <html lang="bn" data-theme="light" className={`${notoBengali.variable} ${inter.variable}`}>
       <body className="min-h-screen antialiased">
         <a href="#main-content" className="skip-link">
           Skip to main content / মূল কনটেন্টে যান
         </a>
         <AppProvider>
-          <Navbar />
-          <main id="main-content" className="mx-auto min-h-[75vh] max-w-7xl px-4 py-8 sm:px-6">
-            {children}
-          </main>
-          <Footer />
+          <ToastProvider>
+            <Navbar />
+            <main id="main-content" className="mx-auto min-h-[75vh] max-w-7xl px-4 py-6 sm:px-6">
+              {children}
+            </main>
+            <Footer />
+          </ToastProvider>
         </AppProvider>
       </body>
     </html>

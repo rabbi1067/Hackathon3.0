@@ -43,7 +43,7 @@ public class SosService {
         ExaminationRequest req = requestRepository.findById(requestId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "REQUEST_NOT_FOUND", "Examination request not found."));
 
-        if (!req.getExaminee().getId().equals(actor.getId()) && actor.getRole().name().equals("EXAMINEE")) {
+        if (!req.getExaminee().getId().equals(actor.getId())) {
             throw new ApiException(HttpStatus.NOT_FOUND, "REQUEST_NOT_FOUND", "Examination request not found.");
         }
 

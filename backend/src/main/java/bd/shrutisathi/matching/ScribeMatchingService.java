@@ -54,7 +54,7 @@ public class ScribeMatchingService {
     public List<Map<String, Object>> findCandidates(ExaminationRequest request) {
         Instant windowStart = request.getExamStartsAt();
         Instant windowEnd = windowStart.plus(Duration.ofMinutes(request.getDurationMinutes() + request.getExtraTimeMinutes()));
-        var examDate = windowStart.atZone(ZoneOffset.UTC).toLocalDate();
+        var examDate = windowStart.atZone(java.time.ZoneId.of("Asia/Dhaka")).toLocalDate();
 
         List<Map<String, Object>> results = new ArrayList<>();
         for (ScribeProfile sp : scribeProfileRepository.findByActiveTrue()) {
@@ -70,6 +70,7 @@ public class ScribeMatchingService {
             boolean subjectFit = sp.getSubjects().toLowerCase().contains(request.getSubject().toLowerCase());
 
             List<String> hardFilterFailures = new ArrayList<>();
+            if (!sp.covers(windowStart, windowEnd)) hardFilterFailures.add("Outside scribe availability");
             if (!verified) hardFilterFailures.add("Profile verification pending");
             if ("REJECTED".equals(policyEval.outcome())) hardFilterFailures.add(policyEval.explanationEn());
             if (hasConflict) hardFilterFailures.add("Schedule conflict with an overlapping confirmed exam");
@@ -135,10 +136,10 @@ public class ScribeMatchingService {
 
     @Transactional
     public ScribeMatch nominate(UUID requestId, UUID scribeUserId, String slotType, String chaperoneName, User actor) {
-        ExaminationRequest req = requestRepository.findById(requestId)
+        ExaminationRequest req = requestRepository.lockRequest(requestId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "REQUEST_NOT_FOUND", "Examination request not found."));
 
-        if (!req.getExaminee().getId().equals(actor.getId()) && actor.getRole().name().equals("EXAMINEE")) {
+        if (!req.getExaminee().getId().equals(actor.getId())) {
             throw new ApiException(HttpStatus.NOT_FOUND, "REQUEST_NOT_FOUND", "Examination request not found.");
         }
 
@@ -148,15 +149,20 @@ public class ScribeMatchingService {
         }
 
         List<ScribeMatch> existing = scribeMatchRepository.findByRequestIdOrderBySlotTypeAsc(requestId);
+        if (existing.stream().anyMatch(m -> normalizedSlot.equals(m.getSlotType())
+                && !Set.of("REJECTED", "WITHDRAWN").contains(m.getStatus()))) {
+            throw new ApiException(HttpStatus.CONFLICT, "SLOT_FILLED", "This slot already has a scribe.");
+        }
         long activeCount = existing.stream().filter(m -> !"WITHDRAWN".equals(m.getStatus()) && !"REJECTED".equals(m.getStatus())).count();
         if (activeCount >= 2 && existing.stream().noneMatch(m -> m.getScribe().getId().equals(scribeUserId))) {
             throw new ApiException(HttpStatus.CONFLICT, "MAX_NOMINATIONS_REACHED",
                     "Active policy allows up to 2 distinct nominations (1 primary + 1 backup).");
         }
-        if (existing.stream().anyMatch(m -> m.getScribe().getId().equals(scribeUserId) && !"WITHDRAWN".equals(m.getStatus()))) {
+        if (existing.stream().anyMatch(m -> m.getScribe().getId().equals(scribeUserId))) {
             throw new ApiException(HttpStatus.CONFLICT, "DUPLICATE_SCRIBE", "This scribe is already nominated for this request.");
         }
 
+        scribeProfileRepository.lockProfile(scribeUserId);
         User scribeUser = userRepository.findById(scribeUserId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SCRIBE_NOT_FOUND", "Scribe not found."));
         ScribeProfile profile = scribeProfileRepository.findByUserId(scribeUserId)
@@ -174,15 +180,18 @@ public class ScribeMatchingService {
             throw new ApiException(HttpStatus.CONFLICT, "TIME_CONFLICT", "This scribe already has a confirmed overlapping exam.");
         }
 
+        var candidate = findCandidates(req).stream()
+                .filter(c -> scribeUserId.equals(c.get("scribeUserId")) && Boolean.TRUE.equals(c.get("eligible")))
+                .findFirst().orElseThrow(() -> new ApiException(HttpStatus.CONFLICT, "UNAVAILABLE", "Scribe unavailable or unverified."));
         ScribeMatch match = new ScribeMatch();
         match.setRequest(req);
         match.setScribe(scribeUser);
         match.setSlotType(normalizedSlot);
         match.setStatus("NOMINATED");
-        match.setMatchScore(profile.getServiceArea().equalsIgnoreCase(req.getLocationArea()) ? 92 : 76);
-        match.setMatchExplanation(eval.explanationEn() + " | Area: " + profile.getServiceArea() + " | Language: " + profile.getLanguages());
+        match.setMatchScore((Integer) candidate.get("matchScore"));
+        match.setMatchExplanation((String) candidate.get("scoreExplanation"));
         match.setChaperoneName(chaperoneName != null && !chaperoneName.isBlank() ? chaperoneName.trim() : "Assigned Adult Supervisor (Demo)");
-        boolean under18 = profile.isUnder18At(windowStart.atZone(ZoneOffset.UTC).toLocalDate());
+        boolean under18 = profile.isUnder18At(windowStart.atZone(java.time.ZoneId.of("Asia/Dhaka")).toLocalDate());
         match.setSafeguardingRequired(under18);
         match.setSafeguardingCleared(!under18);
         match.setExamWindowStart(windowStart);
@@ -197,7 +206,7 @@ public class ScribeMatchingService {
 
         readinessTrackerService.markCompleted(requestId, "PRIMARY".equals(normalizedSlot) ? "PRIMARY_MATCH" : "BACKUP_MATCH",
                 normalizedSlot + " nominated: " + scribeUser.getFullName());
-        req.setStatus("MATCHING");
+        if ("PRIMARY".equals(normalizedSlot)) req.setStatus("MATCHING");
         requestRepository.save(req);
 
         auditService.record(actor, "SCRIBE_NOMINATED", "ScribeMatch", match.getId().toString(),
@@ -210,10 +219,18 @@ public class ScribeMatchingService {
         ScribeMatch match = scribeMatchRepository.findById(matchId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "MATCH_NOT_FOUND", "Match not found."));
 
-        if (!match.getScribe().getId().equals(actor.getId()) && actor.getRole().name().equals("SCRIBE")) {
+        if (!match.getScribe().getId().equals(actor.getId()) || !actor.getRole().name().equals("SCRIBE")) {
             throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Only the nominated scribe can accept this invitation.");
         }
 
+        if (!"NOMINATED".equals(match.getStatus())) {
+            throw new ApiException(HttpStatus.CONFLICT, "NOT_PENDING", "Invitation is no longer pending.");
+        }
+        var profile = scribeProfileRepository.lockProfile(actor.getId()).orElseThrow();
+        if (!profile.isActive() || !"VERIFIED".equals(profile.getVerificationStatus())
+                || !profile.covers(match.getExamWindowStart(), match.getExamWindowEnd())) {
+            throw new ApiException(HttpStatus.CONFLICT, "UNAVAILABLE", "Check availability and verification.");
+        }
         List<ScribeMatch> conflicts = scribeMatchRepository.findConflictingAssignments(
                 match.getScribe().getId(), match.getExamWindowStart(), match.getExamWindowEnd());
         boolean hasOtherConflict = conflicts.stream().anyMatch(c -> !c.getId().equals(matchId));
@@ -223,7 +240,7 @@ public class ScribeMatchingService {
 
         match.setStatus("ACCEPTED");
         match = scribeMatchRepository.save(match);
-        readinessTrackerService.markCompleted(match.getRequest().getId(), "SCRIBE_ACCEPTANCE",
+        if ("PRIMARY".equals(match.getSlotType())) readinessTrackerService.markCompleted(match.getRequest().getId(), "SCRIBE_ACCEPTANCE",
                 match.getScribe().getFullName() + " accepted (" + match.getSlotType() + ")");
 
         auditService.record(actor, "SCRIBE_ACCEPTED", "ScribeMatch", match.getId().toString(),
@@ -246,16 +263,36 @@ public class ScribeMatchingService {
             throw new ApiException(HttpStatus.NOT_FOUND, "MATCH_NOT_FOUND", "Match not found.");
         }
 
+        if (Set.of("WITHDRAWN","REJECTED").contains(match.getStatus())) {
+            throw new ApiException(HttpStatus.CONFLICT, "INACTIVE", "Assignment is already closed.");
+        }
+        return closeAssignment(match,reason,actor,false);
+    }
+
+    @Transactional
+    public void reject(ScribeMatch match, String reason, User authority) {
+        closeAssignment(match, reason, authority, true);
+    }
+
+    private Map<String,Object> closeAssignment(ScribeMatch match, String reason, User actor, boolean rejected) {
+        UUID matchId = match.getId();
         String previousSlot = match.getSlotType();
-        match.setStatus("WITHDRAWN");
+        match.setStatus(rejected ? "REJECTED" : "WITHDRAWN");
         match.setAuthorityReason(reason != null && !reason.isBlank() ? reason : "Withdrawn before exam");
         scribeMatchRepository.save(match);
 
-        auditService.record(actor, "SCRIBE_WITHDRAWN", "ScribeMatch", match.getId().toString(),
-                previousSlot + " scribe withdrew. Reason: " + match.getAuthorityReason());
+        auditService.record(actor, rejected ? "NOMINATION_CLOSED" : "SCRIBE_WITHDRAWN", "ScribeMatch", match.getId().toString(),
+                previousSlot + " assignment closed. Reason: " + match.getAuthorityReason());
 
         ScribeMatch promoted = null;
+        UUID requestId = match.getRequest().getId();
+        readinessTrackerService.reopen(requestId, "BACKUP_MATCH");
         if ("PRIMARY".equals(previousSlot)) {
+            readinessTrackerService.reopen(requestId, "PRIMARY_MATCH","SCRIBE_ACCEPTANCE","GUARDIAN_CONSENT",
+                    "CENTRE_NOTIFICATION","AUTHORITY_DECISION","PRACTICE_MEETING","APPLICATION_DRAFT");
+            match.getRequest().setStatus("MATCHING");
+            match.getRequest().setCentreNotified(false);
+            match.getRequest().setCentreNotifiedAt(null);
             List<ScribeMatch> siblings = scribeMatchRepository.findByRequestIdOrderBySlotTypeAsc(match.getRequest().getId());
             Optional<ScribeMatch> backupOpt = siblings.stream()
                     .filter(s -> "BACKUP".equals(s.getSlotType()) && !s.getId().equals(matchId))
@@ -269,12 +306,19 @@ public class ScribeMatchingService {
                 boolean free = conflicts.stream().allMatch(c -> c.getId().equals(backup.getId()));
                 if (free) {
                     backup.setSlotType("PRIMARY");
-                    backup.setStatus("PROMOTED");
+                    if ("APPROVED".equals(backup.getStatus())) match.getRequest().setStatus("APPROVED");
+                    if (!"NOMINATED".equals(backup.getStatus()))
+                        readinessTrackerService.markCompleted(requestId,"SCRIBE_ACCEPTANCE","Backup accepted");
+                    if (!backup.isSafeguardingRequired() || backup.isSafeguardingCleared())
+                        readinessTrackerService.markCompleted(requestId,"GUARDIAN_CONSENT","Backup cleared");
+                    if ("APPROVED".equals(backup.getStatus()))
+                        readinessTrackerService.markCompleted(requestId,"AUTHORITY_DECISION","Backup approved");
+                    // Preserve acceptance and approval state when changing slots.
                     promoted = scribeMatchRepository.save(backup);
                     readinessTrackerService.markCompleted(match.getRequest().getId(), "PRIMARY_MATCH",
                             "Backup promoted atomically: " + promoted.getScribe().getFullName());
                     auditService.record(actor, "BACKUP_PROMOTED_TO_PRIMARY", "ScribeMatch", promoted.getId().toString(),
-                            "Promoted backup scribe " + promoted.getScribe().getFullName() + " to PRIMARY after withdrawal");
+                            "Promoted backup scribe " + promoted.getScribe().getFullName() + " to PRIMARY after assignment closed");
                 }
             } else {
                 readinessTrackerService.markAtRisk(match.getRequest().getId(), "PRIMARY_MATCH",
