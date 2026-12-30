@@ -59,6 +59,15 @@ public class ScribeProfile {
     @Column(nullable = false)
     private boolean active = true;
 
+    @Column(name = "writing_speed_wpm")
+    private Integer writingSpeedWpm;
+
+    @Column(name = "symbol_familiarity", length = 160)
+    private String symbolFamiliarity;
+
+    @Column(name = "speed_verified", nullable = false)
+    private boolean speedVerified = false;
+
     @Column(name = "available_from")
     private Instant availableFrom;
 
@@ -121,4 +130,11 @@ public class ScribeProfile {
     }
     public void setActive(boolean value) { active = value; }
     public void verify(boolean value) { verificationStatus = value ? "VERIFIED" : "PENDING"; }
+
+    public Integer getWritingSpeedWpm() { return writingSpeedWpm; }
+    public void setWritingSpeedWpm(Integer writingSpeedWpm) { this.writingSpeedWpm = writingSpeedWpm; }
+    public String getSymbolFamiliarity() { return symbolFamiliarity; }
+    public void setSymbolFamiliarity(String symbolFamiliarity) { this.symbolFamiliarity = symbolFamiliarity; }
+    public boolean isSpeedVerified() { return speedVerified; }
+    public void setSpeedVerified(boolean speedVerified) { this.speedVerified = speedVerified; }
 }

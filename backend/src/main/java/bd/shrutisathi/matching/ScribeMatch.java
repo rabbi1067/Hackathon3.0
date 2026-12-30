@@ -3,6 +3,7 @@ package bd.shrutisathi.matching;
 import bd.shrutisathi.examinations.ExaminationRequest;
 import bd.shrutisathi.users.User;
 import jakarta.persistence.*;
+import bd.shrutisathi.common.state.StateMachine;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -83,7 +84,7 @@ public class ScribeMatch {
     public String getSlotType() { return slotType; }
     public void setSlotType(String slotType) { this.slotType = slotType; }
     public String getStatus() { return status; }
-    public void setStatus(String status) { this.status = status; this.updatedAt = Instant.now(); }
+    public void setStatus(String status) { StateMachine.guardMatch(this.status, status); this.status = status; this.updatedAt = Instant.now(); }
     public int getMatchScore() { return matchScore; }
     public void setMatchScore(int matchScore) { this.matchScore = matchScore; }
     public String getMatchExplanation() { return matchExplanation; }

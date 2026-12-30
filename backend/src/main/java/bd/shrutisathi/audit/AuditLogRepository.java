@@ -8,4 +8,6 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, UUID> {
     List<AuditLog> findTop100ByOrderByCreatedAtDesc();
     List<AuditLog> findTop100ByActorEmailOrderByCreatedAtDesc(String actorEmail);
     List<AuditLog> findByResourceIdOrderByCreatedAtDesc(String resourceId);
+    java.util.Optional<AuditLog> findTopByOrderByCreatedAtDesc();
+    List<AuditLog> findAllByOrderByCreatedAtAsc();
 }

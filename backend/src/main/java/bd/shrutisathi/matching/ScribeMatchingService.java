@@ -97,6 +97,29 @@ public class ScribeMatchingService {
                     score += 10;
                     scoreReasons.add("Subject familiarity (+10)");
                 }
+                // Subject-symbol familiarity + dictation speed compatibility.
+                // Hard policy/conflict filters above are never bypassed by these points.
+                String subjectLower = request.getSubject().toLowerCase();
+                boolean symbolSubject = subjectLower.contains("math") || subjectLower.contains("physics")
+                        || subjectLower.contains("chemistry") || subjectLower.contains("arabic")
+                        || subjectLower.contains("গণিত") || subjectLower.contains("পদার্থ");
+                if (symbolSubject && sp.getSymbolFamiliarity() != null
+                        && sp.getSymbolFamiliarity().toLowerCase().contains(subjectLower)) {
+                    score += 10;
+                    scoreReasons.add("Subject-symbol familiarity (+10)");
+                }
+                if (sp.getWritingSpeedWpm() != null) {
+                    int speedPts = sp.getWritingSpeedWpm() >= 30 ? 10 : sp.getWritingSpeedWpm() >= 24 ? 6 : 3;
+                    score += speedPts;
+                    scoreReasons.add("Writing speed " + sp.getWritingSpeedWpm() + " WPM ("
+                            + (sp.isSpeedVerified() ? "practice-verified" : "self-declared") + ") (+" + speedPts + ")");
+                }
+                // Equity boost: exam within 3 days gets a capped, explained priority nudge.
+                long daysToExam = Duration.between(Instant.now(), windowStart).toDays();
+                if (daysToExam >= 0 && daysToExam <= 3) {
+                    score += 5;
+                    scoreReasons.add("Urgency equity boost, exam within 3 days (+5)");
+                }
                 int reliabilityPts = Math.min(15, (int) Math.round(sp.getReliabilityScore() * 0.15));
                 score += reliabilityPts;
                 scoreReasons.add("Platform reliability history (+" + reliabilityPts + ")");
@@ -115,6 +138,9 @@ public class ScribeMatchingService {
             item.put("verificationStatus", sp.getVerificationStatus());
             item.put("completedExams", sp.getCompletedExams());
             item.put("reliabilityScore", sp.getReliabilityScore());
+            item.put("writingSpeedWpm", sp.getWritingSpeedWpm());
+            item.put("speedVerified", sp.isSpeedVerified());
+            item.put("symbolFamiliarity", sp.getSymbolFamiliarity());
             item.put("under18", sp.isUnder18At(examDate));
             item.put("eligible", eligible);
             item.put("policyOutcome", policyEval.outcome());

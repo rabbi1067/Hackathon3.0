@@ -32,6 +32,12 @@ public class AuditLog {
     @Column(name = "ip_address", length = 64)
     private String ipAddress;
 
+    @Column(name = "prev_hash", length = 64)
+    private String prevHash;
+
+    @Column(name = "curr_hash", length = 64)
+    private String currHash;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -62,4 +68,8 @@ public class AuditLog {
     public String getDetailsRedacted() { return detailsRedacted; }
     public String getIpAddress() { return ipAddress != null ? ipAddress : "internal"; }
     public Instant getCreatedAt() { return createdAt; }
+    public String getPrevHash() { return prevHash; }
+    public String getCurrHash() { return currHash; }
+    public void setPrevHash(String prevHash) { this.prevHash = prevHash; }
+    public void setCurrHash(String currHash) { this.currHash = currHash; }
 }

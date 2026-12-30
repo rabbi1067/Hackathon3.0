@@ -3,6 +3,7 @@ package bd.shrutisathi.examinations;
 import bd.shrutisathi.policies.PolicyVersion;
 import bd.shrutisathi.users.User;
 import jakarta.persistence.*;
+import bd.shrutisathi.common.state.StateMachine;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -111,7 +112,7 @@ public class ExaminationRequest {
     public String getNotes() { return notes; }
     public void setNotes(String notes) { this.notes = notes; }
     public String getStatus() { return status; }
-    public void setStatus(String status) { this.status = status; this.updatedAt = Instant.now(); }
+    public void setStatus(String status) { StateMachine.guardRequest(this.status, status); this.status = status; this.updatedAt = Instant.now(); }
     public String getPolicyOutcome() { return policyOutcome; }
     public void setPolicyOutcome(String policyOutcome) { this.policyOutcome = policyOutcome; }
     public String getPolicyReasonBn() { return policyReasonBn; }

@@ -54,7 +54,7 @@ public class AuthorityController {
     public record DecisionDto(@NotBlank String decision, @NotBlank String reason) {}
 
     @GetMapping("/dashboard")
-    public Map<String, Object> dashboard() {
+    public Map<String, Object> dashboard(@RequestParam(defaultValue = "false") boolean blind) {
         User currentUser = CurrentUserResolver.require(userRepository);
         boolean isAdmin = currentUser.getRole() == UserRole.ADMIN;
         List<ExaminationRequest> all = requestRepository.findAllByOrderByCreatedAtDesc();
@@ -69,7 +69,7 @@ public class AuthorityController {
             m.put("examName", r.getExamName());
             m.put("examLevel", r.getExamLevel());
             m.put("subject", r.getSubject());
-            m.put("examineeName", r.getExaminee().getFullName());
+            m.put("examineeName", blind ? "Hidden (blind review)" : r.getExaminee().getFullName());
             m.put("centreName", r.getCentreName());
             m.put("durationMinutes", r.getDurationMinutes());
             m.put("extraTimeMinutes", r.getExtraTimeMinutes());
@@ -79,7 +79,7 @@ public class AuthorityController {
             m.put("matches", matches.stream().map(sm -> Map.<String, Object>of(
                     "id", sm.getId(),
                     "slotType", sm.getSlotType(),
-                    "scribeName", sm.getScribe().getFullName(),
+                    "scribeName", blind ? "Hidden (blind review)" : sm.getScribe().getFullName(),
                     "status", sm.getStatus(),
                     "safeguardingRequired", sm.isSafeguardingRequired(),
                     "safeguardingCleared", sm.isSafeguardingCleared(),
