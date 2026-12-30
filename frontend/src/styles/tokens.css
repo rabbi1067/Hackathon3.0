@@ -1,88 +1,92 @@
-/* Locked Design Tokens for ShrutiSathi — Option A (Light Slate + Deep Teal + Deep Navy)
- * Plus Dark Executive mode & High-Contrast 7:1 Yellow/Black mode for WCAG low-vision accessibility.
+/* ShrutiSathi Signature Palette (matches reference screenshots exactly)
+ * Light: Warm Cream #f6f7f2 + Deep Forest #0e5c45 + Marigold #f5b82e
+ * Dark (default): Obsidian Forest #0c1a17 + Card #112420 + Mint #86d8a6 + Marigold #f5b82e
+ * High-Contrast: Black #000000 + Yellow #ffe600 (WCAG 7:1+)
  */
 
 :root,
-[data-theme="light"] {
-  --color-bg: #f8fafc;
-  --color-bg-elevated: #f1f5f9;
-  --color-surface: #ffffff;
-  --color-surface-solid: #ffffff;
-  --color-surface-hover: #f1f5f9;
-  --color-border: #e2e8f0;
-  --color-border-strong: #cbd5e1;
+[data-theme="dark"] {
+  --color-bg: #0c1a17;
+  --color-bg-elevated: #112420;
+  --color-surface: #112420;
+  --color-surface-solid: #112420;
+  --color-surface-hover: #17302a;
+  --color-border: rgba(134, 216, 166, 0.16);
+  --color-border-strong: rgba(134, 216, 166, 0.34);
 
-  --color-sidebar-bg: #0f172a;
-  --color-sidebar-surface: rgba(255, 255, 255, 0.06);
-  --color-sidebar-text: #cbd5e1;
-  --color-sidebar-text-active: #ffffff;
-  --color-sidebar-border: rgba(148, 163, 184, 0.14);
+  --color-sidebar-bg: #081310;
+  --color-sidebar-surface: rgba(134, 216, 166, 0.12);
+  --color-sidebar-text: #b5c6be;
+  --color-sidebar-text-active: #0b1c17;
+  --color-sidebar-border: rgba(134, 216, 166, 0.14);
 
-  --color-text-primary: #0f172a;
-  --color-text-secondary: #334155;
-  --color-text-muted: #64748b;
+  --color-text-primary: #f3f5ef;
+  --color-text-secondary: #d4dfd9;
+  --color-text-muted: #9eb3a9;
 
-  --color-brand-primary: #0f766e;
-  --color-brand-primary-hover: #115e59;
-  --color-brand-secondary: #0284c7;
-  --color-brand-accent: #d97706;
-  --color-brand-navy: #0f172a;
-  --color-brand-gradient: linear-gradient(135deg, #0f172a 0%, #0f766e 65%, #0284c7 100%);
+  --color-brand-primary: #86d8a6;
+  --color-brand-primary-hover: #9ce2b7;
+  --color-brand-primary-text: #0b1c17;
+  --color-brand-secondary: #4fb884;
+  --color-brand-accent: #f5b82e;
+  --color-brand-navy: #0c1a17;
+  --color-brand-gradient: linear-gradient(135deg, #86d8a6 0%, #f5b82e 100%);
 
-  --color-success: #059669;
-  --color-success-bg: #ecfdf5;
-  --color-success-border: #a7f3d0;
-  --color-warning: #d97706;
-  --color-warning-bg: #fffbeb;
-  --color-warning-border: #fde68a;
-  --color-danger: #e11d48;
-  --color-danger-bg: #fff1f2;
-  --color-danger-border: #fecdd3;
-  --color-focus: #0f766e;
-  --color-pill-bg: #0f172a;
-  --shadow-glass: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-elevated: 0 10px 28px rgba(15, 23, 42, 0.08);
+  --color-success: #86d8a6;
+  --color-success-bg: rgba(134, 216, 166, 0.14);
+  --color-success-border: rgba(134, 216, 166, 0.36);
+  --color-warning: #f5b82e;
+  --color-warning-bg: rgba(245, 184, 46, 0.14);
+  --color-warning-border: rgba(245, 184, 46, 0.38);
+  --color-danger: #fb7185;
+  --color-danger-bg: rgba(244, 63, 94, 0.14);
+  --color-danger-border: rgba(251, 113, 133, 0.36);
+  --color-focus: #f5b82e;
+  --color-pill-bg: rgba(8, 19, 16, 0.92);
+  --shadow-glass: 0 12px 32px rgba(2, 10, 8, 0.42);
+  --shadow-elevated: 0 20px 44px rgba(2, 10, 8, 0.56);
 }
 
-[data-theme="dark"] {
-  --color-bg: #060b14;
-  --color-bg-elevated: #0b1322;
-  --color-surface: #0f172a;
-  --color-surface-solid: #0f172a;
-  --color-surface-hover: #16223a;
-  --color-border: rgba(148, 163, 184, 0.16);
-  --color-border-strong: rgba(45, 212, 191, 0.35);
+[data-theme="light"] {
+  --color-bg: #f6f7f2;
+  --color-bg-elevated: #edf1ea;
+  --color-surface: #ffffff;
+  --color-surface-solid: #ffffff;
+  --color-surface-hover: #f2f6f0;
+  --color-border: #dfe5df;
+  --color-border-strong: #bfd0c3;
 
-  --color-sidebar-bg: #080f1d;
-  --color-sidebar-surface: rgba(15, 118, 110, 0.18);
-  --color-sidebar-text: #94a3b8;
-  --color-sidebar-text-active: #ffffff;
-  --color-sidebar-border: rgba(148, 163, 184, 0.12);
+  --color-sidebar-bg: #0c1a17;
+  --color-sidebar-surface: rgba(134, 216, 166, 0.14);
+  --color-sidebar-text: #c2d2c9;
+  --color-sidebar-text-active: #0b1c17;
+  --color-sidebar-border: rgba(134, 216, 166, 0.16);
 
-  --color-text-primary: #f8fafc;
-  --color-text-secondary: #cbd5e1;
-  --color-text-muted: #94a3b8;
+  --color-text-primary: #0d261e;
+  --color-text-secondary: #2e4a40;
+  --color-text-muted: #526b61;
 
-  --color-brand-primary: #14b8a6;
-  --color-brand-primary-hover: #0d9488;
-  --color-brand-secondary: #38bdf8;
-  --color-brand-accent: #f59e0b;
-  --color-brand-navy: #0f172a;
-  --color-brand-gradient: linear-gradient(135deg, #14b8a6 0%, #38bdf8 60%, #f59e0b 100%);
+  --color-brand-primary: #0e5c45;
+  --color-brand-primary-hover: #094433;
+  --color-brand-primary-text: #ffffff;
+  --color-brand-secondary: #1b7f5f;
+  --color-brand-accent: #f5b82e;
+  --color-brand-navy: #0c1a17;
+  --color-brand-gradient: linear-gradient(135deg, #0e5c45 0%, #1b7f5f 70%, #d99b18 100%);
 
-  --color-success: #34d399;
-  --color-success-bg: rgba(5, 150, 105, 0.14);
-  --color-success-border: rgba(52, 211, 153, 0.32);
-  --color-warning: #fbbf24;
-  --color-warning-bg: rgba(217, 119, 6, 0.14);
-  --color-warning-border: rgba(251, 191, 36, 0.32);
-  --color-danger: #fb7185;
-  --color-danger-bg: rgba(225, 29, 72, 0.14);
-  --color-danger-border: rgba(251, 113, 133, 0.32);
-  --color-focus: #f59e0b;
-  --color-pill-bg: rgba(8, 15, 29, 0.92);
-  --shadow-glass: 0 8px 24px rgba(2, 6, 23, 0.45);
-  --shadow-elevated: 0 18px 40px rgba(2, 6, 23, 0.6);
+  --color-success: #0e5c45;
+  --color-success-bg: #e8f5ee;
+  --color-success-border: #a6d9bf;
+  --color-warning: #b4690e;
+  --color-warning-bg: #fff8e6;
+  --color-warning-border: #f5d27a;
+  --color-danger: #c0263b;
+  --color-danger-bg: #fff1f2;
+  --color-danger-border: #fecdd3;
+  --color-focus: #0e5c45;
+  --color-pill-bg: rgba(12, 26, 23, 0.94);
+  --shadow-glass: 0 2px 10px rgba(13, 38, 30, 0.05);
+  --shadow-elevated: 0 12px 28px rgba(13, 38, 30, 0.10);
 }
 
 [data-theme="high-contrast"] {
@@ -97,7 +101,7 @@
   --color-sidebar-bg: #000000;
   --color-sidebar-surface: #1a1a00;
   --color-sidebar-text: #ffe600;
-  --color-sidebar-text-active: #ffffff;
+  --color-sidebar-text-active: #000000;
   --color-sidebar-border: #ffe600;
 
   --color-text-primary: #ffe600;
@@ -106,6 +110,7 @@
 
   --color-brand-primary: #ffe600;
   --color-brand-primary-hover: #ffffff;
+  --color-brand-primary-text: #000000;
   --color-brand-secondary: #ffffff;
   --color-brand-accent: #ffe600;
   --color-brand-navy: #000000;

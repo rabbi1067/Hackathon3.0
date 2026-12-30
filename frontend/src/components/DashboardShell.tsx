@@ -128,9 +128,9 @@ export function DashboardShell({ title, subtitle, readAloudText, children }: Das
                   key={item.href}
                   href={item.href}
                   title={isBn ? item.labelBn : item.labelEn}
-                  className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+                  className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
                     active
-                      ? "bg-teal-600 text-white shadow-sm"
+                      ? "bg-[var(--color-brand-primary)] text-[var(--color-brand-primary-text)] shadow-sm"
                       : "text-[var(--color-sidebar-text)] hover:bg-[var(--color-sidebar-surface)] hover:text-white"
                   }`}
                 >
@@ -155,9 +155,9 @@ export function DashboardShell({ title, subtitle, readAloudText, children }: Das
                   key={item.href}
                   href={item.href}
                   title={isBn ? item.labelBn : item.labelEn}
-                  className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+                  className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
                     active
-                      ? "bg-teal-600 text-white shadow-sm"
+                      ? "bg-[var(--color-brand-primary)] text-[var(--color-brand-primary-text)] shadow-sm"
                       : "text-[var(--color-sidebar-text)] hover:bg-[var(--color-sidebar-surface)] hover:text-white"
                   }`}
                 >

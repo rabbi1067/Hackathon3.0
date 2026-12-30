@@ -23,7 +23,7 @@ interface AppContextValue {
 const AppContext = createContext<AppContextValue | undefined>(undefined);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<AppTheme>("light");
+  const [theme, setThemeState] = useState<AppTheme>("dark");
   const [lang, setLangState] = useState<AppLang>("bn");
   const [fontScale, setFontScaleState] = useState<number>(1.0);
   const [user, setUser] = useState<AuthUser | null>(null);
