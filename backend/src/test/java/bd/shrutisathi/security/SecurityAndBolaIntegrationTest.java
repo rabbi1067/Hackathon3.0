@@ -39,8 +39,13 @@ class SecurityAndBolaIntegrationTest {
     @Autowired private PolicyVersionRepository policyVersionRepository;
     @Autowired private SosService sosService;
 
+    private static final java.util.concurrent.atomic.AtomicInteger IP_SEQ =
+            new java.util.concurrent.atomic.AtomicInteger(50);
+
     private MockHttpSession loginAs(String email, String password) throws Exception {
+        String ip = "10.7." + (IP_SEQ.getAndIncrement() % 250) + ".7";
         var result = mockMvc.perform(post("/api/v1/auth/login")
+                        .with(req -> { req.setRemoteAddr(ip); return req; })
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}"))
                 .andExpect(status().isOk())
