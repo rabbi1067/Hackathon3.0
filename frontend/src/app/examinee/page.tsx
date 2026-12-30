@@ -348,6 +348,7 @@ export default function ExamineePortalPage() {
         </form>
       )}
 
+      {!detail && requests.length > 0 && <DashboardSkeleton />}
       {detail && (
         <>
           {/* Bento-Grid Top KPIs */}
