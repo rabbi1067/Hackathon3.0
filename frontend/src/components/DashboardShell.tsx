@@ -6,6 +6,7 @@ import React, { Suspense, useEffect, useRef, useState } from "react";
 import {
   Activity,
   BarChart3,
+  Bell,
   BookOpen,
   ClipboardCheck,
   Compass,
@@ -41,7 +42,9 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
   const { user, lang, setLang, theme, setTheme, fontScale, setFontScale, logout } = useApp();
   const [collapsed, setCollapsed] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const notifRef = useRef<HTMLDivElement>(null);
 
   const isBn = lang === "bn";
   const currentView = searchParams?.get("view") ?? "overview";
@@ -51,9 +54,13 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
   useEffect(() => {
     const close = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) setProfileOpen(false);
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) setNotifOpen(false);
     };
     const esc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setProfileOpen(false);
+      if (e.key === "Escape") {
+        setProfileOpen(false);
+        setNotifOpen(false);
+      }
     };
     document.addEventListener("mousedown", close);
     document.addEventListener("keydown", esc);
@@ -229,6 +236,48 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
               {theme === "dark" && <Moon className="h-3.5 w-3.5 text-[#86d8a6]" />}
               {theme === "high-contrast" && <Contrast className="h-3.5 w-3.5 text-yellow-300" />}
             </button>
+
+            {/* Notifications Bell Popover */}
+            {user && (
+              <div className="relative" ref={notifRef}>
+                <button
+                  type="button"
+                  onClick={() => { setNotifOpen(!notifOpen); setProfileOpen(false); }}
+                  aria-label="Notifications"
+                  className="relative inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] hover:border-[var(--color-brand-primary)]"
+                >
+                  <Bell className="h-3.5 w-3.5" />
+                  <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[var(--color-brand-accent)]" />
+                </button>
+                {notifOpen && (
+                  <div className="absolute right-0 top-10 z-50 w-72 rounded-2xl border border-[var(--color-border-strong)] bg-[var(--color-surface)] p-3 shadow-[var(--shadow-elevated)]">
+                    <div className="flex items-center justify-between border-b border-[var(--color-border)] pb-2 text-xs font-bold">
+                      <span>{isBn ? "নোটিফিকেশন" : "Notifications"}</span>
+                      <span className="status-badge status-success text-[10px]">Live</span>
+                    </div>
+                    <ul className="mt-2 space-y-2 text-xs">
+                      <li className="rounded-xl bg-[var(--color-bg-elevated)] p-2.5">
+                        <div className="font-semibold text-[var(--color-text-primary)]">Policy 2025 Active</div>
+                        <div className="mt-0.5 text-[var(--color-text-muted)]">SSC max Class 8 &amp; extra time 15m/hr enabled.</div>
+                      </li>
+                      <li className="rounded-xl bg-[var(--color-bg-elevated)] p-2.5">
+                        <div className="font-semibold text-[var(--color-text-primary)]">Security Audit Active</div>
+                        <div className="mt-0.5 text-[var(--color-text-muted)]">RBAC-scoped activity logging with IP detection.</div>
+                      </li>
+                    </ul>
+                    {isStaff && (
+                      <Link
+                        href="/authority?view=activity"
+                        onClick={() => setNotifOpen(false)}
+                        className="mt-2.5 block rounded-xl bg-[var(--color-brand-primary)] py-1.5 text-center text-xs font-semibold text-[var(--color-brand-primary-text)]"
+                      >
+                        {isBn ? "অ্যাক্টিভিটি লগ দেখুন" : "Open Activity Log"}
+                      </Link>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Profile Avatar Popover (My Profile / Settings / Sign Out) */}
             {user && (

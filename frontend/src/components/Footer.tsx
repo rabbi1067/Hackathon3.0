@@ -39,7 +39,9 @@ export function Footer() {
     pathname.startsWith("/scribe") ||
     pathname.startsWith("/authority") ||
     pathname.startsWith("/profile") ||
-    pathname.startsWith("/settings")
+    pathname.startsWith("/settings") ||
+    pathname.startsWith("/docs") ||
+    pathname.startsWith("/roadmap")
   ) {
     return null;
   }

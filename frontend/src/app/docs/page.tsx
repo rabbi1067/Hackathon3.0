@@ -1,52 +1,247 @@
 "use client";
-import Link from "next/link";
-import {useEffect,useState} from "react";
-import {useApp} from "@/shared/components/AppContext";
-import {apiRequest} from "@/shared/lib/api";
 
-const accounts=[
-  ["examinee","পরীক্ষার্থী","Student"],["scribe","শ্রুতিলেখক","Scribe"],["scribe2","বিকল্প শ্রুতিলেখক","Backup scribe"],
-  ["scribe3","যোগ্যতা যাচাইয়ের নমুনা","Grade 9 scribe"],["authority","পরীক্ষা কর্তৃপক্ষ","Exam authority"],["admin","অ্যাডমিন","Administrator"]
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { BookOpen, Check, Copy, KeyRound, Lock, Server, ShieldCheck } from "lucide-react";
+import { DashboardShell } from "@/components/DashboardShell";
+import { useToast } from "@/components/ToastProvider";
+import { apiRequest } from "@/shared/lib/api";
+
+type DocTab = "overview" | "accounts" | "api" | "policy" | "disclosures";
+
+const ACCOUNTS = [
+  { role: "ADMIN", label: "Super Admin", email: "admin@shrutisathi.demo", access: "Full system, users, requests, all activity logs" },
+  { role: "AUTHORITY", label: "Exam Authority", email: "authority@shrutisathi.demo", access: "Reviews, decisions, own activity logs" },
+  { role: "EXAMINEE", label: "Student / Examinee", email: "examinee@shrutisathi.demo", access: "Exam requests, scribe search, checklist, SOS" },
+  { role: "SCRIBE", label: "Primary Scribe (Class 8)", email: "scribe@shrutisathi.demo", access: "Accept/decline invitations" },
+  { role: "SCRIBE", label: "Backup Scribe (Class 8)", email: "scribe2@shrutisathi.demo", access: "Backup promotion demo" },
+  { role: "SCRIBE", label: "Ineligible Sample (Class 9)", email: "scribe3@shrutisathi.demo", access: "SSC policy rejection demo" },
 ];
-export default function Docs(){
-  const {lang}=useApp();
-  const t=(a:string,b:string)=>lang==="bn"?a:b;
-  const [stats,set]=useState<{demoRequestsTracked:number;demoScribesAvailable:number;approved:number}>();
-  useEffect(()=>{apiRequest<NonNullable<typeof stats>>("/api/v1/public/overview").then(set).catch(()=>set(undefined))},[]);
-  return <article className="guide">
-    <p className="kicker">Domain B · SDG 10 · Target 10.2</p>
-    <h1>{t("শ্রুতিসাথী ব্যবহারের নির্দেশিকা","Using ShrutiSathi")}</h1>
-    <p>{t("দৃষ্টিপ্রতিবন্ধী ও লেখায় সহায়তা প্রয়োজন এমন পরীক্ষার্থীরা এখানে শ্রুতিলেখক বাছাই, সম্মতি ও অনুমোদনের কাজ করতে পারেন।","Students who need writing support can choose a scribe and track consent, approvals and replacements.")}</p>
-    <div className="actions"><Link className="btn-primary" href="/login#roles">{t("ডেমো অ্যাকাউন্ট খুলুন","Explore demo accounts")}</Link>
-      <Link className="btn-secondary" href="/#policy-simulator">{t("যোগ্যতা যাচাই","Check eligibility")}</Link></div>
-    <h2>{t("কৃত্রিম ডেটার সারসংক্ষেপ","Synthetic activity")}</h2>
-    {stats?<dl className="grid gap-3 sm:grid-cols-3">{[[t("আবেদন","Requests"),stats.demoRequestsTracked],[t("সক্রিয় শ্রুতিলেখক","Active profiles"),stats.demoScribesAvailable],[t("অনুমোদিত আবেদন","Approved requests"),stats.approved]].map(([label,n])=><div className="glass-card p-5" key={label}><dt>{label}</dt><dd className="text-3xl font-bold">{n}</dd></div>)}</dl>:<p>{t("পরিসংখ্যান পাওয়া যাচ্ছে না","Activity unavailable")}</p>}
-    <h2>{t("মূল্যায়নের তথ্য","Evaluation guide")}</h2>
-    <details><summary>{t("লগইন ও পাসওয়ার্ড","Accounts and password")}</summary>
-      <p>{t("সব নমুনা অ্যাকাউন্টের পাসওয়ার্ড","Password for all sample accounts")} <code>DemoPass@2026</code></p>
-      {accounts.map(([alias,bn,en])=><div className="flex flex-wrap justify-between gap-2 py-2" key={alias}><strong>{t(bn,en)}</strong><code>{alias}@shrutisathi.demo</code></div>)}
-      <p>{t("অভিভাবক ব্যক্তিগত লিংক দিয়ে সিদ্ধান্ত দেন। আলাদা অ্যাকাউন্ট লাগে না।","Guardians use a private link without an account.")}</p>
-    </details>
-    <details><summary>{t("পরীক্ষা করার ধাপ","Try the workflow")}</summary>
-      <ol className="list-decimal pl-6 space-y-3">
-        <li>{t("পরীক্ষার্থী হিসেবে ভবিষ্যতের একটি SSC পরীক্ষা যোগ করুন।","As a student, create a future SSC exam.")}</li>
-        <li>{t("অষ্টম শ্রেণির দুজনকে মূল ও বিকল্প হিসেবে নিন। দুই শ্রুতিলেখক নিজের অ্যাকাউন্ট থেকে আমন্ত্রণ গ্রহণ করবেন।","Nominate both grade 8 scribes. Accept each invitation in the corresponding account.")}</li>
-        <li>{t("অভিভাবকের সম্মতির লিংক খুলে সিদ্ধান্ত দিন। কর্তৃপক্ষ হিসেবে কারণ লিখে অনুমোদন দিন।","Review guardian consent links. As authority, record a reason and approve each accepted assignment.")}</li>
-        <li>{t("মূল শ্রুতিলেখক সরে গেলে বিকল্পের দায়িত্ব, প্রস্তুতি ও কেন্দ্রের বিজ্ঞপ্তি যাচাই করুন।","Withdraw the primary and verify backup promotion, readiness and centre notification status.")}</li>
-      </ol>
-    </details>
-    <details><summary>{t("সীমাবদ্ধতা ও গোপনীয়তা","Limitations and privacy")}</summary>
-      <p>{t("কাল্পনিক নাম ও তথ্য ব্যবহার করুন। নতুন অ্যাকাউন্টও পরীক্ষার জন্য। SMS, ইমেইল ও কেন্দ্রের বার্তা অনুকরণ করা হয়। ছাপানো আবেদনটি খসড়া।","Use fictitious data even when registering. SMS, email and centre notices are simulated. The printed application is a draft.")}</p>
-      <p>{t("প্রাথমিক নিয়মগুলো শিক্ষাপ্রতিষ্ঠানের সঙ্গে মিলিয়ে নিন। সম্মতির লিংক কাউকে প্রকাশ করবেন না।","Verify rules with your institution. Keep consent links private.")} <a className="text-link" href="https://dhakaeducationboard.gov.bd/data/20251222104111802906.pdf">2025 policy reference</a></p>
-    </details>
-    <details><summary>{t("সেটআপ ও পরীক্ষা","Setup and tests")}</summary>
-      <p>Java 21, Maven, Node 22, Python 3. Run each server from its own folder in a separate terminal.</p>
-      <pre>backend → mvn test spring-boot:run -Dspring-boot.run.profiles=local{"\n"}frontend → npm ci &amp;&amp; npm run dev{"\n"}project root → python backend/smoke.py 8080</pre>
-      <p>Local H2 resets on restart. Set BACKEND_INTERNAL_URL before starting or building Next.js. For PostgreSQL use docker compose up --build with a fresh test database. See <a className="text-link" href="https://github.com/rabbi1067/Hackathon3.0">README and source</a>.</p>
-    </details>
-    <details><summary>{t("ব্যবহৃত প্রযুক্তি ও AI সহায়তা","Tools, assets and AI disclosure")}</summary>
-      <p>Next.js, React, Tailwind, TypeScript, Lucide, Zod, Java, Spring Boot, Security, JPA, Flyway, H2, PostgreSQL and springdoc. Dependency versions are in package-lock.json and pom.xml. Manrope and Noto Sans Bengali via Google Fonts. Browser speech depends on installed voices.</p>
-      <p>Antigravity and Gemini assisted with initial scaffolding, documentation and early artwork. OpenAI Codex assisted with UI, registration, matching, consent, reporting, tests and documentation. OpenAI ImageGen created the campus illustration, converted with Sharp. No external student dataset. Matching uses configured rules and scores. People decide approvals.</p>
-    </details>
-  </article>
+
+const ENDPOINTS = [
+  ["POST", "/api/v1/auth/login", "Session login (HttpOnly cookie, IP logged, blocked check)"],
+  ["GET", "/api/v1/authority/dashboard", "Queue summary + RBAC-scoped audit logs"],
+  ["POST", "/api/v1/authority/matches/{id}/decision", "Approve / reject match with reason"],
+  ["GET", "/api/v1/admin/users", "Admin-only user directory"],
+  ["PATCH", "/api/v1/admin/users/{id}/block", "Block / unblock user account"],
+  ["GET", "/api/v1/admin/activity-logs", "Admin-only full system audit trail"],
+  ["GET", "/api/v1/examination-requests/{id}/eligible-scribes", "Policy-aware scribe ranking"],
+  ["POST", "/api/v1/matches/{id}/withdraw", "Atomic withdrawal & backup promotion"],
+  ["GET", "/actuator/health", "Public service health probe"],
+];
+
+export default function DocsPage() {
+  const { pushToast } = useToast();
+  const [tab, setTab] = useState<DocTab>("overview");
+  const [copied, setCopied] = useState<string | null>(null);
+  const [stats, setStats] = useState<{ demoRequestsTracked: number; demoScribesAvailable: number; approved: number }>();
+
+  useEffect(() => {
+    apiRequest<NonNullable<typeof stats>>("/api/v1/public/overview")
+      .then(setStats)
+      .catch(() => setStats(undefined));
+  }, []);
+
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(text);
+      pushToast(`Copied: ${text}`, "success");
+      setTimeout(() => setCopied(null), 1500);
+    } catch {
+      pushToast("Copy failed", "error");
+    }
+  };
+
+  return (
+    <DashboardShell title="Documentation" subtitle="Domain B · UN SDG 10 · Target 10.2">
+      <div className="space-y-5">
+        {/* Clean Tabs */}
+        <div role="tablist" className="flex flex-wrap gap-1.5 border-b border-[var(--color-border)] pb-3">
+          {([
+            { id: "overview", label: "Overview", icon: BookOpen },
+            { id: "accounts", label: "Demo Accounts", icon: KeyRound },
+            { id: "api", label: "API & Stack", icon: Server },
+            { id: "policy", label: "Policy & Security", icon: Lock },
+            { id: "disclosures", label: "Disclosures", icon: ShieldCheck },
+          ] as const).map((t) => {
+            const Icon = t.icon;
+            return (
+              <button
+                key={t.id}
+                role="tab"
+                type="button"
+                aria-selected={tab === t.id}
+                onClick={() => setTab(t.id)}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  tab === t.id
+                    ? "bg-[var(--color-brand-primary)] text-[var(--color-brand-primary-text)]"
+                    : "border border-[var(--color-border-strong)] bg-[var(--color-surface)] text-[var(--color-text-secondary)] hover:border-[var(--color-brand-primary)]"
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                <span>{t.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* OVERVIEW */}
+        {tab === "overview" && (
+          <div className="space-y-5">
+            <div className="grid grid-cols-3 gap-4">
+              <div className="saas-card p-5">
+                <div className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">Demo Requests</div>
+                <div className="mt-2 text-3xl font-bold">{stats?.demoRequestsTracked ?? "—"}</div>
+              </div>
+              <div className="saas-card p-5">
+                <div className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">Scribe Pool</div>
+                <div className="mt-2 text-3xl font-bold text-[var(--color-brand-primary)]">{stats?.demoScribesAvailable ?? "—"}</div>
+              </div>
+              <div className="saas-card p-5">
+                <div className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">Approved</div>
+                <div className="mt-2 text-3xl font-bold text-[var(--color-success)]">{stats?.approved ?? "—"}</div>
+              </div>
+            </div>
+
+            <section className="saas-card space-y-3 p-6">
+              <h2 className="text-base font-bold">Core Workflow</h2>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {[
+                  ["1. Request", "Examinee creates exam request"],
+                  ["2. Policy Match", "Rule engine filters eligible scribes"],
+                  ["3. Consent & Review", "Safeguarding + Authority decision"],
+                  ["4. Backup & Audit", "Atomic promotion + IP audit trail"],
+                ].map(([h, d]) => (
+                  <div key={h} className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4">
+                    <div className="text-sm font-bold">{h}</div>
+                    <div className="mt-1 text-xs text-[var(--color-text-muted)]">{d}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="flex flex-wrap gap-2 pt-2">
+                <Link href="/login" className="btn-primary text-xs">Open Demo Login</Link>
+                <Link href="/authority" className="btn-secondary text-xs">Open Admin Console</Link>
+                <Link href="/roadmap" className="btn-secondary text-xs">View Roadmap</Link>
+              </div>
+            </section>
+          </div>
+        )}
+
+        {/* DEMO ACCOUNTS */}
+        {tab === "accounts" && (
+          <div className="space-y-4">
+            <div className="saas-card flex flex-wrap items-center justify-between gap-3 p-4">
+              <div className="text-sm">
+                <span className="text-[var(--color-text-muted)]">Shared Demo Password: </span>
+                <code className="rounded bg-[var(--color-bg-elevated)] px-2 py-0.5 font-mono font-bold">DemoPass@2026</code>
+              </div>
+              <button type="button" onClick={() => void copy("DemoPass@2026")} className="btn-secondary px-3 py-1.5 text-xs">
+                {copied === "DemoPass@2026" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                Copy Password
+              </button>
+            </div>
+            <div className="saas-card overflow-x-auto">
+              <table className="w-full min-w-[680px] text-left text-xs">
+                <thead className="border-b border-[var(--color-border)] bg-[var(--color-bg-elevated)] text-[11px] uppercase text-[var(--color-text-muted)]">
+                  <tr>
+                    <th className="px-4 py-3">Role</th>
+                    <th className="px-4 py-3">Email</th>
+                    <th className="px-4 py-3">Access</th>
+                    <th className="px-4 py-3 text-right">Copy</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--color-border)]">
+                  {ACCOUNTS.map((a) => (
+                    <tr key={a.email} className="hover:bg-[var(--color-surface-hover)]">
+                      <td className="px-4 py-3">
+                        <span className="status-badge status-success text-[10px]">{a.role}</span>
+                        <div className="mt-1 font-semibold">{a.label}</div>
+                      </td>
+                      <td className="px-4 py-3 font-mono text-[var(--color-text-primary)]">{a.email}</td>
+                      <td className="px-4 py-3 text-[var(--color-text-secondary)]">{a.access}</td>
+                      <td className="px-4 py-3 text-right">
+                        <button type="button" onClick={() => void copy(a.email)} className="btn-secondary px-2.5 py-1 text-[11px]">
+                          {copied === a.email ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* API & STACK */}
+        {tab === "api" && (
+          <div className="space-y-4">
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="saas-card p-5">
+                <h3 className="text-sm font-bold">Frontend</h3>
+                <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Next.js 15, React 19, TypeScript, Tailwind CSS v4, Lucide Icons, Zod. Same-origin `/api/v1/*` proxy rewrite.</p>
+              </div>
+              <div className="saas-card p-5">
+                <h3 className="text-sm font-bold">Backend</h3>
+                <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Java 21 LTS, Spring Boot 3.4.5, Spring Security, JPA, Flyway, PostgreSQL / H2, OpenAPI.</p>
+              </div>
+            </div>
+            <div className="saas-card overflow-x-auto">
+              <table className="w-full min-w-[680px] text-left text-xs">
+                <thead className="border-b border-[var(--color-border)] bg-[var(--color-bg-elevated)] text-[11px] uppercase text-[var(--color-text-muted)]">
+                  <tr>
+                    <th className="px-4 py-3">Method</th>
+                    <th className="px-4 py-3">Endpoint</th>
+                    <th className="px-4 py-3">Purpose</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--color-border)]">
+                  {ENDPOINTS.map(([m, p, d]) => (
+                    <tr key={p}>
+                      <td className="px-4 py-2.5"><span className="status-badge status-success font-mono text-[10px]">{m}</span></td>
+                      <td className="px-4 py-2.5 font-mono text-[var(--color-text-primary)]">{p}</td>
+                      <td className="px-4 py-2.5 text-[var(--color-text-secondary)]">{d}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* POLICY & SECURITY */}
+        {tab === "policy" && (
+          <div className="grid gap-4 md:grid-cols-2">
+            <section className="saas-card space-y-2 p-5 text-xs">
+              <h3 className="text-sm font-bold">2025 Demo Policy Engine</h3>
+              <ul className="list-disc space-y-1.5 pl-4 text-[var(--color-text-secondary)]">
+                <li>Level-specific rules (`SSC` → max `CLASS_8`). Never assumes `grade - 1`.</li>
+                <li>Extra time: `15 min / hour`, minimum `10 min` (`180m → 45m`, `30m → 10m`).</li>
+                <li>Max 2 distinct scribes (Primary + Backup) with conflict prevention.</li>
+              </ul>
+            </section>
+            <section className="saas-card space-y-2 p-5 text-xs">
+              <h3 className="text-sm font-bold">Security Controls</h3>
+              <ul className="list-disc space-y-1.5 pl-4 text-[var(--color-text-secondary)]">
+                <li>Server-side RBAC + ownership checks (BOLA/IDOR protection).</li>
+                <li>Activity logs scoped strictly: `ADMIN` sees all; others see own only.</li>
+                <li>Blocked accounts denied login (`403`); user email is strictly immutable.</li>
+                <li>Public `/sos/[token]` leaks zero PII.</li>
+              </ul>
+            </section>
+          </div>
+        )}
+
+        {/* DISCLOSURES */}
+        {tab === "disclosures" && (
+          <section className="saas-card space-y-3 p-6 text-xs leading-relaxed text-[var(--color-text-secondary)]">
+            <h2 className="text-sm font-bold text-[var(--color-text-primary)]">AI, Libraries &amp; Synthetic Data</h2>
+            <p>All accounts, exam requests, SMS/OTP notices, and centre alerts in this build are synthetic demo data. Printed Bengali applications carry a draft watermark and are not official approvals.</p>
+            <p>AI coding tools (Antigravity / Gemini, OpenAI Codex) assisted with scaffolding, UI polish, documentation, and tests. Matching and policy decisions are deterministic backend Java rules reviewed by humans.</p>
+            <p>Source repository: <a href="https://github.com/rabbi1067/Hackathon3.0" className="font-semibold text-[var(--color-brand-primary)] underline">github.com/rabbi1067/Hackathon3.0</a></p>
+          </section>
+        )}
+      </div>
+    </DashboardShell>
+  );
 }

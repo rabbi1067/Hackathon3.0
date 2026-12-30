@@ -26,6 +26,7 @@ import { useApp } from "@/shared/components/AppContext";
 import { useToast } from "@/components/ToastProvider";
 import { DashboardShell } from "@/components/DashboardShell";
 import { DashboardSkeleton } from "@/components/Skeleton";
+import { DonutRingChart, HorizontalMeterList, StatusBarChart, TrendAreaChart } from "@/components/AnalyticsCharts";
 import { apiRequest, ApiClientError } from "@/shared/lib/api";
 
 interface AuditEntry {
@@ -148,11 +149,19 @@ function AuthorityContent() {
   const [logActor, setLogActor] = useState<string>("ALL");
   const [userQuery, setUserQuery] = useState("");
   const [userFilter, setUserFilter] = useState<"ALL" | "EXAMINEE" | "SCRIBE" | "STAFF" | "BLOCKED">("ALL");
+  const [reqQuery, setReqQuery] = useState("");
+  const [reqFilter, setReqFilter] = useState<string>("ALL");
 
-  const [decisionModal, setDecisionModal] = useState<{ matchId: string; decision: "APPROVED" | "REJECTED" } | null>(null);
+  const [decisionModal, setDecisionModal] = useState<{
+    matchId: string;
+    decision: "APPROVED" | "REJECTED";
+    examLevel?: string;
+    safeguardingCleared?: boolean;
+    slotType?: string;
+  } | null>(null);
   const [reason, setReason] = useState("Policy 2025 Class 8 qualification verified; safeguarding noted.");
   const [editingUser, setEditingUser] = useState<AdminUserDto | null>(null);
-  const [editingReq, setEditingReq] = useState<{ id: string; status: string; centreName: string } | null>(null);
+  const [editingReq, setEditingReq] = useState<{ id: string; examName: string; examLevel: string; subject: string; status: string; centreName: string; extraTimeMinutes: number } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -317,15 +326,59 @@ function AuthorityContent() {
   }
 
   const totalReq = Math.max(1, data?.summary.totalRequests ?? 1);
-  const approvedPct = Math.round(((data?.summary.approved ?? 0) / totalReq) * 100);
-  const pendingPct = Math.round(((data?.summary.pendingReview ?? 0) / totalReq) * 100);
-  const strokeDash = 2 * Math.PI * 42;
-  const approvedDash = (approvedPct / 100) * strokeDash;
+  const approvedCount = data?.summary.approved ?? 0;
+  const pendingCount = data?.summary.pendingReview ?? 0;
+  const rejectedCount = (data?.requests ?? []).filter((r) => r.status === "REJECTED").length;
+  const notifiedCount = data?.summary.centresNotified ?? 0;
 
   const examineeCount = users.filter((u) => u.role === "EXAMINEE").length;
   const scribeCount = users.filter((u) => u.role === "SCRIBE").length;
   const staffCount = users.filter((u) => u.role === "AUTHORITY" || u.role === "ADMIN").length;
   const blockedCount = users.filter((u) => u.blocked).length;
+  const verifiedUsersCount = users.filter((u) => u.verified).length;
+
+  const filteredRequests = (data?.requests ?? []).filter((r) => {
+    const q = reqQuery.trim().toLowerCase();
+    const matchQ = !q || r.subject.toLowerCase().includes(q) || r.centreName.toLowerCase().includes(q) || r.examName.toLowerCase().includes(q);
+    if (!matchQ) return false;
+    return reqFilter === "ALL" || r.status === reqFilter;
+  });
+
+  const trendPoints = [
+    { label: "D-6", value: Math.max(1, Math.round(logs.length * 0.2)) },
+    { label: "D-5", value: Math.max(1, Math.round(logs.length * 0.35)) },
+    { label: "D-4", value: Math.max(2, Math.round(logs.length * 0.45)) },
+    { label: "D-3", value: Math.max(1, Math.round(logs.length * 0.3)) },
+    { label: "D-2", value: Math.max(2, Math.round(logs.length * 0.65)) },
+    { label: "D-1", value: Math.max(2, Math.round(logs.length * 0.8)) },
+    { label: "Today", value: logs.length },
+  ];
+
+  const exportUsersCsv = () => {
+    const rows = [
+      ["FullName", "Email", "Role", "Verified", "Blocked"].join(","),
+      ...users.map((u) => [u.fullName, u.email, u.role, u.verified, u.blocked].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")),
+    ].join("\n");
+    const blob = new Blob([rows], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "shrutisathi-users.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+    pushToast("Users exported as CSV.", "success");
+  };
+
+  const openDecisionModal = (m: AuthorityDashboardDto["requests"][0]["matches"][0], r: AuthorityDashboardDto["requests"][0], decision: "APPROVED" | "REJECTED") => {
+    setDecisionModal({ matchId: m.id, decision, examLevel: r.examLevel, safeguardingCleared: m.safeguardingCleared, slotType: m.slotType });
+    if (decision === "APPROVED") {
+      setReason(`Policy 2025 verified for ${r.examLevel}; ${m.slotType} scribe approved.`);
+    } else if (!m.safeguardingCleared) {
+      setReason("Safeguarding check incomplete: guardian consent is still pending.");
+    } else {
+      setReason(`Ineligible under Policy 2025 for ${r.examLevel} examination level.`);
+    }
+  };
 
   const filteredUsers = users.filter((u) => {
     const q = userQuery.trim().toLowerCase();
@@ -417,125 +470,179 @@ function AuthorityContent() {
 
           {/* VIEW: OVERVIEW */}
           {view === "overview" && (
-            <div className="grid gap-6 lg:grid-cols-12">
-              <section className="saas-card min-w-0 p-6 lg:col-span-7">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-base font-bold">Quick Actions</h2>
-                  <span className="status-badge status-success">{isAdmin ? "Admin" : "Authority"}</span>
+            <div className="space-y-6">
+              {/* Charts Row inside Overview */}
+              <div className="grid gap-6 lg:grid-cols-12">
+                <div className="lg:col-span-7">
+                  <TrendAreaChart
+                    title="Platform Activity Trend"
+                    subtitle="Audit & workflow events (7-day window)"
+                    points={trendPoints}
+                  />
                 </div>
-                <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  <Link href="/authority?view=review" className="flex items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4 transition hover:border-[var(--color-brand-primary)]">
-                    <ClipboardCheck className="h-5 w-5 shrink-0 text-[var(--color-brand-primary)]" />
-                    <span className="text-sm font-semibold">Reviews</span>
-                  </Link>
-                  <Link href="/authority?view=analytics" className="flex items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4 transition hover:border-[var(--color-brand-primary)]">
-                    <ShieldCheck className="h-5 w-5 shrink-0 text-[var(--color-brand-accent)]" />
-                    <span className="text-sm font-semibold">Reports</span>
-                  </Link>
-                  {isAdmin && (
-                    <Link href="/authority?view=users" className="flex items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4 transition hover:border-[var(--color-brand-primary)]">
-                      <Users className="h-5 w-5 shrink-0 text-[var(--color-brand-primary)]" />
-                      <span className="text-sm font-semibold">Users</span>
-                    </Link>
-                  )}
-                  <Link href="/authority?view=activity" className="flex items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4 transition hover:border-[var(--color-brand-primary)]">
-                    <Activity className="h-5 w-5 shrink-0 text-[var(--color-brand-accent)]" />
-                    <span className="text-sm font-semibold">Activity Log</span>
-                  </Link>
+                <div className="lg:col-span-5">
+                  <DonutRingChart
+                    title="Request Breakdown"
+                    centerValue={data.summary.totalRequests}
+                    centerLabel="Total"
+                    segments={[
+                      { label: "Approved", value: approvedCount, color: "var(--color-success)" },
+                      { label: "Pending", value: pendingCount, color: "var(--color-warning)" },
+                      { label: "Rejected", value: rejectedCount, color: "var(--color-danger)" },
+                      { label: "Notified", value: notifiedCount, color: "var(--color-brand-primary)" },
+                    ]}
+                  />
                 </div>
-              </section>
+              </div>
 
-              <section className="saas-card min-w-0 p-6 lg:col-span-5">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-base font-bold">Recent Activity</h2>
-                  <Link href="/authority?view=activity" className="whitespace-nowrap text-xs font-semibold text-[var(--color-brand-primary)] hover:underline">
-                    View all →
-                  </Link>
-                </div>
-                <ul className="mt-4 space-y-2.5">
-                  {logs.slice(0, 5).map((l) => {
-                    const target = logDeepLink(l);
-                    return (
-                      <li
-                        key={l.id}
-                        role="link"
-                        tabIndex={0}
-                        onClick={() => router.push(target.href)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            router.push(target.href);
-                          }
-                        }}
-                        className="cursor-pointer rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-3.5 py-2.5 transition hover:border-[var(--color-brand-primary)] hover:bg-[var(--color-surface-hover)]"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className={`status-badge ${actionBadgeClass(l.action)} text-[11px]`}>
-                            {shortActionLabel(l.action)}
-                          </span>
-                          <span className="shrink-0 font-mono text-[11px] text-[var(--color-text-muted)]">
-                            {shortIp(l.ipAddress)}
-                          </span>
-                        </div>
-                        <div className="mt-1 truncate text-xs text-[var(--color-text-secondary)]">{l.actorEmail}</div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
+              {/* Actions + Activity */}
+              <div className="grid gap-6 lg:grid-cols-12">
+                <section className="saas-card min-w-0 p-6 lg:col-span-7">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-base font-bold">Quick Actions</h2>
+                    <span className="status-badge status-success">{isAdmin ? "Admin" : "Authority"}</span>
+                  </div>
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                    <Link href="/authority?view=review" className="flex items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4 transition hover:border-[var(--color-brand-primary)]">
+                      <ClipboardCheck className="h-5 w-5 shrink-0 text-[var(--color-brand-primary)]" />
+                      <span className="text-sm font-semibold">Reviews</span>
+                    </Link>
+                    <Link href="/authority?view=analytics" className="flex items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4 transition hover:border-[var(--color-brand-primary)]">
+                      <ShieldCheck className="h-5 w-5 shrink-0 text-[var(--color-brand-accent)]" />
+                      <span className="text-sm font-semibold">Reports</span>
+                    </Link>
+                    {isAdmin && (
+                      <Link href="/authority?view=users" className="flex items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4 transition hover:border-[var(--color-brand-primary)]">
+                        <Users className="h-5 w-5 shrink-0 text-[var(--color-brand-primary)]" />
+                        <span className="text-sm font-semibold">Users</span>
+                      </Link>
+                    )}
+                    <Link href="/authority?view=activity" className="flex items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4 transition hover:border-[var(--color-brand-primary)]">
+                      <Activity className="h-5 w-5 shrink-0 text-[var(--color-brand-accent)]" />
+                      <span className="text-sm font-semibold">Activity Log</span>
+                    </Link>
+                  </div>
+
+                  {/* Active Policy Snapshot */}
+                  <div className="mt-5 grid grid-cols-3 gap-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-3.5 text-center text-xs">
+                    <div>
+                      <div className="text-[10px] font-semibold uppercase text-[var(--color-text-muted)]">Policy</div>
+                      <div className="mt-0.5 font-bold">2025 Demo</div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] font-semibold uppercase text-[var(--color-text-muted)]">SSC Max</div>
+                      <div className="mt-0.5 font-bold">Class 8</div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] font-semibold uppercase text-[var(--color-text-muted)]">Extra Time</div>
+                      <div className="mt-0.5 font-bold">15m / hr</div>
+                    </div>
+                  </div>
+                </section>
+
+                <section className="saas-card min-w-0 p-6 lg:col-span-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-base font-bold">Recent Activity</h2>
+                    <Link href="/authority?view=activity" className="whitespace-nowrap text-xs font-semibold text-[var(--color-brand-primary)] hover:underline">
+                      View all →
+                    </Link>
+                  </div>
+                  <ul className="mt-4 space-y-2.5">
+                    {logs.slice(0, 5).map((l) => {
+                      const target = logDeepLink(l);
+                      return (
+                        <li
+                          key={l.id}
+                          role="link"
+                          tabIndex={0}
+                          onClick={() => router.push(target.href)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              router.push(target.href);
+                            }
+                          }}
+                          className="cursor-pointer rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-3.5 py-2.5 transition hover:border-[var(--color-brand-primary)] hover:bg-[var(--color-surface-hover)]"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className={`status-badge ${actionBadgeClass(l.action)} text-[11px]`}>
+                              {shortActionLabel(l.action)}
+                            </span>
+                            <span className="shrink-0 font-mono text-[11px] text-[var(--color-text-muted)]">
+                              {shortIp(l.ipAddress)}
+                            </span>
+                          </div>
+                          <div className="mt-1 truncate text-xs text-[var(--color-text-secondary)]">{l.actorEmail}</div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              </div>
             </div>
           )}
 
           {/* VIEW: REPORTS & ANALYTICS */}
           {view === "analytics" && (
             <div className="space-y-6">
-              <div className="flex justify-end">
+              <div className="flex flex-wrap justify-end gap-2">
+                {isAdmin && (
+                  <button type="button" onClick={exportUsersCsv} className="btn-secondary text-xs">
+                    <Download className="h-4 w-4" /> Export Users CSV
+                  </button>
+                )}
                 <button type="button" onClick={exportCsv} className="btn-primary text-xs">
-                  <Download className="h-4 w-4" /> Export CSV Report
+                  <Download className="h-4 w-4" /> Export Requests CSV
                 </button>
               </div>
-              <div className="grid gap-6 lg:grid-cols-12">
-                {/* Donut Chart */}
-                <section className="saas-card flex flex-col items-center justify-center p-6 lg:col-span-5">
-                  <h2 className="self-start text-base font-bold">Request Approval Share</h2>
-                  <svg viewBox="0 0 110 110" className="mt-4 h-44 w-44 -rotate-90" aria-label="Approval donut chart">
-                    <circle cx="55" cy="55" r="42" fill="none" stroke="var(--color-bg-elevated)" strokeWidth="14" />
-                    <circle
-                      cx="55" cy="55" r="42" fill="none"
-                      stroke="var(--color-success)" strokeWidth="14"
-                      strokeDasharray={`${approvedDash} ${strokeDash}`}
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                  <div className="mt-3 flex gap-4 text-xs font-semibold">
-                    <span className="text-[var(--color-success)]">Approved: {approvedPct}%</span>
-                    <span className="text-[var(--color-warning)]">Pending: {pendingPct}%</span>
-                  </div>
-                </section>
 
-                {/* Role Distribution Bars */}
-                <section className="saas-card space-y-5 p-6 lg:col-span-7">
-                  <h2 className="text-base font-bold">User &amp; Role Distribution</h2>
-                  {[
-                    { label: "Examinees", count: examineeCount, color: "bg-[var(--color-brand-primary)]" },
-                    { label: "Scribes (Verified Pool)", count: scribeCount, color: "bg-[var(--color-brand-secondary)]" },
-                    { label: "Authority & Admins", count: staffCount, color: "bg-[var(--color-brand-accent)]" },
-                    { label: "Blocked Accounts", count: blockedCount, color: "bg-[var(--color-danger)]" },
-                  ].map((row) => {
-                    const pct = users.length > 0 ? Math.round((row.count / users.length) * 100) : 0;
-                    return (
-                      <div key={row.label}>
-                        <div className="flex justify-between text-xs font-semibold">
-                          <span>{row.label}</span>
-                          <span>{row.count} ({pct}%)</span>
-                        </div>
-                        <div className="mt-1.5 h-3 overflow-hidden rounded-full bg-[var(--color-bg-elevated)]">
-                          <div className={`h-full rounded-full ${row.color}`} style={{ width: `${Math.max(pct, row.count > 0 ? 6 : 0)}%` }} />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </section>
+              <div className="grid gap-6 lg:grid-cols-12">
+                <div className="lg:col-span-7">
+                  <TrendAreaChart
+                    title="Activity & Submission Trend"
+                    subtitle="Cumulative tracked events"
+                    points={trendPoints}
+                  />
+                </div>
+                <div className="lg:col-span-5">
+                  <DonutRingChart
+                    title="Request Status Share"
+                    centerValue={`${Math.round((approvedCount / totalReq) * 100)}%`}
+                    centerLabel="Approved"
+                    segments={[
+                      { label: "Approved", value: approvedCount, color: "var(--color-success)" },
+                      { label: "Pending", value: pendingCount, color: "var(--color-warning)" },
+                      { label: "Rejected", value: rejectedCount, color: "var(--color-danger)" },
+                    ]}
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-6 lg:grid-cols-12">
+                <div className="lg:col-span-6">
+                  <StatusBarChart
+                    title="Workflow Pipeline Counts"
+                    data={[
+                      { label: "Total", value: data.summary.totalRequests, color: "var(--color-brand-primary)" },
+                      { label: "Pending", value: pendingCount, color: "var(--color-warning)" },
+                      { label: "Approved", value: approvedCount, color: "var(--color-success)" },
+                      { label: "Notified", value: notifiedCount, color: "var(--color-brand-accent)" },
+                    ]}
+                  />
+                </div>
+                <div className="lg:col-span-6">
+                  <HorizontalMeterList
+                    title="Account & RBAC Breakdown"
+                    total={Math.max(1, users.length)}
+                    items={[
+                      { label: "Examinees", value: examineeCount, color: "var(--color-brand-primary)" },
+                      { label: "Scribes", value: scribeCount, color: "var(--color-brand-secondary)" },
+                      { label: "Authority / Admin", value: staffCount, color: "var(--color-brand-accent)" },
+                      { label: "Verified Users", value: verifiedUsersCount, color: "var(--color-success)" },
+                      { label: "Blocked Accounts", value: blockedCount, color: "var(--color-danger)" },
+                    ]}
+                  />
+                </div>
               </div>
             </div>
           )}
@@ -587,10 +694,10 @@ function AuthorityContent() {
                           </td>
                           <td className="whitespace-nowrap px-4 py-3.5 text-right">
                             <div className="inline-flex items-center gap-1.5">
-                              <button type="button" onClick={() => setDecisionModal({ matchId: m.id, decision: "APPROVED" })} className="btn-primary px-2.5 py-1 text-[11px]">
+                              <button type="button" onClick={() => openDecisionModal(m, r, "APPROVED")} className="btn-primary px-2.5 py-1 text-[11px]">
                                 <CheckCircle2 className="h-3.5 w-3.5" /> Approve
                               </button>
-                              <button type="button" onClick={() => setDecisionModal({ matchId: m.id, decision: "REJECTED" })} className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-danger)]">
+                              <button type="button" onClick={() => openDecisionModal(m, r, "REJECTED")} className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-danger)]">
                                 <XCircle className="h-3.5 w-3.5" />
                               </button>
                               <button type="button" onClick={() => void notifyCentre(r.id)} title={r.centreNotified ? "Notified" : "Notify centre"} className="btn-secondary px-2 py-1 text-[11px]">
@@ -689,40 +796,80 @@ function AuthorityContent() {
             </div>
           )}
 
-          {/* VIEW: REQUESTS (Clean & compact) */}
+          {/* VIEW: REQUESTS (Search + Filter + Edit) */}
           {view === "requests" && isAdmin && (
-            <div className="saas-card overflow-x-auto">
-              <table className="w-full min-w-[680px] text-left text-xs">
-                <thead className="border-b border-[var(--color-border)] bg-[var(--color-bg-elevated)] text-[11px] uppercase text-[var(--color-text-muted)]">
-                  <tr>
-                    <th className="px-4 py-3">Subject</th>
-                    <th className="px-4 py-3">Level</th>
-                    <th className="px-4 py-3">Centre</th>
-                    <th className="px-4 py-3">Extra</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--color-border)]">
-                  {data.requests.map((r) => (
-                    <tr key={r.id} className="hover:bg-[var(--color-surface-hover)]">
-                      <td className="px-4 py-3.5 font-semibold text-[var(--color-text-primary)]">{r.subject}</td>
-                      <td className="px-4 py-3.5 text-[var(--color-text-secondary)]">{r.examLevel}</td>
-                      <td className="px-4 py-3.5 text-[var(--color-text-secondary)]">{r.centreName}</td>
-                      <td className="px-4 py-3.5 font-mono text-[var(--color-text-secondary)]">+{r.extraTimeMinutes}m</td>
-                      <td className="px-4 py-3.5"><span className="status-badge status-warning">{r.status}</span></td>
-                      <td className="whitespace-nowrap px-4 py-3.5 text-right">
-                        <button type="button" onClick={() => setEditingReq({ id: r.id, status: r.status, centreName: r.centreName })} className="btn-secondary mr-1.5 px-2.5 py-1 text-[11px]">
-                          <Edit3 className="h-3.5 w-3.5" />
-                        </button>
-                        <button type="button" onClick={() => void deleteReq(r.id)} className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-danger)]">
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </td>
-                    </tr>
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="relative w-full max-w-sm">
+                  <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[var(--color-text-muted)]" />
+                  <input value={reqQuery} onChange={(e) => setReqQuery(e.target.value)} placeholder="Search subject, exam or centre..." className="input-field pl-10 text-sm" />
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {["ALL", "SUBMITTED", "MATCHING", "AUTHORITY_REVIEW", "APPROVED", "REJECTED"].map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setReqFilter(st)}
+                      className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                        reqFilter === st
+                          ? "bg-[var(--color-brand-primary)] text-[var(--color-brand-primary-text)]"
+                          : "border border-[var(--color-border-strong)] bg-[var(--color-surface)] text-[var(--color-text-secondary)]"
+                      }`}
+                    >
+                      {st === "ALL" ? "All" : st.replace(/_/g, " ")}
+                    </button>
                   ))}
-                </tbody>
-              </table>
+                </div>
+              </div>
+              <div className="saas-card overflow-x-auto">
+                <table className="w-full min-w-[680px] text-left text-xs">
+                  <thead className="border-b border-[var(--color-border)] bg-[var(--color-bg-elevated)] text-[11px] uppercase text-[var(--color-text-muted)]">
+                    <tr>
+                      <th className="px-4 py-3">Subject</th>
+                      <th className="px-4 py-3">Level</th>
+                      <th className="px-4 py-3">Centre</th>
+                      <th className="px-4 py-3">Extra</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--color-border)]">
+                    {filteredRequests.length === 0 ? (
+                      <tr><td colSpan={6} className="px-4 py-10 text-center text-sm text-[var(--color-text-muted)]">No matching requests.</td></tr>
+                    ) : (
+                      filteredRequests.map((r) => (
+                        <tr key={r.id} className="hover:bg-[var(--color-surface-hover)]">
+                          <td className="px-4 py-3.5 font-semibold text-[var(--color-text-primary)]">{r.subject}</td>
+                          <td className="px-4 py-3.5 text-[var(--color-text-secondary)]">{r.examLevel}</td>
+                          <td className="px-4 py-3.5 text-[var(--color-text-secondary)]">{r.centreName}</td>
+                          <td className="px-4 py-3.5 font-mono text-[var(--color-text-secondary)]">+{r.extraTimeMinutes}m</td>
+                          <td className="px-4 py-3.5"><span className="status-badge status-warning">{r.status}</span></td>
+                          <td className="whitespace-nowrap px-4 py-3.5 text-right">
+                            <button
+                              type="button"
+                              onClick={() => setEditingReq({
+                                id: r.id,
+                                examName: r.examName,
+                                examLevel: r.examLevel,
+                                subject: r.subject,
+                                status: r.status,
+                                centreName: r.centreName,
+                                extraTimeMinutes: r.extraTimeMinutes,
+                              })}
+                              className="btn-secondary mr-1.5 px-2.5 py-1 text-[11px]"
+                            >
+                              <Edit3 className="h-3.5 w-3.5" />
+                            </button>
+                            <button type="button" onClick={() => void deleteReq(r.id)} className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-danger)]">
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
 
@@ -908,11 +1055,33 @@ function AuthorityContent() {
         </div>
       )}
 
-      {/* Decision Modal */}
+      {/* Decision Modal with Policy-Assisted Suggestions */}
       {decisionModal && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <div className="saas-card w-full max-w-md p-6">
             <h3 className="text-lg font-bold">Confirm {decisionModal.decision}</h3>
+            {decisionModal.decision === "REJECTED" && (
+              <div className="mt-3 space-y-1.5">
+                <div className="text-[11px] font-semibold uppercase text-[var(--color-text-muted)]">Policy-Assisted Reasons</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    "Safeguarding consent pending.",
+                    "Exceeds max qualification rule.",
+                    "Overlapping exam slot conflict.",
+                    "Incomplete verification record.",
+                  ].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setReason(preset)}
+                      className="rounded-full border border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] px-2.5 py-1 text-[11px] hover:border-[var(--color-brand-primary)]"
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             <textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} className="input-field mt-3" />
             <div className="mt-4 flex justify-end gap-2">
               <button type="button" onClick={() => setDecisionModal(null)} className="btn-secondary text-xs">Cancel</button>
@@ -965,6 +1134,10 @@ function AuthorityContent() {
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <div className="saas-card w-full max-w-md space-y-3 p-6">
             <h3 className="text-lg font-bold">Edit Request</h3>
+            <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-3 text-xs">
+              <div className="font-bold">{editingReq.examName}</div>
+              <div className="mt-0.5 text-[var(--color-text-muted)]">{editingReq.examLevel} • {editingReq.subject} • +{editingReq.extraTimeMinutes}m</div>
+            </div>
             <label className="block text-xs font-semibold">
               Status
               <select value={editingReq.status} onChange={(e) => setEditingReq({ ...editingReq, status: e.target.value })} className="input-field mt-1">

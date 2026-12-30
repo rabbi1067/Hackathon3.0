@@ -9,6 +9,7 @@ import {
   FileText,
   Plus,
   RefreshCw,
+  Search,
   ShieldAlert,
   ShieldCheck,
   Users,
@@ -104,6 +105,8 @@ export default function ExamineePortalPage() {
   const [sosResult, setSosResult] = useState<{ sosUrl: string; publicSummary: string } | null>(null);
   const [consentResult, setConsentResult] = useState<{ consentUrl: string; simulatedSmsNotice: string } | null>(null);
   const [showCreate, setShowCreate] = useState(false);
+  const [scribeQuery, setScribeQuery] = useState("");
+  const [scribeFilter, setScribeFilter] = useState<"ALL" | "ELIGIBLE" | "INELIGIBLE" | "ASSIGNED">("ALL");
 
   const [form, setForm] = useState({
     examLevel: "SSC",
@@ -510,53 +513,103 @@ export default function ExamineePortalPage() {
             </div>
           )}
 
-          {/* TAB 2: Clean Candidate List */}
+          {/* TAB 2: Searchable & Filterable Candidate List */}
           {tab === "scribes" && (
-            <div className="space-y-3">
-              {candidates.map((c) => {
-                const isAssigned = assignedScribeIds.has(c.scribeUserId);
-                const rejected = c.policyOutcome === "REJECTED";
-                return (
-                  <div key={c.scribeUserId} className="saas-card flex flex-wrap items-center justify-between gap-4 p-5">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        {rejected ? (
-                          <XCircle className="h-4 w-4 shrink-0 text-[var(--color-danger)]" />
-                        ) : (
-                          <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--color-success)]" />
-                        )}
-                        <span className="font-bold">{c.fullName}</span>
-                      </div>
-                      <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-                        Class {c.gradeLevel} • {c.institution} • {c.serviceArea}
-                      </p>
-                      <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
-                        {isBn ? c.policyExplanationBn : c.policyExplanationEn}
-                      </p>
-                    </div>
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="relative w-full max-w-sm">
+                  <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[var(--color-text-muted)]" />
+                  <input
+                    value={scribeQuery}
+                    onChange={(e) => setScribeQuery(e.target.value)}
+                    placeholder={isBn ? "নাম, প্রতিষ্ঠান বা এলাকা খুঁজুন..." : "Search name, school or area..."}
+                    className="input-field pl-10 text-sm"
+                  />
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {([
+                    { id: "ALL", label: "All" },
+                    { id: "ELIGIBLE", label: "Eligible" },
+                    { id: "INELIGIBLE", label: "Ineligible" },
+                    { id: "ASSIGNED", label: "Assigned" },
+                  ] as const).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setScribeFilter(f.id)}
+                      className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                        scribeFilter === f.id
+                          ? "bg-[var(--color-brand-primary)] text-[var(--color-brand-primary-text)]"
+                          : "border border-[var(--color-border-strong)] bg-[var(--color-surface)] text-[var(--color-text-secondary)]"
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                      {isAssigned ? (
-                        <span className="status-badge status-success">ASSIGNED</span>
-                      ) : rejected ? (
-                        <span className="status-badge status-danger">INELIGIBLE</span>
-                      ) : c.eligible ? (
-                        <>
-                          <span className="status-badge status-success">{c.matchScore}%</span>
-                          <button type="button" onClick={() => void handleNominate(c.scribeUserId, "PRIMARY")} className="btn-primary px-3 py-1.5 text-xs">
-                            Primary
-                          </button>
-                          <button type="button" onClick={() => void handleNominate(c.scribeUserId, "BACKUP")} className="btn-secondary px-3 py-1.5 text-xs">
-                            Backup
-                          </button>
-                        </>
-                      ) : (
-                        <span className="status-badge status-warning">CONFLICT</span>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
+              <div className="space-y-3">
+                {candidates
+                  .filter((c) => {
+                    const q = scribeQuery.trim().toLowerCase();
+                    const okQ =
+                      !q ||
+                      c.fullName.toLowerCase().includes(q) ||
+                      c.institution.toLowerCase().includes(q) ||
+                      c.serviceArea.toLowerCase().includes(q);
+                    if (!okQ) return false;
+                    const assigned = assignedScribeIds.has(c.scribeUserId);
+                    if (scribeFilter === "ASSIGNED") return assigned;
+                    if (scribeFilter === "ELIGIBLE") return c.eligible && c.policyOutcome !== "REJECTED";
+                    if (scribeFilter === "INELIGIBLE") return c.policyOutcome === "REJECTED";
+                    return true;
+                  })
+                  .map((c) => {
+                    const isAssigned = assignedScribeIds.has(c.scribeUserId);
+                    const rejected = c.policyOutcome === "REJECTED";
+                    return (
+                      <div key={c.scribeUserId} className="saas-card flex flex-wrap items-center justify-between gap-4 p-5">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            {rejected ? (
+                              <XCircle className="h-4 w-4 shrink-0 text-[var(--color-danger)]" />
+                            ) : (
+                              <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--color-success)]" />
+                            )}
+                            <span className="font-bold">{c.fullName}</span>
+                          </div>
+                          <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+                            Class {c.gradeLevel} • {c.institution} • {c.serviceArea}
+                          </p>
+                          <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
+                            {isBn ? c.policyExplanationBn : c.policyExplanationEn}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          {isAssigned ? (
+                            <span className="status-badge status-success">ASSIGNED</span>
+                          ) : rejected ? (
+                            <span className="status-badge status-danger">INELIGIBLE</span>
+                          ) : c.eligible ? (
+                            <>
+                              <span className="status-badge status-success">{c.matchScore}%</span>
+                              <button type="button" onClick={() => void handleNominate(c.scribeUserId, "PRIMARY")} className="btn-primary px-3 py-1.5 text-xs">
+                                Primary
+                              </button>
+                              <button type="button" onClick={() => void handleNominate(c.scribeUserId, "BACKUP")} className="btn-secondary px-3 py-1.5 text-xs">
+                                Backup
+                              </button>
+                            </>
+                          ) : (
+                            <span className="status-badge status-warning">CONFLICT</span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
             </div>
           )}
 

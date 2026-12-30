@@ -1,62 +1,86 @@
 "use client";
 
-import { Compass, HeartPulse, Mic, Shirt, Briefcase, BookOpenCheck, Scale, Shield, Users } from "lucide-react";
-import { useApp } from "@/shared/components/AppContext";
+import { useState } from "react";
+import { BookOpenCheck, Briefcase, CheckCircle2, Compass, HeartPulse, Mic, Scale, Search, Shield, Shirt, Users } from "lucide-react";
+import { DashboardShell } from "@/components/DashboardShell";
+
+type Phase = "ALL" | "LIVE" | "NEXT" | "LATER";
 
 const MODULES = [
-  { name: "ShrutiSathi", status: "IMPLEMENTED (MVP)", desc: "Policy-aware examination support, scribe matching, safeguarding, backup promotion & printable Bangla drafts.", icon: Scale, color: "text-emerald-300 border-emerald-400/40 bg-emerald-500/10" },
-  { name: "DressAble AI", status: "PLANNED — NOT IMPLEMENTED", desc: "Adaptive clothing discovery, closure detection, seated & one-handed dressing preference support.", icon: Shirt, color: "text-slate-300 border-[var(--color-border)] bg-[var(--color-bg-elevated)]" },
-  { name: "MedAssist", status: "PLANNED — NOT IMPLEMENTED", desc: "Accessible medicine label OCR, expiry reading & reminders (strictly no medical advice or dose changes).", icon: HeartPulse, color: "text-slate-300 border-[var(--color-border)] bg-[var(--color-bg-elevated)]" },
-  { name: "MoveAble", status: "PLANNED — NOT IMPLEMENTED", desc: "Wheelchair-accessible routing, ramp/lift verification & accessible transport coordination.", icon: Compass, color: "text-slate-300 border-[var(--color-border)] bg-[var(--color-bg-elevated)]" },
-  { name: "VoiceBridge", status: "PLANNED — NOT IMPLEMENTED", desc: "Live Bangla captions, AAC symbol cards & speech accessibility tools.", icon: Mic, color: "text-slate-300 border-[var(--color-border)] bg-[var(--color-bg-elevated)]" },
-  { name: "LearnAble", status: "PLANNED — NOT IMPLEMENTED", desc: "Accessible audio/OCR document conversion and inclusive learning resources.", icon: BookOpenCheck, color: "text-slate-300 border-[var(--color-border)] bg-[var(--color-bg-elevated)]" },
-  { name: "WorkBridge", status: "PLANNED — NOT IMPLEMENTED", desc: "Skills-based accessible employment and workplace accommodation workflows.", icon: Briefcase, color: "text-slate-300 border-[var(--color-border)] bg-[var(--color-bg-elevated)]" },
-  { name: "SafeConnect", status: "PLANNED — NOT IMPLEMENTED", desc: "Emergency & trusted-contact support workflows with consent and revocation.", icon: Shield, color: "text-slate-300 border-[var(--color-border)] bg-[var(--color-bg-elevated)]" },
-  { name: "CareCircle", status: "PLANNED — NOT IMPLEMENTED", desc: "Caregiver, peer-support and community coordination.", icon: Users, color: "text-slate-300 border-[var(--color-border)] bg-[var(--color-bg-elevated)]" },
+  { name: "ShrutiSathi", phase: "LIVE" as const, tag: "Live MVP", desc: "Policy-aware scribe matching, safeguarding, backup promotion, audit log & Bangla draft generation.", icon: Scale },
+  { name: "VoiceBridge", phase: "NEXT" as const, tag: "Phase 2", desc: "Live Bangla captions, AAC symbol cards & speech accessibility tools.", icon: Mic },
+  { name: "LearnAble", phase: "NEXT" as const, tag: "Phase 2", desc: "Accessible audio/OCR document conversion and inclusive learning resources.", icon: BookOpenCheck },
+  { name: "MoveAble", phase: "NEXT" as const, tag: "Phase 2", desc: "Wheelchair-accessible routing, ramp/lift verification & accessible transport.", icon: Compass },
+  { name: "DressAble AI", phase: "LATER" as const, tag: "Phase 3", desc: "Adaptive clothing discovery, closure detection & seated dressing preferences.", icon: Shirt },
+  { name: "MedAssist", phase: "LATER" as const, tag: "Phase 3", desc: "Accessible medicine label OCR, expiry reading & reminders (no medical advice).", icon: HeartPulse },
+  { name: "WorkBridge", phase: "LATER" as const, tag: "Phase 3", desc: "Skills-based accessible employment and workplace accommodation workflows.", icon: Briefcase },
+  { name: "SafeConnect", phase: "LATER" as const, tag: "Phase 3", desc: "Emergency & trusted-contact support workflows with consent and revocation.", icon: Shield },
+  { name: "CareCircle", phase: "LATER" as const, tag: "Phase 3", desc: "Caregiver, peer-support and community coordination.", icon: Users },
 ];
 
 export default function RoadmapPage() {
-  const { lang } = useApp();
-  const isBn = lang === "bn";
+  const [phase, setPhase] = useState<Phase>("ALL");
+  const [q, setQ] = useState("");
+
+  const filtered = MODULES.filter((m) => {
+    const okP = phase === "ALL" || m.phase === phase;
+    const okQ = !q.trim() || m.name.toLowerCase().includes(q.toLowerCase()) || m.desc.toLowerCase().includes(q.toLowerCase());
+    return okP && okQ;
+  });
 
   return (
-    <div className="space-y-8 py-4">
-      <div>
-        <span className="text-xs font-semibold uppercase tracking-wider text-amber-300">
-          ShomotaSetu Ecosystem • Long-Term Vision
-        </span>
-        <h1 className="mt-1 text-3xl font-bold sm:text-4xl">
-          {isBn ? "বাস্তবায়িত MVP ও ভবিষ্যৎ রোডম্যাপ" : "Implemented MVP & Future Roadmap"}
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm text-[var(--color-text-secondary)]">
-          {isBn
-            ? "স্বচ্ছতার জন্য শুধু ShrutiSathi এই হ্যাকারথনে বাস্তবায়িত। বাকি সব মডিউল দীর্ঘমেয়াদী রোডম্যাপ হিসেবে স্পষ্টভাবে চিহ্নিত।"
-            : "For strict honesty, only ShrutiSathi is implemented in this competition build. All other modules are clearly labeled as future roadmap."}
-        </p>
-      </div>
+    <DashboardShell title="Roadmap" subtitle="Only ShrutiSathi is live in this build. Other modules are planned phases.">
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="relative w-full max-w-sm">
+            <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[var(--color-text-muted)]" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search modules..." className="input-field pl-10 text-sm" />
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {([
+              { id: "ALL", label: "All", count: MODULES.length },
+              { id: "LIVE", label: "Live MVP", count: MODULES.filter((m) => m.phase === "LIVE").length },
+              { id: "NEXT", label: "Phase 2", count: MODULES.filter((m) => m.phase === "NEXT").length },
+              { id: "LATER", label: "Phase 3", count: MODULES.filter((m) => m.phase === "LATER").length },
+            ] as const).map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => setPhase(p.id)}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  phase === p.id
+                    ? "bg-[var(--color-brand-primary)] text-[var(--color-brand-primary-text)]"
+                    : "border border-[var(--color-border-strong)] bg-[var(--color-surface)] text-[var(--color-text-secondary)]"
+                }`}
+              >
+                {p.label} <span className="ml-1 opacity-75">{p.count}</span>
+              </button>
+            ))}
+          </div>
+        </div>
 
-      <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-        {MODULES.map((m) => {
-          const Icon = m.icon;
-          const live = m.status.startsWith("IMPLEMENTED");
-          return (
-            <article key={m.name} className={`glass-card p-6 ${live ? "border-emerald-400/50" : ""}`}>
-              <div className="flex items-center justify-between gap-2">
-                <span className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border ${m.color}`}>
-                  <Icon className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                  live ? "bg-emerald-500/20 text-emerald-300" : "bg-white/10 text-[var(--color-text-muted)]"
-                }`}>
-                  {m.status}
-                </span>
-              </div>
-              <h2 className="mt-4 text-lg font-bold">{m.name}</h2>
-              <p className="mt-1.5 text-sm text-[var(--color-text-secondary)]">{m.desc}</p>
-            </article>
-          );
-        })}
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {filtered.map((m) => {
+            const Icon = m.icon;
+            const live = m.phase === "LIVE";
+            return (
+              <article key={m.name} className={`saas-card flex flex-col p-5 ${live ? "border-[var(--color-success)]" : ""}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className={`inline-flex h-10 w-10 items-center justify-center rounded-xl ${live ? "bg-[var(--color-success-bg)] text-[var(--color-success)]" : "bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)]"}`}>
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <span className={`status-badge ${live ? "status-success" : "status-warning"} text-[10px]`}>
+                    {live && <CheckCircle2 className="mr-1 h-3 w-3" />}
+                    {m.tag}
+                  </span>
+                </div>
+                <h2 className="mt-4 text-base font-bold">{m.name}</h2>
+                <p className="mt-1.5 text-xs leading-relaxed text-[var(--color-text-secondary)]">{m.desc}</p>
+              </article>
+            );
+          })}
+        </div>
       </div>
-    </div>
+    </DashboardShell>
   );
 }

@@ -42,7 +42,7 @@ export function Navbar() {
     speech.speak(reading);
   }
   const dashboard=user?.role==="SCRIBE"?"/scribe":user?.role==="EXAMINEE"?"/examinee":"/authority";
-  if(pathname.startsWith("/examinee")||pathname.startsWith("/scribe")||pathname.startsWith("/authority")||pathname.startsWith("/profile")||pathname.startsWith("/settings")) return null;
+  if(pathname.startsWith("/examinee")||pathname.startsWith("/scribe")||pathname.startsWith("/authority")||pathname.startsWith("/profile")||pathname.startsWith("/settings")||pathname.startsWith("/docs")||pathname.startsWith("/roadmap")) return null;
   const links=<>
     <Link href="/">{t("হোম","Home")}</Link>
     <Link href="/#steps">{t("কীভাবে কাজ করে","How it works")}</Link>

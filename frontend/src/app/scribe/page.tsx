@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, ShieldAlert, ShieldCheck, Users } from "lucide-react";
+import { CheckCircle2, Search, ShieldAlert, ShieldCheck, Users } from "lucide-react";
 import { useApp } from "@/shared/components/AppContext";
 import { useToast } from "@/components/ToastProvider";
 import { DashboardShell } from "@/components/DashboardShell";
@@ -44,6 +44,8 @@ export default function ScribePortalPage() {
   const isBn = lang === "bn";
   const [data, setData] = useState<ScribeDashboardDto | null>(null);
   const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "NOMINATED" | "ACCEPTED" | "WITHDRAWN">("ALL");
 
   const load = useCallback(async () => {
     try {
@@ -121,18 +123,48 @@ export default function ScribePortalPage() {
       )}
 
       <section className="space-y-4">
-        <h2 className="flex items-center gap-2 text-lg font-bold">
-          <Users className="h-5 w-5 text-[var(--color-brand-primary)]" />
-          <span>{isBn ? "নির্ধারিত পরীক্ষার আমন্ত্রণ" : "Assigned Examination Invitations"}</span>
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="flex items-center gap-2 text-base font-bold">
+            <Users className="h-4 w-4 text-[var(--color-brand-primary)]" />
+            <span>{isBn ? "আমন্ত্রণ" : "Invitations"}</span>
+          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[var(--color-text-muted)]" />
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search exam or centre..." className="input-field py-1.5 pl-8 text-xs" />
+            </div>
+            {(["ALL", "NOMINATED", "ACCEPTED", "WITHDRAWN"] as const).map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStatusFilter(st)}
+                className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                  statusFilter === st ? "bg-[var(--color-brand-primary)] text-[var(--color-brand-primary-text)]" : "border border-[var(--color-border-strong)] bg-[var(--color-surface)] text-[var(--color-text-secondary)]"
+                }`}
+              >
+                {st === "ALL" ? "All" : st}
+              </button>
+            ))}
+          </div>
+        </div>
 
-        {(data?.assignments ?? []).length === 0 ? (
+        {(data?.assignments ?? []).filter((a) => {
+          const q = query.trim().toLowerCase();
+          const okQ = !q || a.examName.toLowerCase().includes(q) || a.subject.toLowerCase().includes(q) || a.centreName.toLowerCase().includes(q);
+          return okQ && (statusFilter === "ALL" || a.status === statusFilter);
+        }).length === 0 ? (
           <div className="saas-card p-10 text-center text-sm text-[var(--color-text-muted)]">
-            {isBn ? "এই মুহূর্তে কোনো নতুন আমন্ত্রণ নেই।" : "No pending examination invitations right now."}
+            {isBn ? "কোনো আমন্ত্রণ পাওয়া যায়নি।" : "No matching invitations."}
           </div>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
-            {(data?.assignments ?? []).map((a) => (
+            {(data?.assignments ?? [])
+              .filter((a) => {
+                const q = query.trim().toLowerCase();
+                const okQ = !q || a.examName.toLowerCase().includes(q) || a.subject.toLowerCase().includes(q) || a.centreName.toLowerCase().includes(q);
+                return okQ && (statusFilter === "ALL" || a.status === statusFilter);
+              })
+              .map((a) => (
               <div key={a.matchId} className="saas-card p-6">
                 <div className="flex items-center justify-between gap-2">
                   <span className={`status-badge ${a.slotType === "PRIMARY" ? "status-success" : "status-warning"}`}>
