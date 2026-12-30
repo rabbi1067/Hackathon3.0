@@ -96,6 +96,9 @@ public class SosService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SOS_NOT_FOUND", "SOS link not found or revoked."));
 
         if (!link.isActive()) {
+            if (Instant.now().isAfter(link.getExpiresAt())) {
+                throw new ApiException(HttpStatus.GONE, "SOS_EXPIRED", "This SOS link has expired.");
+            }
             throw new ApiException(HttpStatus.CONFLICT, "SOS_CLOSED", "This SOS request is closed or has reached capacity.");
         }
 

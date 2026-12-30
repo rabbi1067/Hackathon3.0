@@ -87,7 +87,8 @@ public class GuardianConsentService {
         );
     }
 
-    @Transactional(readOnly=true)
+    // Not readOnly: an expired token transitions the consent to EXPIRED here.
+    @Transactional
     public Map<String, Object> inspectToken(String rawToken) {
         String hash = TokenHasher.sha256Hex(rawToken);
         GuardianConsent consent = consentRepository.findByTokenHash(hash)

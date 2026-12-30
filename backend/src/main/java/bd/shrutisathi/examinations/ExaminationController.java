@@ -8,6 +8,7 @@ import bd.shrutisathi.matching.ScribeMatch;
 import bd.shrutisathi.matching.ScribeMatchRepository;
 import bd.shrutisathi.matching.ScribeMatchingService;
 import bd.shrutisathi.policies.EligibilityPolicyService;
+import bd.shrutisathi.policies.PolicyEvaluationResult;
 import bd.shrutisathi.policies.PolicyVersion;
 import bd.shrutisathi.readiness.ReadinessTask;
 import bd.shrutisathi.readiness.ReadinessTrackerService;
@@ -59,7 +60,9 @@ public class ExaminationController {
     }
 
     public record CreateExamRequestDto(
-            @NotBlank String examLevel,
+            // Format/length only: unknown levels are not rejected here, they are
+            // stored as NEEDS_AUTHORITY_REVIEW by the policy service (never ELIGIBLE).
+            @NotBlank @Size(max = 40) @Pattern(regexp = "[A-Za-z0-9 _\\-]+") String examLevel,
             @NotBlank @Size(max = 160) String examName,
             @NotBlank @Size(max = 140) String subject,
             @NotNull @jakarta.validation.constraints.Future Instant examStartsAt,
@@ -95,12 +98,17 @@ public class ExaminationController {
         }
 
         PolicyVersion pv = policyService.getActivePolicyVersion();
-        int extraMinutes = policyService.calculateExtraTime(pv, dto.examLevel(), dto.durationMinutes());
+        String examLevel = dto.examLevel().trim().toUpperCase();
+        // Single source of truth: outcome/extra time come from the policy table.
+        // Unknown levels (e.g. HACKED_LEVEL) and UNIVERSITY (no fixed grade) both
+        // resolve to NEEDS_AUTHORITY_REVIEW; only mapped levels are ELIGIBLE.
+        PolicyEvaluationResult policyEval = policyService.evaluateRequestLevel(pv, examLevel, dto.durationMinutes());
+        int extraMinutes = policyEval.extraTimeMinutes();
 
         ExaminationRequest req = new ExaminationRequest();
         req.setExaminee(actor);
         req.setPolicyVersion(pv);
-        req.setExamLevel(dto.examLevel().trim().toUpperCase());
+        req.setExamLevel(examLevel);
         req.setExamName(dto.examName().trim());
         req.setSubject(dto.subject().trim());
         req.setExamStartsAt(dto.examStartsAt());
@@ -112,9 +120,11 @@ public class ExaminationController {
         req.setRequiredAccommodations(dto.requiredAccommodations());
         req.setNotes(dto.notes());
         req.setStatus("SUBMITTED");
-        req.setPolicyOutcome("UNIVERSITY".equalsIgnoreCase(req.getExamLevel()) ? "NEEDS_AUTHORITY_REVIEW" : "ELIGIBLE");
-        req.setPolicyReasonBn("পলিসি ভার্সন " + pv.getVersionLabel() + " অনুযায়ী অতিরিক্ত সময়: " + extraMinutes + " মিনিট (১৫ মি./ঘণ্টা, সর্বনিম্ন ১০ মি.)।");
-        req.setPolicyReasonEn("Calculated " + extraMinutes + " extra minutes under policy " + pv.getVersionLabel() + " (15 min/hr, minimum 10 min).");
+        req.setPolicyOutcome(policyEval.outcome());
+        req.setPolicyReasonBn(policyEval.explanationBn()
+                + " পলিসি ভার্সন " + pv.getVersionLabel() + " অনুযায়ী অতিরিক্ত সময়: " + extraMinutes + " মিনিট।");
+        req.setPolicyReasonEn(policyEval.explanationEn()
+                + " Calculated " + extraMinutes + " extra minutes under policy " + pv.getVersionLabel() + ".");
         req = requestRepository.save(req);
 
         readinessTrackerService.initializeTasks(req);

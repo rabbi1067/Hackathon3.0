@@ -65,8 +65,9 @@ public class ScribeMatchingService {
                     sp.getUser().getId(), windowStart, windowEnd);
             boolean hasConflict = !conflicts.isEmpty();
             boolean verified = "VERIFIED".equalsIgnoreCase(sp.getVerificationStatus());
-            boolean languageFit = sp.getLanguages().toLowerCase().contains(request.getPreferredLanguage().toLowerCase());
-            boolean areaFit = sp.getServiceArea().equalsIgnoreCase(request.getLocationArea());
+            boolean languageFit = languageMatches(sp.getLanguages(), request.getPreferredLanguage());
+            boolean areaFit = isSameArea(sp.getServiceArea(), request.getLocationArea());
+            boolean nearbyFit = !areaFit && isNearbyArea(sp.getServiceArea(), request.getLocationArea());
             boolean subjectFit = sp.getSubjects().toLowerCase().contains(request.getSubject().toLowerCase());
 
             List<String> hardFilterFailures = new ArrayList<>();
@@ -85,9 +86,16 @@ public class ScribeMatchingService {
                 if (areaFit) {
                     score += 25;
                     scoreReasons.add("Same service area: " + sp.getServiceArea() + " (+25)");
-                } else {
+                } else if (nearbyFit) {
                     score += 10;
                     scoreReasons.add("Nearby area: " + sp.getServiceArea() + " (+10)");
+                } else {
+                    scoreReasons.add("Different area: " + sp.getServiceArea() + " (no nearby points, +0)");
+                }
+                if ("NEEDS_AUTHORITY_REVIEW".equals(policyEval.outcome())) {
+                    // Explicit: nomination is allowed, but authority must verify
+                    // eligibility before approval (see nominate()).
+                    scoreReasons.add("Policy NEEDS_AUTHORITY_REVIEW: authority verification required before approval (+0)");
                 }
                 if (languageFit) {
                     score += 15;
@@ -197,8 +205,15 @@ public class ScribeMatchingService {
         PolicyEvaluationResult eval = policyService.evaluateCandidate(
                 req.getPolicyVersion(), req.getExamLevel(), profile.getGradeLevel(), req.getDurationMinutes());
         if ("REJECTED".equals(eval.outcome())) {
+            // Hard policy guard, e.g. a Class 9 scribe can never be nominated for SSC
+            // (max Class 8). Checked here, not only filtered in findCandidates, so a
+            // direct API call cannot bypass it.
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, eval.reasonCode(), eval.explanationEn());
         }
+        // NEEDS_AUTHORITY_REVIEW (UNIVERSITY / unmapped level): nomination is allowed
+        // so coordination can proceed, but it is flagged in the match explanation and
+        // audit trail, and the authority approve/reject step remains the decision.
+        boolean needsAuthorityReview = "NEEDS_AUTHORITY_REVIEW".equals(eval.outcome());
 
         Instant windowStart = req.getExamStartsAt();
         Instant windowEnd = windowStart.plus(Duration.ofMinutes(req.getDurationMinutes() + req.getExtraTimeMinutes()));
@@ -236,7 +251,8 @@ public class ScribeMatchingService {
         requestRepository.save(req);
 
         auditService.record(actor, "SCRIBE_NOMINATED", "ScribeMatch", match.getId().toString(),
-                "Nominated " + normalizedSlot + " scribe for request " + requestId + " (policy " + eval.policyVersion() + ")");
+                "Nominated " + normalizedSlot + " scribe for request " + requestId + " (policy " + eval.policyVersion()
+                        + ", outcome " + eval.outcome() + (needsAuthorityReview ? ", authority verification required" : "") + ")");
         return match;
     }
 
@@ -361,5 +377,98 @@ public class ScribeMatchingService {
             resp.put("promotedScribeName", promoted.getScribe().getFullName());
         }
         return resp;
+    }
+
+    // --- Language / area scoring helpers (package-private for unit tests) ---
+
+    private static final Map<String, String> LANGUAGE_ALIASES = Map.of(
+            "bn", "bangla", "bengali", "bangla", "বাংলা", "bangla",
+            "en", "english", "ইংরেজি", "english",
+            "ar", "arabic", "আরবি", "arabic");
+
+    /**
+     * Exact-token language match: both sides are split on comma/semicolon/slash,
+     * trimmed, lower-cased and alias-normalised (bn/bengali -> bangla, en -> english).
+     * Substrings never match, so preferred "a" does not match "Bangla, English".
+     */
+    static boolean languageMatches(String scribeLanguages, String preferredLanguage) {
+        Set<String> scribeTokens = languageTokens(scribeLanguages);
+        if (scribeTokens.isEmpty()) return false;
+        return languageTokens(preferredLanguage).stream().anyMatch(scribeTokens::contains);
+    }
+
+    private static Set<String> languageTokens(String raw) {
+        Set<String> tokens = new HashSet<>();
+        if (raw == null) return tokens;
+        for (String part : raw.split("[,;/|]")) {
+            String token = part.trim().toLowerCase(Locale.ROOT);
+            if (!token.isEmpty()) tokens.add(LANGUAGE_ALIASES.getOrDefault(token, token));
+        }
+        return tokens;
+    }
+
+    /**
+     * Explicit Dhaka neighbourhood adjacency (undirected). Seed data uses
+     * "<Area>, Dhaka" (e.g. "Mirpur, Dhaka"); only pairs listed here earn nearby
+     * points. Anything unlisted (e.g. Mirpur vs Uttara) is a different area: +0.
+     */
+    private static final Map<String, Set<String>> NEARBY_AREAS = buildNearbyAreas();
+
+    private static Map<String, Set<String>> buildNearbyAreas() {
+        Map<String, Set<String>> map = new HashMap<>();
+        String[][] pairs = {
+                {"mirpur", "pallabi"}, {"mirpur", "kafrul"}, {"mirpur", "shyamoli"},
+                {"pallabi", "kafrul"},
+                {"uttara", "khilkhet"}, {"uttara", "tongi"}, {"khilkhet", "bashundhara"},
+                {"bashundhara", "badda"}, {"gulshan", "banani"}, {"gulshan", "badda"},
+                {"gulshan", "baridhara"}, {"banani", "mohakhali"}, {"banani", "cantonment"},
+                {"mohakhali", "tejgaon"}, {"tejgaon", "farmgate"}, {"farmgate", "karwan bazar"},
+                {"badda", "rampura"}, {"rampura", "khilgaon"}, {"khilgaon", "malibagh"},
+                {"malibagh", "moghbazar"}, {"moghbazar", "tejgaon"},
+                {"dhanmondi", "mohammadpur"}, {"dhanmondi", "hazaribagh"},
+                {"dhanmondi", "kalabagan"}, {"mohammadpur", "adabor"},
+                {"adabor", "shyamoli"}, {"shyamoli", "kafrul"},
+                {"motijheel", "gulistan"}, {"gulistan", "shahbagh"},
+                {"jatrabari", "demra"}, {"jatrabari", "sayedabad"},
+                {"lalbagh", "hazaribagh"}, {"lalbagh", "chawkbazar"},
+        };
+        for (String[] pair : pairs) {
+            map.computeIfAbsent(pair[0], k -> new HashSet<>()).add(pair[1]);
+            map.computeIfAbsent(pair[1], k -> new HashSet<>()).add(pair[0]);
+        }
+        return Map.copyOf(map);
+    }
+
+    /** Same neighbourhood and compatible city ("Mirpur, Dhaka" vs " mirpur , dhaka "). */
+    static boolean isSameArea(String serviceArea, String locationArea) {
+        String[] a = areaParts(serviceArea);
+        String[] b = areaParts(locationArea);
+        return a != null && b != null && a[0].equals(b[0]) && citiesCompatible(a[1], b[1]);
+    }
+
+    /** Genuinely adjacent neighbourhoods per NEARBY_AREAS, same/unspecified city. */
+    static boolean isNearbyArea(String serviceArea, String locationArea) {
+        String[] a = areaParts(serviceArea);
+        String[] b = areaParts(locationArea);
+        if (a == null || b == null || a[0].equals(b[0]) || !citiesCompatible(a[1], b[1])) return false;
+        return NEARBY_AREAS.getOrDefault(a[0], Set.of()).contains(b[0]);
+    }
+
+    /** Returns {neighbourhood, cityOrEmpty} normalised, or null when blank. */
+    private static String[] areaParts(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        String[] parts = raw.split(",", 2);
+        String neighbourhood = normalizeArea(parts[0]);
+        if (neighbourhood.isEmpty()) return null;
+        String city = parts.length > 1 ? normalizeArea(parts[1]) : "";
+        return new String[]{neighbourhood, city};
+    }
+
+    private static String normalizeArea(String raw) {
+        return raw.trim().toLowerCase(Locale.ROOT).replaceAll("[.\-]", " ").replaceAll("\\s+", " ").trim();
+    }
+
+    private static boolean citiesCompatible(String a, String b) {
+        return a.isEmpty() || b.isEmpty() || a.equals(b);
     }
 }

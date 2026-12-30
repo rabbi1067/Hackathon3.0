@@ -52,15 +52,56 @@ public class EligibilityPolicyService {
                                     "RULE_STRATEGY_MISSING", "No evaluation strategy found for " + examLevel));
                     return strategy.evaluate(ruleCfg, candidateGradeLevel, examDurationMinutes);
                 })
-                .orElseGet(() -> new PolicyEvaluationResult(
-                        "NEEDS_AUTHORITY_REVIEW",
-                        "UNMAPPED_EXAM_LEVEL",
-                        version.getVersionLabel(),
-                        "UNMAPPED",
-                        null,
-                        extraTimeCalculator.calculate(examDurationMinutes, 15, 10),
-                        "কর্তৃপক্ষের যাচাই প্রয়োজন: '" + examLevel + "' স্তরটি সক্রিয় পলিসি টেবিলে ম্যাপ করা নেই। AI অনুমান করবে না।",
-                        "Needs Authority Review: Exam level '" + examLevel + "' is not mapped in the active policy table. No guess was made."
-                ));
+                .orElseGet(() -> unmappedResult(version, examLevel, examDurationMinutes));
+    }
+
+    /**
+     * Request-level outcome before any scribe candidate exists. This is the single
+     * source of truth ExaminationController must use: a level is ELIGIBLE only when
+     * the active policy table maps it to a fixed maximum scribe grade (the candidate
+     * grade itself is still checked per-scribe in {@link #evaluateCandidate}).
+     * Mapped levels without a fixed grade (e.g. UNIVERSITY) and unmapped/unknown
+     * levels both need authority review; nothing defaults to ELIGIBLE.
+     */
+    public PolicyEvaluationResult evaluateRequestLevel(PolicyVersion version, String examLevel,
+                                                       int examDurationMinutes) {
+        return eligibilityRuleRepository.findByPolicyVersionIdAndExamLevelIgnoreCase(version.getId(), examLevel)
+                .map(ruleCfg -> {
+                    int extraMinutes = extraTimeCalculator.calculate(examDurationMinutes,
+                            ruleCfg.getExtraTimePerHourMinutes(), ruleCfg.getMinimumExtraTimeMinutes());
+                    if (ruleCfg.getMaxScribeGrade() == null) {
+                        return new PolicyEvaluationResult(
+                                "NEEDS_AUTHORITY_REVIEW",
+                                "AUTHORITY_LEVEL_CHECK_REQUIRED",
+                                version.getVersionLabel(),
+                                ruleCfg.getRuleStatus(),
+                                null,
+                                extraMinutes,
+                                ruleCfg.getExplanationBn(),
+                                ruleCfg.getExplanationEn());
+                    }
+                    return new PolicyEvaluationResult(
+                            "ELIGIBLE",
+                            "MAPPED_EXAM_LEVEL",
+                            version.getVersionLabel(),
+                            ruleCfg.getRuleStatus(),
+                            ruleCfg.getMaxScribeGrade(),
+                            extraMinutes,
+                            ruleCfg.getExplanationBn() + " মনোনয়নের সময় প্রতিটি শ্রুতিলিপিকারের গ্রেড এই সীমার সঙ্গে যাচাই করা হবে।",
+                            ruleCfg.getExplanationEn() + " Each nominated scribe's grade is checked against this cap at nomination.");
+                })
+                .orElseGet(() -> unmappedResult(version, examLevel, examDurationMinutes));
+    }
+
+    private PolicyEvaluationResult unmappedResult(PolicyVersion version, String examLevel, int examDurationMinutes) {
+        return new PolicyEvaluationResult(
+                "NEEDS_AUTHORITY_REVIEW",
+                "UNMAPPED_EXAM_LEVEL",
+                version.getVersionLabel(),
+                "UNMAPPED",
+                null,
+                extraTimeCalculator.calculate(examDurationMinutes, 15, 10),
+                "কর্তৃপক্ষের যাচাই প্রয়োজন: '" + examLevel + "' স্তরটি সক্রিয় পলিসি টেবিলে ম্যাপ করা নেই। AI অনুমান করবে না।",
+                "Needs Authority Review: Exam level '" + examLevel + "' is not mapped in the active policy table. No guess was made.");
     }
 }

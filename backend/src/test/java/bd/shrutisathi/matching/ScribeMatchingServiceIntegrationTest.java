@@ -3,6 +3,7 @@ package bd.shrutisathi.matching;
 import bd.shrutisathi.common.exception.ApiException;
 import bd.shrutisathi.examinations.ExaminationRequest;
 import bd.shrutisathi.examinations.ExaminationRequestRepository;
+import bd.shrutisathi.policies.EligibilityPolicyService;
 import bd.shrutisathi.policies.PolicyVersion;
 import bd.shrutisathi.policies.PolicyVersionRepository;
 import bd.shrutisathi.users.User;
@@ -25,6 +26,7 @@ class ScribeMatchingServiceIntegrationTest {
     @Autowired private ExaminationRequestRepository requestRepository;
     @Autowired private PolicyVersionRepository policyVersionRepository;
     @Autowired private UserRepository userRepository;
+    @Autowired private EligibilityPolicyService policyService;
 
     private ExaminationRequest createFreshSscRequest(User examinee) {
         PolicyVersion pv = policyVersionRepository.findFirstByActiveTrueOrderByEffectiveFromDesc().orElseThrow();
@@ -51,6 +53,7 @@ class ScribeMatchingServiceIntegrationTest {
         ApiException ex = assertThrows(ApiException.class, () ->
                 matchingService.nominate(req.getId(), class9Scribe.getId(), "PRIMARY", "Supervisor", examinee));
         assertEquals("SSC_GRADE_EXCEEDS_MAX", ex.getCode());
+        assertEquals(422, ex.getStatus().value());
     }
 
     @Test
@@ -71,5 +74,15 @@ class ScribeMatchingServiceIntegrationTest {
         ApiException third = assertThrows(ApiException.class, () ->
                 matchingService.nominate(req.getId(), class8Primary.getId(), "PRIMARY", "Supervisor", examinee));
         assertEquals("SLOT_FILLED", third.getCode());
+    }
+
+    @Test
+    void unknownAndUniversityLevelsNeedAuthorityReviewNeverEligible() {
+        PolicyVersion pv = policyVersionRepository.findFirstByActiveTrueOrderByEffectiveFromDesc().orElseThrow();
+        assertEquals("NEEDS_AUTHORITY_REVIEW",
+                policyService.evaluateRequestLevel(pv, "HACKED_LEVEL", 180).outcome());
+        assertEquals("NEEDS_AUTHORITY_REVIEW",
+                policyService.evaluateRequestLevel(pv, "UNIVERSITY", 180).outcome());
+        assertEquals("ELIGIBLE", policyService.evaluateRequestLevel(pv, "SSC", 180).outcome());
     }
 }
