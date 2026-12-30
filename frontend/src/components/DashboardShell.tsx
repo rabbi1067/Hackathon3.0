@@ -10,7 +10,6 @@ import {
   BookOpen,
   ClipboardCheck,
   Compass,
-  Contrast,
   Edit3,
   FileText,
   Home,
@@ -76,9 +75,7 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
   }, []);
 
   const cycleTheme = () => {
-    if (theme === "dark") setTheme("high-contrast");
-    else if (theme === "high-contrast") setTheme("light");
-    else setTheme("dark");
+    setTheme(theme === "dark" ? "light" : "dark");
   };
 
   const handleLogout = async () => {
@@ -257,10 +254,8 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
               )}
             </div>
 
-            <button type="button" onClick={cycleTheme} className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] hover:border-[var(--color-brand-primary)]" aria-label={`Switch theme (current ${theme})`}>
-              {theme === "light" && <Sun className="h-3.5 w-3.5 text-amber-600" />}
-              {theme === "dark" && <Moon className="h-3.5 w-3.5 text-[#86d8a6]" />}
-              {theme === "high-contrast" && <Contrast className="h-3.5 w-3.5 text-yellow-300" />}
+            <button type="button" onClick={cycleTheme} className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] hover:border-[var(--color-brand-primary)]" aria-label={theme === "dark" ? "Switch to Light mode" : "Switch to Dark mode"}>
+              {theme === "dark" ? <Sun className="h-3.5 w-3.5 text-[#86d8a6]" /> : <Moon className="h-3.5 w-3.5 text-[var(--color-brand-primary)]" />}
             </button>
 
             {/* Notifications Bell Popover */}
