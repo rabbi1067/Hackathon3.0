@@ -4,25 +4,32 @@ import { FormEvent, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
-  ArrowRight,
+  CheckCircle2,
   Eye,
   EyeOff,
-  Lock,
   Mail,
-  ShieldCheck,
-  UserCheck,
-  Users,
 } from "lucide-react";
 import { useApp } from "@/shared/components/AppContext";
 import { useToast } from "@/components/ToastProvider";
 import { apiRequest, ApiClientError, AuthUser } from "@/shared/lib/api";
 
 const DEMO_ACCOUNTS = [
-  { role: "EXAMINEE", email: "examinee@shrutisathi.demo", titleBn: "পরীক্ষার্থী", titleEn: "Examinee", dest: "/examinee", icon: UserCheck },
-  { role: "SCRIBE", email: "scribe@shrutisathi.demo", titleBn: "শ্রুতিলিপিকার (শ্রেণি ৮)", titleEn: "Scribe (Class 8)", dest: "/scribe", icon: Users },
-  { role: "AUTHORITY", email: "authority@shrutisathi.demo", titleBn: "কর্তৃপক্ষ", titleEn: "Exam Authority", dest: "/authority", icon: ShieldCheck },
-  { role: "ADMIN", email: "admin@shrutisathi.demo", titleBn: "সুপার অ্যাডমিন", titleEn: "Super Admin", dest: "/authority", icon: Lock },
+  { role: "EXAMINEE", email: "examinee@shrutisathi.demo", titleBn: "পরীক্ষার্থী", titleEn: "Examinee", subBn: "আবেদন ও শ্রুতিলেখক নির্বাচন", subEn: "Requests & scribe matching", dest: "/examinee" },
+  { role: "SCRIBE", email: "scribe@shrutisathi.demo", titleBn: "শ্রুতিলেখক (শ্রেণি ৮)", titleEn: "Scribe (Class 8)", subBn: "আমন্ত্রণ গ্রহণ ও সম্মতি", subEn: "Invitations & conflict check", dest: "/scribe" },
+  { role: "AUTHORITY", email: "authority@shrutisathi.demo", titleBn: "পরীক্ষা কর্তৃপক্ষ", titleEn: "Exam Authority", subBn: "রিভিউ ও অনুমোদন সিদ্ধান্ত", subEn: "Reviews & own activity log", dest: "/authority" },
+  { role: "ADMIN", email: "admin@shrutisathi.demo", titleBn: "সুপার অ্যাডমিন", titleEn: "Super Admin", subBn: "সব ইউজার, রিপোর্ট ও অডিট লগ", subEn: "Full platform & all audit logs", dest: "/authority" },
 ];
+
+function GoogleIcon() {
+  return (
+    <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+      <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" />
+      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
+    </svg>
+  );
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -127,89 +134,79 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="mx-auto my-6 max-w-5xl">
-      <div className="saas-card grid overflow-hidden lg:grid-cols-12">
-        {/* Full-bleed Tall Image Panel with Minimal Overlay Text */}
-        <aside className="relative min-h-[260px] overflow-hidden bg-[#0c1a17] lg:col-span-5 lg:min-h-[540px]">
+    <div className="mx-auto my-6 max-w-5xl space-y-5 px-2 sm:px-0">
+      {/* Main Split Card (Exact UCN-inspired structure with ShrutiSathi Forest + Mint) */}
+      <div className="saas-card grid overflow-hidden rounded-3xl lg:grid-cols-12">
+        {/* Left Image Panel — wider 50% width so BOTH student & scribe fit with zero side cropping */}
+        <aside className="relative min-h-[280px] overflow-hidden bg-[#0c1a17] lg:col-span-6 lg:min-h-[560px]">
           <img
             src="/brand/exam.webp"
-            alt={t("পরীক্ষার্থী ও শ্রুতিলেখক", "Examinee and scribe")}
+            alt={t("পরীক্ষার্থী ও শ্রুতিলেখক", "Examinee and scribe on campus")}
             className="absolute inset-0 h-full w-full object-cover object-center"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#081310]/90 via-[#081310]/25 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#081310]/95 via-[#081310]/30 to-transparent" />
           <div className="relative flex h-full flex-col justify-end p-6 sm:p-8">
-            <h2 className="text-xl font-bold leading-snug text-white sm:text-2xl">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#86d8a6]">
+              SHRUTISATHI • SDG 10.2
+            </span>
+            <h2 className="mt-1.5 text-2xl font-extrabold leading-tight text-white sm:text-3xl">
               {t("আপনার কথা, সাথীর কলম।", "Equal access to every exam.")}
             </h2>
+            <ul className="mt-4 space-y-2 text-xs font-medium text-white/90 sm:text-sm">
+              <li className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#86d8a6]" />
+                <span>{t("নীতিমালা-ভিত্তিক শ্রুতিলেখক নির্বাচন", "Policy-verified scribe matching")}</span>
+              </li>
+              <li className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#86d8a6]" />
+                <span>{t("মূল ও বিকল্প ব্যাকআপ সুরক্ষা", "Primary & backup swap protection")}</span>
+              </li>
+              <li className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#86d8a6]" />
+                <span>{t("নিরাপদ ও অডিটযোগ্য অনুমোদন", "RBAC security & audit trail")}</span>
+              </li>
+            </ul>
           </div>
         </aside>
 
-        {/* Form Panel */}
-        <section className="flex flex-col justify-center p-6 sm:p-8 lg:col-span-7">
-          {/* Mode Tabs */}
-          {mode !== "forgot" && (
-            <div className="mb-5 inline-flex w-fit rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-1">
-              <button
-                type="button"
-                onClick={() => { setMode("login"); setError(null); setNotice(null); }}
-                className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition ${
-                  mode === "login"
-                    ? "bg-[var(--color-brand-primary)] text-[var(--color-brand-primary-text)]"
-                    : "text-[var(--color-text-secondary)]"
-                }`}
-              >
-                {t("লগইন", "Sign in")}
-              </button>
-              <button
-                type="button"
-                onClick={() => { setMode("signup"); setError(null); setNotice(null); setPassword(""); setEmail(""); }}
-                className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition ${
-                  mode === "signup"
-                    ? "bg-[var(--color-brand-primary)] text-[var(--color-brand-primary-text)]"
-                    : "text-[var(--color-text-secondary)]"
-                }`}
-              >
-                {t("অ্যাকাউন্ট খুলুন", "Create account")}
-              </button>
-            </div>
-          )}
-
-          <h1 className="text-2xl font-bold tracking-tight">
+        {/* Right Form Panel */}
+        <section className="flex flex-col justify-center bg-[var(--color-surface)] p-6 sm:p-10 lg:col-span-6">
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-3xl">
             {mode === "signup"
-              ? t("নতুন অ্যাকাউন্ট", "Create a demo account")
+              ? t("নতুন অ্যাকাউন্ট খুলুন", "Create your account")
               : mode === "forgot"
-                ? t("পাসওয়ার্ড রিসেট", "Forgot password")
-                : t("স্বাগতম", "Welcome back")}
+                ? t("পাসওয়ার্ড রিসেট", "Reset password")
+                : t("শ্রুতিসাথীতে লগইন", "Sign in to ShrutiSathi")}
           </h1>
-          <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+          <p className="mt-1.5 text-sm text-[var(--color-text-muted)]">
             {mode === "signup"
-              ? t("শুধু কাল্পনিক তথ্য ব্যবহার করুন।", "Use synthetic/fictional data only.")
+              ? t("শুরু করতে শুধু কাল্পনিক তথ্য দিন।", "Use synthetic demo details to get started.")
               : mode === "forgot"
                 ? t("আপনার নিবন্ধিত ইমেইল দিন।", "Enter your registered email address.")
-                : t("ইমেইল অথবা ইউজারনেম দিয়ে লগইন করুন।", "Sign in with your email or username.")}
+                : t("চালিয়ে যেতে ইমেইল ও পাসওয়ার্ড দিন।", "Enter your email and password to continue.")}
           </p>
 
-          <form className="mt-5 grid gap-4" onSubmit={submit}>
+          <form className="mt-6 grid gap-4" onSubmit={submit}>
             {mode === "signup" && (
               <>
-                <label className="text-xs font-semibold">
+                <label className="text-xs font-semibold text-[var(--color-text-secondary)]">
                   {t("আমি একজন", "Role")}
-                  <select className="input-field mt-1" value={scribe ? "SCRIBE" : "EXAMINEE"} onChange={(e) => choose(e.target.value === "SCRIBE")}>
+                  <select className="input-field mt-1.5" value={scribe ? "SCRIBE" : "EXAMINEE"} onChange={(e) => choose(e.target.value === "SCRIBE")}>
                     <option value="EXAMINEE">{t("পরীক্ষার্থী", "Student / Examinee")}</option>
                     <option value="SCRIBE">{t("শ্রুতিলেখক", "Scribe")}</option>
                   </select>
                 </label>
-                <label className="text-xs font-semibold">
+                <label className="text-xs font-semibold text-[var(--color-text-secondary)]">
                   {t("ছদ্মনাম", "Display name")}
-                  <input className="input-field mt-1" name="name" required maxLength={80} placeholder="e.g. Demo Student" />
+                  <input className="input-field mt-1.5" name="name" required maxLength={80} placeholder="e.g. Demo Student" />
                 </label>
                 {scribe && (
                   <fieldset className="grid gap-3 sm:grid-cols-2">
-                    <label className="text-xs font-semibold">
+                    <label className="text-xs font-semibold text-[var(--color-text-secondary)]">
                       {t("শ্রেণি", "Grade")}
                       <input className="input-field mt-1" type="number" name="grade" min={1} max={16} required />
                     </label>
-                    <label className="text-xs font-semibold">
+                    <label className="text-xs font-semibold text-[var(--color-text-secondary)]">
                       {t("জন্মতারিখ (কাল্পনিক)", "Birth date (fictional)")}
                       <input className="input-field mt-1" type="date" name="birth" required />
                     </label>
@@ -219,7 +216,7 @@ export default function LoginPage() {
                       languages: t("ভাষা", "Languages"),
                       subjects: t("বিষয়", "Subjects"),
                     }).map(([name, label]) => (
-                      <label key={name} className="text-xs font-semibold">
+                      <label key={name} className="text-xs font-semibold text-[var(--color-text-secondary)]">
                         {label}
                         <input className="input-field mt-1" required name={name} maxLength={120} />
                       </label>
@@ -229,38 +226,27 @@ export default function LoginPage() {
               </>
             )}
 
-            <label className="text-xs font-semibold">
-              {mode === "signup" ? t("ইউজারনেম", "Username") : t("ইমেইল বা ইউজারনেম", "Email or username")}
+            <label className="text-xs font-semibold text-[var(--color-text-secondary)]">
+              {mode === "signup" ? t("ইউজারনেম", "Username") : t("ইমেইল অ্যাড্রেস", "Email Address")}
               <input
                 type={mode === "forgot" ? "email" : "text"}
                 value={email}
                 required
                 autoComplete="username"
-                placeholder={mode === "signup" ? "student_demo" : "examinee@shrutisathi.demo"}
+                placeholder={mode === "signup" ? "student_demo" : "you@shrutisathi.demo"}
                 pattern={mode === "signup" ? "[a-zA-Z0-9_\\-]{3,40}" : undefined}
-                className="input-field mt-1"
+                className="input-field mt-1.5"
                 onChange={(e) => setEmail(e.target.value)}
               />
             </label>
 
             {mode !== "forgot" && (
               <div>
-                <div className="mb-1 flex items-center justify-between">
-                  <label htmlFor="pass" className="text-xs font-semibold">
-                    {t("পাসওয়ার্ড", "Password")}
-                    {mode === "signup" && t(" (১০+ অক্ষর)", " (10+ chars)")}
-                  </label>
-                  {mode === "login" && (
-                    <button
-                      type="button"
-                      onClick={() => { setMode("forgot"); setError(null); setNotice(null); }}
-                      className="text-xs font-semibold text-[var(--color-brand-primary)] hover:underline"
-                    >
-                      {t("পাসওয়ার্ড ভুলে গেছেন?", "Forgot password?")}
-                    </button>
-                  )}
-                </div>
-                <div className="relative">
+                <label htmlFor="pass" className="text-xs font-semibold text-[var(--color-text-secondary)]">
+                  {t("পাসওয়ার্ড", "Password")}
+                  {mode === "signup" && t(" (১০+ অক্ষর)", " (10+ chars)")}
+                </label>
+                <div className="relative mt-1.5">
                   <input
                     id="pass"
                     className="input-field pr-11"
@@ -268,6 +254,7 @@ export default function LoginPage() {
                     minLength={mode === "signup" ? 10 : 1}
                     maxLength={72}
                     required
+                    placeholder={t("পাসওয়ার্ড লিখুন", "Enter your password")}
                     autoComplete={mode === "signup" ? "new-password" : "current-password"}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -281,6 +268,17 @@ export default function LoginPage() {
                     {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
+                {mode === "login" && (
+                  <div className="mt-2 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => { setMode("forgot"); setError(null); setNotice(null); }}
+                      className="text-xs font-semibold text-[var(--color-brand-primary)] hover:underline"
+                    >
+                      {t("পাসওয়ার্ড ভুলে গেছেন?", "Forgot password?")}
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 
@@ -297,47 +295,103 @@ export default function LoginPage() {
               </div>
             )}
 
-            <button disabled={loading} className="btn-primary w-full py-2.5 text-sm">
+            <button disabled={loading} className="btn-primary w-full py-3 text-sm">
               {loading
                 ? "Please wait…"
                 : mode === "signup"
                   ? t("অ্যাকাউন্ট খুলুন", "Create account")
                   : mode === "forgot"
-                    ? t("রিসেট নোটিশ পাঠান", "Send reset notice")
-                    : t("লগইন করুন", "Sign in")}
-              <ArrowRight className="h-4 w-4" />
+                    ? t("রিসেট লিংক পাঠান", "Send reset link")
+                    : t("সাইন ইন করুন", "Sign in")}
             </button>
           </form>
 
-          {mode === "forgot" && (
-            <button type="button" onClick={() => { setMode("login"); setError(null); setNotice(null); }} className="mt-4 text-left text-xs font-semibold text-[var(--color-brand-primary)] hover:underline">
-              {t("← লগইনে ফিরে যান", "← Back to Sign in")}
+          {mode === "login" ? (
+            <div className="mt-5 space-y-4">
+              {/* OR Divider + Google Sign-In Preview */}
+              <div className="relative flex items-center py-1">
+                <div className="flex-grow border-t border-[var(--color-border)]" />
+                <span className="mx-3 shrink-0 text-[11px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
+                  {t("অথবা", "OR")}
+                </span>
+                <div className="flex-grow border-t border-[var(--color-border)]" />
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  pushToast(
+                    t(
+                      "Google OAuth প্রিভিউ — প্রোডাকশনে Client ID যুক্ত করলে সরাসরি চালু হবে। এখন নিচের ডেমো বাটন ব্যবহার করুন।",
+                      "Google OAuth preview — ready for production Client ID. Use the quick demo accounts below."
+                    ),
+                    "info"
+                  )
+                }
+                className="btn-secondary w-full py-2.5 text-sm"
+              >
+                <GoogleIcon />
+                <span>{t("Google দিয়ে চালিয়ে যান", "Continue with Google")}</span>
+              </button>
+
+              {/* New Account Divider */}
+              <div className="relative flex items-center pt-1">
+                <div className="flex-grow border-t border-[var(--color-border)]" />
+                <span className="mx-3 shrink-0 text-xs text-[var(--color-text-muted)]">
+                  {t("শ্রুতিসাথীতে নতুন?", "New to ShrutiSathi?")}
+                </span>
+                <div className="flex-grow border-t border-[var(--color-border)]" />
+              </div>
+
+              <button
+                type="button"
+                onClick={() => { setMode("signup"); setError(null); setNotice(null); setPassword(""); setEmail(""); }}
+                className="btn-secondary w-full py-2.5 text-sm font-bold"
+              >
+                {t("নতুন অ্যাকাউন্ট তৈরি করুন", "Create account")}
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => { setMode("login"); setError(null); setNotice(null); }}
+              className="mt-5 text-center text-xs font-semibold text-[var(--color-brand-primary)] hover:underline"
+            >
+              {t("← সাইন ইন পেজে ফিরে যান", "← Back to Sign in")}
             </button>
           )}
-
-          {/* Always-visible One-Click Judge Demo Login */}
-          <div id="roles" className="mt-6 border-t border-[var(--color-border)] pt-5">
-            <div className="mb-2.5 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
-              <span>{t("এক-ক্লিক ডেমো লগইন", "One-click demo login")}</span>
-              <span className="font-mono">DemoPass@2026</span>
-            </div>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {DEMO_ACCOUNTS.map((a) => (
-                <button
-                  type="button"
-                  disabled={loading}
-                  key={a.email}
-                  className="btn-secondary justify-start px-3.5 py-2 text-xs"
-                  onClick={() => void performLogin(a.email, "DemoPass@2026", a.dest)}
-                >
-                  <a.icon className="h-3.5 w-3.5 shrink-0 text-[var(--color-brand-primary)]" />
-                  <span className="truncate">{t(a.titleBn, a.titleEn)}</span>
-                </button>
-              ))}
-            </div>
-          </div>
         </section>
       </div>
+
+      {/* Separate Quick Role Switch Strip (matches UCN screenshot) */}
+      <section className="saas-card rounded-2xl p-4 sm:p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="text-xs font-bold text-[var(--color-text-primary)]">
+            {t("ডেমো প্রিভিউ • দ্রুত রোল সুইচ", "Local Demo • Quick Role Switch")}
+          </div>
+          <span className="status-badge status-warning font-mono text-[10px]">
+            DemoPass@2026
+          </span>
+        </div>
+        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+          {DEMO_ACCOUNTS.map((a) => (
+            <button
+              key={a.email}
+              type="button"
+              disabled={loading}
+              onClick={() => void performLogin(a.email, "DemoPass@2026", a.dest)}
+              className="rounded-xl border border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] px-3.5 py-2.5 text-left transition hover:border-[var(--color-brand-primary)]"
+            >
+              <div className="text-xs font-bold text-[var(--color-text-primary)]">
+                {t(a.titleBn, a.titleEn)}
+              </div>
+              <div className="mt-0.5 truncate text-[11px] text-[var(--color-text-muted)]">
+                {t(a.subBn, a.subEn)}
+              </div>
+            </button>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
