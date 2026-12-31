@@ -94,6 +94,9 @@ public class AdminController {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User not found."));
         requireSuperAdminProtection(admin, target, request, "UPDATE");
         requireNotDemoAccount(target);
+        if (admin.getId().equals(id) && dto.role() != null && !"ADMIN".equalsIgnoreCase(dto.role().trim())) {
+            throw new ApiException(HttpStatus.CONFLICT, "CANNOT_DEMOTE_SELF", "You cannot change your own role.");
+        }
 
         String oldEmail = target.getEmail();
         final UUID targetId = target.getId();
@@ -149,7 +152,10 @@ public class AdminController {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User not found."));
         requireSuperAdminProtection(admin, target, request, "BLOCK");
         requireNotDemoAccount(target);
-        boolean nextBlocked = Boolean.TRUE.equals(body.get("blocked"));
+        if (body.get("blocked") == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "BLOCK_STATE_REQUIRED", "Specify the blocked state.");
+        }
+        boolean nextBlocked = body.get("blocked");
         target.setBlocked(nextBlocked);
         target = userRepository.save(target);
 

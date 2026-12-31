@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useApp } from "@/shared/components/AppContext";
 
 export interface ChartDatum {
   label: string;
@@ -9,10 +10,11 @@ export interface ChartDatum {
 }
 
 function ChartDataTable({ title, rows }: { title: string; rows: ChartDatum[] }) {
+  const { lang } = useApp();
   return (
     <details className="mt-3">
       <summary className="cursor-pointer text-xs font-semibold text-[var(--color-brand-primary)]">
-        Data table / তথ্যের টেবিল
+        {lang === "bn" ? "তথ্যের টেবিল" : "Data table"}
       </summary>
       <table className="mt-2 w-full text-left text-xs">
         <caption className="sr-only">{title}</caption>

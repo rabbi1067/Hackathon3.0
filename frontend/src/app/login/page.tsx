@@ -35,7 +35,7 @@ function GoogleIcon() {
 
 export default function LoginPage() {
   const router = useRouter();
-  const { lang, refreshUser, announce } = useApp();
+  const { lang, acceptLogin, announce } = useApp();
   const { pushToast } = useToast();
   const isBn = lang === "bn";
   const t = (bn: string, en: string) => (isBn ? bn : en);
@@ -92,7 +92,7 @@ export default function LoginPage() {
           ...(demo ? {} : { captchaToken: captcha?.token, captchaAnswer }),
         }),
       });
-      await refreshUser();
+      acceptLogin(user);
       announce(`Signed in as ${user.role}`);
       pushToast(t("লগইন সফল হয়েছে!", "Login successful!"), "success");
       if (redirectTo) router.push(redirectTo);

@@ -23,6 +23,7 @@ import java.util.Map;
 public class AuthController {
 
     private final UserRepository userRepository;
+    @org.springframework.beans.factory.annotation.Value("${app.demo-mode:false}") private boolean demoMode;
     private final PasswordEncoder passwordEncoder;
     private final CaptchaService captchaService;
     private final AuthSessionService sessionService;

@@ -15,6 +15,7 @@
   - `APP_DEMO_MODE=false` *(keep `false` in real production; opt in only for synthetic judging environments)*
   - `APP_TRUST_FORWARDED_HEADERS=false` *(set `true` only behind a trusted proxy overwriting `X-Forwarded-For`)*
   - `AI_PROVIDER_ENABLED=false` *(optional: set `true` and supply `GEMINI_API_KEY` server-side for Help Assistant)*
+  - For signed QR passes configure matching Ed25519 keys in backend secrets. Set `APP_QR_PRIVATE_KEY` to Base64 PKCS#8 DER and `APP_QR_PUBLIC_KEY` to Base64 SPKI DER. Keep the pair stable across restarts and use separate disposable test keys. The production profile disables signing if both are absent.
   - `GEMINI_API_KEY=` *(optional; never expose to frontend)*
 - Health endpoint: `GET /actuator/health` (readiness/liveness probes enabled)
 - Flyway runs automatically on startup in `prod` with `spring.jpa.hibernate.ddl-auto=validate`.
@@ -36,8 +37,8 @@ POSTGRES_PASSWORD=change-me-local docker compose up --build
 
 ## Judging database checklist (fresh DB, synthetic data only)
 - Use a **fresh, empty PostgreSQL database** for judging; never point the judging deploy at a database with real user data. All seeded centres, notices, stories and accounts are synthetic/demo data.
-- Set `APP_DEMO_MODE=true` **before first boot** (with `SPRING_PROFILES_ACTIVE=prod`). The demo seeder only runs on an empty user table: if demo mode is off at first boot, or a real user registers first, demo accounts/policy/centres/notices/stories will not seed and judges cannot log in.
-- Flyway migrations **V1–V8** run automatically on startup in `prod` (`ddl-auto=validate`); the database user must be able to create extensions — migrations require the **`btree_gist`** extension to be available/creatable.
+- Set `APP_DEMO_MODE=true` for judging with `SPRING_PROFILES_ACTIVE=prod`. Missing accounts are seeded by email. The public demo administrator can make persistent changes with full ADMIN privileges. Use an isolated judging database with synthetic data only. Disable demo mode and use a separate database for private deployments.
+- Flyway migrations **V1–V9** run automatically on startup in `prod` (`ddl-auto=validate`). PostgreSQL needs `btree_gist` and `pgcrypto`. V9 inserts shared guidance once, skipping existing titles.
 - Set `SPRING_DATASOURCE_URL/USERNAME/PASSWORD` (no defaults in prod — missing one crash-loops), `APP_ALLOWED_ORIGINS` and `APP_PUBLIC_BASE_URL` to the exact submitted frontend origin, and `APP_COOKIE_SECURE=true`.
 - Behind the Next.js proxy all judges share one rate-limit bucket: raise `APP_RATE_LIMIT_AUTH_PER_MINUTE` (e.g. 120) and `APP_RATE_LIMIT_DEFAULT_PER_MINUTE` (e.g. 3000) for judging, or set `APP_TRUST_FORWARDED_HEADERS=true` only behind a trusted proxy that overwrites `X-Forwarded-For`.
 - Verify before submitting: `GET /actuator/health` is UP, all demo-role logins work on the live frontend URL, and `GET /api/v1/public/overview` on the frontend origin returns JSON.

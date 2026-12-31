@@ -66,7 +66,9 @@ for role, slot in [(primary,"PRIMARY"),(backup,"BACKUP")]:
         link = "/guardian-consents/token/"+token
         call("guardian",link)
         call("guardian",link,dict(approved=True))
-        call("guardian",link,dict(approved=True),409)
+        replay = call("guardian",link,dict(approved=True))
+        assert replay["idempotentReplay"] and replay["status"] == "APPROVED"
+        call("guardian",link,dict(approved=False),409)
     call(authority,decision,body)
 print("PASS eligibility, score consistency, nominations, acceptance, consent, approval")
 signed = call(authority,"/features/qr-pass",dict(requestId=path.split("/")[-1]))
@@ -99,6 +101,10 @@ call("visitor","/users/preferences",dict(languageCode="bn",contrastTheme="dark",
 assert not call("visitor",root[:-1])
 call("visitor",path,expected=404)
 account = "/admin/users/"+visitor["id"]
+call(admin,account,dict(role="AUTHORITY"),method="PATCH")
+assert call("visitor","/auth/me")["role"] == "AUTHORITY"
+call(admin,account,dict(role="EXAMINEE"),method="PATCH")
+assert call("visitor","/auth/me")["role"] == "EXAMINEE"
 call(admin,account,dict(verified=True),method="PATCH")
 call(admin,account+"/block",dict(blocked=True),method="PATCH")
 call(admin,account,method="DELETE")

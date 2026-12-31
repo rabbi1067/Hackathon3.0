@@ -16,7 +16,8 @@ import java.io.IOException;
 import java.time.Instant;
 import java.util.Deque;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentLinkedDeque;
+import java.util.ArrayDeque;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Simple in-memory sliding-window rate limiter for MVP protection against brute-force
@@ -27,6 +28,7 @@ import java.util.concurrent.ConcurrentLinkedDeque;
 public class RateLimitFilter extends OncePerRequestFilter {
 
     private final ConcurrentHashMap<String, Deque<Long>> buckets = new ConcurrentHashMap<>();
+    private final AtomicLong nextSweep = new AtomicLong();
 
     private final ClientIpResolver clientIpResolver;
     private final boolean enabled;
@@ -71,7 +73,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 || ("GET".equals(request.getMethod()) && path.equals("/api/v1/auth/captcha"))) {
             limit = authLimit;
             bucketGroup = "auth";
-        } else if (path.startsWith("/api/v1/sos/")) {
+        } else if ("POST".equals(request.getMethod()) && path.startsWith("/api/v1/sos/")) {
             limit = sosLimit;
             bucketGroup = "sos";
         }
@@ -80,25 +82,36 @@ public class RateLimitFilter extends OncePerRequestFilter {
         long now = System.currentTimeMillis();
         long windowStart = now - 60_000L;
 
-        Deque<Long> timestamps = buckets.computeIfAbsent(key, k -> new ConcurrentLinkedDeque<>());
-        synchronized (timestamps) {
-            while (!timestamps.isEmpty() && timestamps.peekFirst() < windowStart) {
+        long due = nextSweep.get();
+        if (now >= due && nextSweep.compareAndSet(due, now + 60_000L)) {
+            buckets.forEach((id, ignored) -> buckets.computeIfPresent(id, (k, times) ->
+                    times.isEmpty() || times.peekLast() <= windowStart ? null : times));
+        }
+        final int capacity = Math.max(1, limit);
+        AtomicLong retry = new AtomicLong();
+        buckets.compute(key, (k, existing) -> {
+            Deque<Long> timestamps = existing == null ? new ArrayDeque<>() : existing;
+            while (!timestamps.isEmpty() && timestamps.peekFirst() <= windowStart) {
                 timestamps.pollFirst();
             }
-            if (timestamps.size() >= limit) {
-                response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
-                response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                response.setHeader("Retry-After", "60");
-                response.getWriter().write(
-                        "{\"timestamp\":\"" + Instant.now() + "\",\"status\":429,\"code\":\"RATE_LIMITED\"," +
-                        "\"message\":\"Too many requests. Please wait a minute and try again.\"}"
-                );
-                return;
+            if (timestamps.size() >= capacity) {
+                retry.set(Math.max(1L, (timestamps.peekFirst() - windowStart + 999L) / 1000L));
+            } else {
+                timestamps.addLast(now);
             }
-            timestamps.addLast(now);
+            return timestamps;
+        });
+        response.setHeader("X-RateLimit-Limit", String.valueOf(capacity));
+        if (retry.get() > 0) {
+            response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+            response.setHeader("Retry-After", Long.toString(retry.get()));
+            response.getWriter().write(
+                    "{\"timestamp\":\"" + Instant.now() + "\",\"status\":429,\"code\":\"RATE_LIMITED\"," +
+                    "\"message\":\"Too many requests. Please wait before retrying.\"}"
+            );
+            return;
         }
-
-        response.setHeader("X-RateLimit-Limit", String.valueOf(limit));
         filterChain.doFilter(request, response);
     }
 }

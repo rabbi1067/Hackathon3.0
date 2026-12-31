@@ -32,7 +32,7 @@ public class PublicController {
                 "project", "ShrutiSathi",
                 "domain", "Domain B — UN SDG 10, Target 10.2",
                 "activePolicyVersion", active.getVersionLabel(),
-                "demoScribesAvailable", scribeProfileRepository.findByActiveTrue().size(),
+                "demoScribesAvailable", scribeProfileRepository.countByActiveTrue(),
                 "approved", requestRepository.countByStatus("APPROVED"),
                 "demoRequestsTracked", requestRepository.count(),
                 "dataNotice", "All metrics reflect synthetic demonstration data only."

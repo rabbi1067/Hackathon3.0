@@ -29,6 +29,7 @@ interface AppContextValue {
   user: AuthUser | null;
   authLoading: boolean;
   refreshUser: () => Promise<void>;
+  acceptLogin: (user: AuthUser) => void;
   logout: () => Promise<void>;
   announce: (msg: string) => void;
 }
@@ -115,14 +116,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return ()=>clearTimeout(timer);
   },[ready,loadedFor,user?.id,user?.demoAccount,theme,lang,fontScale,reduceMotion]);
 
+  // A slow session response from a previous role must never replace a new login.
+  const sessionVersion = React.useRef(0);
+  const acceptLogin = useCallback((next: AuthUser) => {
+    sessionVersion.current++;
+    setUser(next);
+    setAuthLoading(false);
+  }, []);
+
   const refreshUser = useCallback(async () => {
+    const version = ++sessionVersion.current;
     try {
       const me = await apiRequest<AuthUser | undefined>("/api/v1/auth/session");
-      setUser(me ?? null);
+      if (version === sessionVersion.current) setUser(me ?? null);
     } catch {
-      setUser(null);
+      if (version === sessionVersion.current) setUser(null);
     } finally {
-      setAuthLoading(false);
+      if (version === sessionVersion.current) setAuthLoading(false);
     }
   }, []);
 
@@ -130,6 +140,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let last = 0;
     const onFocus = () => {
+      if (document.hidden) return;
       if (Date.now() - last < 15000) return;
       last = Date.now();
       void refreshUser();
@@ -190,7 +201,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
   const logout = async () => {
     try { await apiRequest("/api/v1/auth/logout", { method: "POST" }); } catch {}
+    sessionVersion.current++;
     setUser(null);
+    setAuthLoading(false);
     setAnnouncement(lang === "bn" ? "সফলভাবে লগআউট হয়েছে" : "Signed out successfully");
   };
   const announce = (msg: string) => {
@@ -200,7 +213,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AppContext.Provider
-      value={{ lineSpacing, setLineSpacing, reduceMotion, setReduceMotion, wideLetters, setWideLetters, boldText, setBoldText, strongFocus, setStrongFocus, underlineLinks, setUnderlineLinks, theme, setTheme, lang, setLang, fontScale, setFontScale, user, authLoading, refreshUser, logout, announce }}
+      value={{ lineSpacing, setLineSpacing, reduceMotion, setReduceMotion, wideLetters, setWideLetters, boldText, setBoldText, strongFocus, setStrongFocus, underlineLinks, setUnderlineLinks, theme, setTheme, lang, setLang, fontScale, setFontScale, user, authLoading, refreshUser, acceptLogin, logout, announce }}
     >
       {children}
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">

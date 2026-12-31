@@ -322,6 +322,11 @@ class HardeningIntegrationTest {
         var admin = loginAs("admin@shrutisathi.demo","DemoPass@2026");
         var path = "/api/v1/admin/users/"+json.required("id").asText();
         mockMvc.perform(patch(path).session(admin).contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of("role","ADMIN")))).andExpect(status().isOk());
+        assertThat(userRepository.findByEmailIgnoreCase(handle+"@shrutisathi.demo").orElseThrow().getRole()).isEqualTo(UserRole.ADMIN);
+        mockMvc.perform(patch(path+"/block").session(admin).contentType(MediaType.APPLICATION_JSON)
+                .content("{}")).andExpect(status().isBadRequest());
+        mockMvc.perform(patch(path).session(admin).contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(Map.of("verified",true)))).andExpect(status().isOk());
         mockMvc.perform(patch(path+"/block").session(admin).contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(Map.of("blocked",true)))).andExpect(status().isOk());

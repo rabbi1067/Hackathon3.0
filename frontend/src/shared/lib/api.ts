@@ -12,22 +12,24 @@ export class ApiClientError extends Error {
 }
 
 const GET_CACHE_TTL_MS = 30_000;
+const publicReads = new Set(["/api/v1/public/overview", "/api/v1/public/centres",
+  "/api/v1/public/notices", "/api/v1/public/stories"]);
+let cacheVersion = 0;
 const getCache = new Map<string, { data: unknown; expiresAt: number }>();
 
 export function clearApiCache(): void {
+  cacheVersion++;
   getCache.clear();
 }
 
 export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   const method = (options.method ?? "GET").toUpperCase();
-  const cacheable =
-    method === "GET" &&
-    !path.includes("/auth/me") &&
-    !path.includes("/auth/session");
+  const cacheable = method === "GET" && publicReads.has(path) && options.cache !== "no-store";
 
   if (method !== "GET") {
-    getCache.clear();
+    clearApiCache();
   }
+  const version = cacheVersion;
 
   if (cacheable) {
     const hit = getCache.get(path);
@@ -44,12 +46,19 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
     headers["Content-Type"] = "application/json";
   }
 
-  const res = await fetch(path, {
+  const send = () => fetch(path, {
     ...options,
     headers,
     credentials: "include",
     cache: "no-store",
   });
+  let res = await send();
+  // A rolling deploy can briefly disconnect the upstream. Never replay writes.
+  if (method === "GET" && [502, 503, 504].includes(res.status) &&
+      !res.headers.has("Retry-After") && !options.signal?.aborted) {
+    await new Promise(resolve => setTimeout(resolve, 450 + Math.random() * 300));
+    res = await send();
+  }
 
   if (!res.ok) {
     let payload: { code?: string; message?: string; fieldErrors?: Record<string, string> } = {};
@@ -70,7 +79,7 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
       !path.includes("/auth/me") &&
       window.location.pathname !== "/login"
     ) {
-      getCache.clear();
+      clearApiCache();
       window.location.assign("/login?session=ended");
     }
     throw new ApiClientError(
@@ -83,7 +92,7 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
 
   if (res.status === 204) return undefined as T;
   const json = (await res.json()) as T;
-  if (cacheable) {
+  if (cacheable && version === cacheVersion) {
     getCache.set(path, { data: json, expiresAt: Date.now() + GET_CACHE_TTL_MS });
   }
   return json;

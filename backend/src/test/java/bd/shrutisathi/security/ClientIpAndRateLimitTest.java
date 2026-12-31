@@ -53,5 +53,23 @@ class ClientIpAndRateLimitTest {
         MockHttpServletResponse second = new MockHttpServletResponse();
         filter.doFilter(request("POST", "/api/v1/auth/login", "203.0.113.9", "198.51.100.99"), second, chain);
         assertEquals(429, second.getStatus());
+        assertEquals("1", second.getHeader("X-RateLimit-Limit"));
+        int delay = Integer.parseInt(second.getHeader("Retry-After"));
+        org.junit.jupiter.api.Assertions.assertTrue(delay > 0 && delay <= 60);
+    }
+
+    @Test
+    void sosReadDoesNotSpendVolunteerSubmissionQuota() throws Exception {
+        var limiter = new RateLimitFilter(new ClientIpResolver(false), true, 120, 1, 1);
+        String ip = "203.0.113.9";
+        for (String method : new String[]{"GET", "GET", "POST"}) {
+            var res = new MockHttpServletResponse();
+            String uri = "/api/v1/sos/test" + ("POST".equals(method) ? "/interest" : "");
+            limiter.doFilter(request(method, uri, ip, null), res, (req, resp) -> {});
+            assertEquals(200, res.getStatus());
+        }
+        var limited = new MockHttpServletResponse();
+        limiter.doFilter(request("POST", "/api/v1/sos/test/interest", ip, null), limited, (req, resp) -> {});
+        assertEquals(429, limited.getStatus());
     }
 }

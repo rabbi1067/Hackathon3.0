@@ -86,7 +86,11 @@ class AdminAndRbacSecurityTest {
 
     @Test
     void adminCanEditEmailAndBlockUnblockUser() throws Exception {
-        MockHttpSession adminSession = loginAs("admin@shrutisathi.demo", "DemoPass@2026");
+        User staff = createUser(UserRole.ADMIN);
+        MockHttpSession adminSession = loginAs(staff.getEmail(), "TestPass@2026");
+        mockMvc.perform(patch("/api/v1/admin/users/" + staff.getId())
+                        .session(adminSession).contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"SCRIBE\"}"))
+                .andExpect(status().isConflict());
         User scribe = createUser(UserRole.SCRIBE);
         UUID id = scribe.getId();
 
