@@ -117,7 +117,7 @@ export default function LoginPage() {
         method: "POST",
         body: JSON.stringify({
           ...fields,
-          handle,
+          email: handle,
           password,
           role: scribe ? "SCRIBE" : "EXAMINEE",
           grade: scribe ? Number(fields.grade) : undefined,
@@ -198,8 +198,8 @@ export default function LoginPage() {
                   </select>
                 </label>
                 <label className="text-xs font-semibold text-[var(--color-text-secondary)]">
-                  {t("ছদ্মনাম", "Display name")}
-                  <input className="input-field mt-1.5" name="name" required maxLength={80} placeholder="e.g. Demo Student" />
+                  {t("পূর্ণ নাম", "Full name")}
+                  <input className="input-field mt-1.5" name="name" required maxLength={80} placeholder={t("যেমন: আয়েশা রহমান", "e.g. Ayesha Rahman")} />
                 </label>
                 {scribe && (
                   <fieldset className="grid gap-3 sm:grid-cols-2">
@@ -228,14 +228,13 @@ export default function LoginPage() {
             )}
 
             <label className="text-xs font-semibold text-[var(--color-text-secondary)]">
-              {mode === "signup" ? t("ইউজারনেম", "Username") : t("ইমেইল অ্যাড্রেস", "Email Address")}
+              {t("ইমেইল অ্যাড্রেস", "Email Address")}
               <input
-                type={mode === "forgot" ? "email" : "text"}
+                type="email"
                 value={email}
                 required
-                autoComplete="username"
-                placeholder={mode === "signup" ? "student_demo" : "you@shrutisathi.demo"}
-                pattern={mode === "signup" ? "[a-zA-Z0-9_\\-]{3,40}" : undefined}
+                autoComplete="email"
+                placeholder={mode === "signup" ? "you@example.com" : "you@shrutisathi.demo"}
                 className="input-field mt-1.5"
                 onChange={(e) => setEmail(e.target.value)}
               />
