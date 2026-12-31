@@ -65,7 +65,7 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
   const isBn = lang === "bn";
   const isStaff = user?.role === "AUTHORITY" || user?.role === "ADMIN";
   const linkClass = (active: boolean) =>
-    `flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${
+    `flex min-h-9 items-center gap-2.5 rounded-xl px-3 py-1.5 text-[13px] font-semibold transition-colors ${
       active
         ? "bg-[var(--color-brand-primary)] text-[var(--color-brand-primary-text)] shadow-sm"
         : "text-[var(--color-sidebar-text)] hover:bg-white/15 hover:text-white"
@@ -94,7 +94,7 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
   );
   const sectionLabel = (bn: string, en: string, first = false) =>
     !collapsed ? (
-      <div className={`px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 ${first ? "pt-2" : "pt-3"}`}>
+      <div className={`px-2.5 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 ${first ? "pt-1.5" : "pt-2.5"}`}>
         {isBn ? bn : en}
       </div>
     ) : null;
@@ -142,7 +142,7 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
           collapsed ? "w-[72px]" : "w-56"
         }`}
       >
-        <div className="flex items-center justify-between border-b border-[var(--color-sidebar-border)] px-3.5 py-3.5">
+        <div className="flex items-center justify-between border-b border-[var(--color-sidebar-border)] px-3.5 py-2.5">
           <Link href="/" aria-label={isBn ? "শ্রুতিসাথী হোম" : "ShrutiSathi home"} title={collapsed ? (isBn ? "শ্রুতিসাথী হোম" : "ShrutiSathi home") : undefined} className="flex items-center gap-2.5 overflow-hidden">
             <BrandLogo size={34} />
             {!collapsed && (
@@ -161,7 +161,7 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
           </button>
         </div>
 
-        <nav aria-label={isBn ? "ড্যাশবোর্ড মেনু" : "Dashboard menu"} className="mt-2 min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2.5">
+        <nav aria-label={isBn ? "ড্যাশবোর্ড মেনু" : "Dashboard menu"} className="scrollbar-hide mt-1 min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2.5 pb-1">
           {user ? (
             <>
               {sectionLabel("মেনু", "Menu", true)}
@@ -209,8 +209,8 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
           {navLink("/docs", isBn ? "ডক্স" : "Docs", BookOpen, pathname === "/docs")}
         </nav>
 
-        <div className="mt-auto border-t border-[var(--color-sidebar-border)] p-3">
-          <Link href="/" aria-label={isBn ? "হোম পেজ" : "Public site"} title={collapsed ? (isBn ? "হোম পেজ" : "Public site") : undefined} className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-300 transition hover:bg-white/15 hover:text-white">
+        <div className="mt-auto border-t border-[var(--color-sidebar-border)] p-2.5">
+          <Link href="/" aria-label={isBn ? "হোম পেজ" : "Public site"} title={collapsed ? (isBn ? "হোম পেজ" : "Public site") : undefined} className="flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-xs font-medium text-slate-300 transition hover:bg-white/15 hover:text-white">
             <Home className="h-4 w-4 shrink-0" />
             {!collapsed && <span>{isBn ? "হোম পেজ" : "Public Site"}</span>}
           </Link>

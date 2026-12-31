@@ -91,88 +91,178 @@ export function LivePolicySimulator() {
         ? "status-danger"
         : "status-warning";
 
+  const ruleMatrix = [
+    { level: "JSC", maxClass: "Class 6", rate: "15m/hr (min 10m)", status: "DEMO_POLICY" },
+    { level: "SSC", maxClass: "Class 8", rate: "15m/hr (min 10m)", status: "VERIFIED_POLICY" },
+    { level: "HSC", maxClass: "Class 10", rate: "15m/hr (min 10m)", status: "DEMO_POLICY" },
+    { level: "UNIVERSITY", maxClass: "Review", rate: "15m/hr (min 10m)", status: "AUTHORITY_REVIEW" },
+  ];
+
+  const extraTable = [30, 60, 90, 120, 150, 180, 240].map((m) => ({
+    base: m,
+    extra: Math.max(10, Math.round((m / 60) * 15)),
+  }));
+
   return (
-    <section id="policy" className="saas-card scroll-mt-24 p-6 sm:p-7">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2.5 text-lg font-bold sm:text-xl">
-          <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--color-success-bg)] text-[var(--color-brand-primary)]">
-            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-          </span>
-          <span>{t("নীতিমালা সিমুলেটর", "Policy Simulator")}</span>
-        </h2>
-        <span className="status-badge status-success text-[10px]">Live API</span>
+    <div id="policy" className="grid scroll-mt-24 gap-6 lg:grid-cols-12">
+      {/* LEFT: Interactive Calculator + Official Rule Matrix */}
+      <div className="space-y-6 lg:col-span-7">
+        <section className="saas-card space-y-5 p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--color-success-bg)] text-[var(--color-brand-primary)]">
+                <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div>
+                <h2 className="text-base font-bold">{t("লাইভ যোগ্যতা ও সময় হিসাব", "Live Eligibility & Extra-Time Check")}</h2>
+                <p className="text-[11px] text-[var(--color-text-muted)]">{t("পলিসি ভার্সন: 2025.1-BD", "Policy version: 2025.1-BD")}</p>
+              </div>
+            </div>
+            <span className="status-badge status-success text-[10px]">Live API</span>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            <label className="text-xs font-semibold">
+              {t("পরীক্ষার স্তর", "Exam level")}
+              <select
+                value={examLevel}
+                onChange={(e) => setExamLevel(e.target.value as typeof examLevel)}
+                className="input-field mt-1.5 min-h-10 text-xs font-semibold"
+              >
+                <option value="JSC">JSC</option>
+                <option value="SSC">SSC</option>
+                <option value="HSC">HSC</option>
+                <option value="UNIVERSITY">UNIVERSITY</option>
+              </select>
+            </label>
+            <label className="text-xs font-semibold">
+              {t("শ্রুতিলেখকের শ্রেণি", "Scribe class")}: <span className="text-[var(--color-brand-primary)]">Class {grade}</span>
+              <input
+                type="range"
+                min={5}
+                max={12}
+                value={grade}
+                onChange={(e) => setGrade(Number(e.target.value))}
+                className="mt-3 w-full accent-[var(--color-brand-primary)]"
+              />
+            </label>
+            <label className="text-xs font-semibold">
+              {t("পরীক্ষার সময়", "Duration")}: <span className="text-[var(--color-brand-primary)]">{duration}m</span>
+              <input
+                type="range"
+                min={30}
+                max={240}
+                step={15}
+                value={duration}
+                onChange={(e) => setDuration(Number(e.target.value))}
+                className="mt-3 w-full accent-[var(--color-brand-primary)]"
+              />
+            </label>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4 text-center">
+            <div>
+              <div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">{t("ফলাফল", "Outcome")}</div>
+              <div className="mt-1.5">
+                {busy || !result ? (
+                  <span className="text-xs text-[var(--color-text-muted)]">…</span>
+                ) : (
+                  <span className={`status-badge ${badgeCls} text-[10px]`}>{result.outcome}</span>
+                )}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">{t("অতিরিক্ত সময়", "Extra Time")}</div>
+              <div className="mt-1 text-2xl font-extrabold text-[var(--color-brand-primary)]">
+                {result ? `+${result.extraTimeMinutes}m` : "—"}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">{t("মোট সময়", "Total Exam")}</div>
+              <div className="mt-1 text-2xl font-extrabold">
+                {result ? `${duration + result.extraTimeMinutes}m` : "—"}
+              </div>
+            </div>
+          </div>
+
+          {result && (
+            <div className={`rounded-xl border p-3.5 text-xs leading-relaxed ${
+              result.outcome === "ELIGIBLE"
+                ? "border-[var(--color-success-border)] bg-[var(--color-success-bg)] text-[var(--color-text-primary)]"
+                : result.outcome === "REJECTED"
+                  ? "border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] text-[var(--color-text-primary)]"
+                  : "border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] text-[var(--color-text-primary)]"
+            }`}>
+              {lang === "bn" ? result.explanationBn : result.explanationEn}
+            </div>
+          )}
+        </section>
+
+        {/* Versioned Rule Matrix */}
+        <section className="saas-card overflow-x-auto p-6">
+          <h3 className="text-sm font-bold">{t("স্তরভিত্তিক নীতিমালা টেবিল (2025.1-BD)", "Level-Specific Policy Rules (2025.1-BD)")}</h3>
+          <table className="mt-3 w-full min-w-[420px] text-left text-xs">
+            <thead className="border-b border-[var(--color-border)] text-[10px] uppercase text-[var(--color-text-muted)]">
+              <tr>
+                <th className="py-2 pr-3">{t("স্তর", "Level")}</th>
+                <th className="py-2 pr-3">{t("সর্বোচ্চ যোগ্যতা", "Max Scribe")}</th>
+                <th className="py-2 pr-3">{t("অতিরিক্ত সময়", "Extra Time")}</th>
+                <th className="py-2 text-right">{t("ধরন", "Source")}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--color-border)]">
+              {ruleMatrix.map((row) => (
+                <tr
+                  key={row.level}
+                  onClick={() => setExamLevel(row.level as typeof examLevel)}
+                  className={`cursor-pointer transition hover:bg-[var(--color-surface-hover)] ${
+                    examLevel === row.level ? "bg-[var(--color-success-bg)]/60 font-semibold" : ""
+                  }`}
+                >
+                  <td className="py-2.5 pr-3 font-bold">{row.level}</td>
+                  <td className="py-2.5 pr-3">{row.maxClass}</td>
+                  <td className="py-2.5 pr-3 font-mono">{row.rate}</td>
+                  <td className="py-2.5 text-right">
+                    <span className={`status-badge text-[9px] ${row.status === "VERIFIED_POLICY" ? "status-success" : "status-warning"}`}>
+                      {row.status === "VERIFIED_POLICY" ? "VERIFIED" : row.status === "AUTHORITY_REVIEW" ? "REVIEW" : "DEMO"}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
       </div>
 
-      <div className="mt-5 grid gap-4 sm:grid-cols-3">
-        <label className="text-xs font-semibold">
-          {t("পরীক্ষার স্তর", "Exam level")}
-          <select
-            value={examLevel}
-            onChange={(e) => setExamLevel(e.target.value as typeof examLevel)}
-            className="input-field mt-1 min-h-10 text-xs"
-          >
-            <option value="JSC">JSC</option>
-            <option value="SSC">SSC</option>
-            <option value="HSC">HSC</option>
-            <option value="UNIVERSITY">UNIVERSITY</option>
-          </select>
-        </label>
-        <label className="text-xs font-semibold">
-          {t("শ্রুতিলেখকের শ্রেণি", "Scribe class")} — Class {grade}
-          <input
-            type="range"
-            min={5}
-            max={12}
-            value={grade}
-            onChange={(e) => setGrade(Number(e.target.value))}
-            className="mt-2.5 w-full"
-          />
-        </label>
-        <label className="text-xs font-semibold">
-          {t("পরীক্ষার সময়", "Duration")} — {duration} min
-          <input
-            type="range"
-            min={30}
-            max={240}
-            step={15}
-            value={duration}
-            onChange={(e) => setDuration(Number(e.target.value))}
-            className="mt-2.5 w-full"
-          />
-        </label>
+      {/* RIGHT: Extra-Time Quick Reference & Duration Breakdown */}
+      <div className="space-y-6 lg:col-span-5">
+        <section className="saas-card space-y-3 p-6">
+          <h3 className="text-sm font-bold">{t("অতিরিক্ত সময় রেফারেন্স (১৫ মি./ঘণ্টা)", "Extra-Time Quick Table (15m/hr)")}</h3>
+          <p className="text-xs text-[var(--color-text-muted)]">
+            {t("সর্বনিম্ন ১০ মিনিট। যেকোনো সারিতে ক্লিক করে উপরে পরীক্ষা করুন।", "Minimum 10 min. Click any duration to test live.")}
+          </p>
+          <div className="divide-y divide-[var(--color-border)]">
+            {extraTable.map((row) => {
+              const selected = duration === row.base;
+              return (
+                <button
+                  key={row.base}
+                  type="button"
+                  onClick={() => setDuration(row.base)}
+                  className={`flex w-full items-center justify-between px-3 py-2.5 text-xs transition hover:bg-[var(--color-surface-hover)] ${
+                    selected ? "rounded-lg bg-[var(--color-success-bg)] font-bold" : ""
+                  }`}
+                >
+                  <span>{row.base} {t("মিনিট", "min")}</span>
+                  <span className="font-mono text-[var(--color-brand-primary)]">+{row.extra} min</span>
+                  <span className="font-mono text-[var(--color-text-muted)]">= {row.base + row.extra} min</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
       </div>
-
-      <div className="mt-5 grid grid-cols-3 gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4 text-center">
-        <div>
-          <div className="text-[10px] font-semibold uppercase text-[var(--color-text-muted)]">{t("ফলাফল", "Outcome")}</div>
-          <div className="mt-1">
-            {busy || !result ? (
-              <span className="text-xs text-[var(--color-text-muted)]">…</span>
-            ) : (
-              <span className={`status-badge ${badgeCls} text-[10px]`}>{result.outcome}</span>
-            )}
-          </div>
-        </div>
-        <div>
-          <div className="text-[10px] font-semibold uppercase text-[var(--color-text-muted)]">{t("অতিরিক্ত সময়", "Extra Time")}</div>
-          <div className="mt-1 text-lg font-bold text-[var(--color-brand-primary)]">
-            {result ? `+${result.extraTimeMinutes}m` : "—"}
-          </div>
-        </div>
-        <div>
-          <div className="text-[10px] font-semibold uppercase text-[var(--color-text-muted)]">{t("মোট সময়", "Total")}</div>
-          <div className="mt-1 text-lg font-bold">
-            {result ? `${duration + result.extraTimeMinutes}m` : "—"}
-          </div>
-        </div>
-      </div>
-
-      {result && (
-        <p className="mt-3 text-xs leading-relaxed text-[var(--color-text-secondary)]">
-          {lang === "bn" ? result.explanationBn : result.explanationEn}
-        </p>
-      )}
-    </section>
+    </div>
   );
 }
 
