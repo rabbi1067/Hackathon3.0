@@ -190,7 +190,7 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
                     const [cleanPath, query] = item.href.split("?");
                     const params = new URLSearchParams(query ?? "");
                     const toolParam = params.get("tool");
-                    const currentTool = searchParams?.get("tool") ?? (user.role === "SCRIBE" ? "notice" : "policy");
+                    const currentTool = searchParams?.get("tool") ?? (user.role === "SCRIBE" ? "centres" : "policy");
                     const active = pathname === cleanPath && !!toolParam && currentTool === toolParam;
                     return navLink(item.href, isBn ? item.bn : item.en, item.icon, active);
                   })}

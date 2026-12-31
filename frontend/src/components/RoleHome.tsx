@@ -215,9 +215,10 @@ export const ROLE_SIDEBAR: Record<RoleKey, SidebarItem[]> = {
   ],
   SCRIBE: [
     { href: "/scribe?tab=overview", icon: LayoutDashboard, bn: "ওভারভিউ", en: "Overview" },
-    { href: "/scribe?tab=analytics", icon: BarChart3, bn: "অ্যানালিটিক্স", en: "Analytics" },
     { href: "/scribe?tab=invitations", icon: ClipboardList, bn: "আমন্ত্রণ", en: "Invitations" },
-    { href: "/support", icon: CalendarClock, bn: "উপলব্ধতা", en: "Availability" },
+    { href: "/scribe?tab=analytics", icon: BarChart3, bn: "অ্যানালিটিক্স", en: "Analytics" },
+    { href: "/scribe?tab=notices", icon: FileSearch, bn: "পরীক্ষার নোটিশ", en: "Notices" },
+    { href: "/support", icon: CalendarClock, bn: "উপলব্ধতা ও সহায়তা", en: "Availability & Support" },
   ],
   AUTHORITY: [
     { href: "/authority?view=overview", icon: LayoutDashboard, bn: "ওভারভিউ", en: "Overview" },
@@ -245,7 +246,6 @@ export const ROLE_TOOLS: Record<RoleKey, SidebarItem[]> = {
     { href: "/features?tool=voice", icon: Mic, bn: "ভয়েস ড্রাফট", en: "Voice draft" },
   ],
   SCRIBE: [
-    { href: "/features?tool=notice", icon: FileSearch, bn: "পরীক্ষার নোটিশ", en: "Notices" },
     { href: "/features?tool=centres", icon: Building2, bn: "কেন্দ্রের সুবিধা", en: "Centre access" },
     { href: "/features?tool=certificate", icon: Award, bn: "ECA সনদ", en: "ECA certificate" },
     { href: "/features?tool=pacing", icon: Volume2, bn: "ডিকটেশন গতি", en: "Dictation pace" },
