@@ -160,13 +160,15 @@ function ExamineePortalContent() {
     try {
       const list = await apiRequest<ExamRequestDto[]>("/api/v1/examination-requests");
       setRequests(list);
-      if (list.length > 0 && !selectedId) setSelectedId(list[0].id);
+      if (list.length > 0) {
+        setSelectedId((prev) => prev ?? list[0].id);
+      }
     } catch (e) {
       pushToast(e instanceof ApiClientError ? e.message : "Could not load requests", "error");
     } finally {
       setLoading(false);
     }
-  }, [selectedId, pushToast]);
+  }, [pushToast]);
 
   const loadDetail = useCallback(async (id: string) => {
     try {

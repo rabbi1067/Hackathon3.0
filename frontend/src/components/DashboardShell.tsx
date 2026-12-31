@@ -89,6 +89,7 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
     <Link
       key={href + label}
       href={href}
+      prefetch
       aria-label={label}
       title={collapsed ? label : undefined}
       aria-current={active ? "page" : undefined}

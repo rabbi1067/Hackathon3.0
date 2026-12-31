@@ -5,6 +5,10 @@ const BACKEND_URL = process.env.BACKEND_INTERNAL_URL ?? "http://localhost:8080";
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   devIndicators: false,
+  compress: true,
+  experimental: {
+    optimizePackageImports: ["lucide-react"],
+  },
   images: {
     unoptimized: true,
   },
