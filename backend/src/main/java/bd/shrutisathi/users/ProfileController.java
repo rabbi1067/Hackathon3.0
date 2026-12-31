@@ -24,7 +24,8 @@ import java.util.Map;
 @RequestMapping("/api/v1/users/profile")
 public class ProfileController {
 
-    private static final int MAX_AVATAR_DATA_URL_LENGTH = 350_000; // ~250KB base64 image
+    private static final int MAX_AVATAR_BYTES = 5 * 1024 * 1024; // 5 MB decoded image
+    private static final int MAX_AVATAR_DATA_URL_LENGTH = 7_200_000; // ~5 MB base64 image + header
 
     private final UserRepository userRepository;
     private final AuditService auditService;
@@ -72,7 +73,7 @@ public class ProfileController {
                 || url.startsWith("data:image/webp;base64,");
         if (!validMime || url.length() > MAX_AVATAR_DATA_URL_LENGTH || !validImage(url)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_AVATAR",
-                    "Profile photo must be a PNG, JPEG, or WebP image under 250 KB.");
+                    "Profile photo must be a PNG, JPEG, or WebP image under 5 MB.");
         }
         user.setAvatarUrl(url);
         user = userRepository.save(user);
@@ -117,7 +118,7 @@ public class ProfileController {
     private static boolean validImage(String url) {
         try {
             byte[] bytes = java.util.Base64.getDecoder().decode(url.substring(url.indexOf(',')+1));
-            if (bytes.length < 20 || bytes.length > 250 * 1024) return false;
+            if (bytes.length < 20 || bytes.length > MAX_AVATAR_BYTES) return false;
             var header = java.util.HexFormat.of().formatHex(bytes,0,16);
             if (url.startsWith("data:image/png;")) return header.startsWith("89504e470d0a1a0a0000000d49484452");
             if (url.startsWith("data:image/jpeg;")) return header.startsWith("ffd8ff")

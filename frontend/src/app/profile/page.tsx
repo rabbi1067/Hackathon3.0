@@ -68,8 +68,8 @@ export default function ProfilePage() {
       pushToast("Please select a PNG, JPEG, or WebP image.", "error");
       return;
     }
-    if (file.size > 240_000) {
-      pushToast("Image must be under 240 KB.", "error");
+    if (file.size > 5 * 1024 * 1024) {
+      pushToast(isBn ? "ছবির আকার ৫ MB-এর কম হতে হবে।" : "Image must be under 5 MB.", "error");
       return;
     }
     const reader = new FileReader();
@@ -168,7 +168,7 @@ export default function ProfilePage() {
                 <span>{isBn ? "ছবি রিমুভ" : "Remove Photo"}</span>
               </button>
             </div>
-            <p className="mt-3 text-[11px] text-[var(--color-text-muted)]">PNG, JPEG, or WebP • Max 240 KB</p>
+            <p className="mt-3 text-[11px] text-[var(--color-text-muted)]">{isBn ? "PNG, JPEG বা WebP • সর্বোচ্চ ৫ MB" : "PNG, JPEG, or WebP • Max 5 MB"}</p>
           </section>
 
           {/* Details Form */}

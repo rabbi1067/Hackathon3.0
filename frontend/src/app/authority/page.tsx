@@ -176,6 +176,10 @@ function AuthorityContent() {
     sortOrder: 0,
   });
   const [storyBusy, setStoryBusy] = useState(false);
+  const [storyQuery, setStoryQuery] = useState("");
+  const [storyFilter, setStoryFilter] = useState<"ALL" | "PUBLISHED" | "DRAFT">("ALL");
+  const [sosQuery, setSosQuery] = useState("");
+  const [sosFilter, setSosFilter] = useState<"ALL" | "PENDING_VERIFICATION" | "VERIFIED">("ALL");
 
   const [logQuery, setLogQuery] = useState("");
   const [logFilter, setLogFilter] = useState<"ALL" | "ADMIN" | "AUTH" | "REQUEST" | "DESTRUCTIVE">("ALL");
@@ -1168,8 +1172,43 @@ function AuthorityContent() {
                 </div>
               </form>
 
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="relative w-full max-w-sm">
+                  <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[var(--color-text-muted)]" />
+                  <input
+                    value={storyQuery}
+                    onChange={(e) => setStoryQuery(e.target.value)}
+                    placeholder={isBn ? "গল্প, ব্যাজ বা পরিচিতি খুঁজুন..." : "Search badge, quote, or author..."}
+                    className="input-field pl-10 text-sm"
+                  />
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(["ALL", "PUBLISHED", "DRAFT"] as const).map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setStoryFilter(f)}
+                      className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                        storyFilter === f
+                          ? "bg-[var(--color-brand-primary)] text-[var(--color-brand-primary-text)]"
+                          : "border border-[var(--color-border-strong)] bg-[var(--color-surface)] text-[var(--color-text-secondary)]"
+                      }`}
+                    >
+                      {f === "ALL" ? "All" : f === "PUBLISHED" ? "Published" : "Draft"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {stories.map((s) => (
+                {stories
+                  .filter((s) => {
+                    const q = storyQuery.trim().toLowerCase();
+                    const matchQ = !q || s.badge.toLowerCase().includes(q) || s.quote.toLowerCase().includes(q) || s.authorMeta.toLowerCase().includes(q) || s.initials.toLowerCase().includes(q);
+                    const matchF = storyFilter === "ALL" || (storyFilter === "PUBLISHED" ? s.published : !s.published);
+                    return matchQ && matchF;
+                  })
+                  .map((s) => (
                   <div key={s.id} className="saas-card flex flex-col justify-between gap-4 p-5">
                     <div>
                       <div className="flex items-center justify-between gap-2">
@@ -1245,33 +1284,72 @@ function AuthorityContent() {
 
           {/* VIEW: SOS VOLUNTEER INTERESTS (admin, synthetic demo data) */}
           {view === "sos" && isAdmin && (
-            <section className="space-y-3">
+            <section className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="relative w-full max-w-sm">
+                  <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[var(--color-text-muted)]" />
+                  <input
+                    value={sosQuery}
+                    onChange={(e) => setSosQuery(e.target.value)}
+                    placeholder={isBn ? "নাম, প্রতিষ্ঠান বা এলাকা খুঁজুন..." : "Search name, school, or area..."}
+                    className="input-field pl-10 text-sm"
+                  />
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(["ALL", "PENDING_VERIFICATION", "VERIFIED"] as const).map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setSosFilter(f)}
+                      className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                        sosFilter === f
+                          ? "bg-[var(--color-brand-primary)] text-[var(--color-brand-primary-text)]"
+                          : "border border-[var(--color-border-strong)] bg-[var(--color-surface)] text-[var(--color-text-secondary)]"
+                      }`}
+                    >
+                      {f === "ALL" ? "All" : f === "PENDING_VERIFICATION" ? "Pending" : "Verified"}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <p className="text-xs text-[var(--color-text-muted)]">
                 {isBn
                   ? "সিন্থেটিক ডেমো আগ্রহ — আসল SMS/বার্তা পাঠানো হয়নি, প্রতিস্থাপনের নিশ্চয়তা নেই।"
                   : "Synthetic demo interests — no real message was sent and no replacement is guaranteed."}
               </p>
-              {(sosInterests ?? []).length === 0 ? (
-                <div className="saas-card p-10 text-center text-sm text-[var(--color-text-muted)]">
-                  {isBn ? "এখনো কোনো SOS আগ্রহ জমা পড়েনি।" : "No SOS volunteer interests yet."}
-                </div>
-              ) : (
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {(sosInterests ?? []).map((item, i) => (
-                    <div key={String(item.interestId ?? item.id ?? i)} className="saas-card space-y-1 p-4 text-xs">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-bold">{String(item.fullName ?? item.name ?? (isBn ? "স্বেচ্ছাসেবক" : "Volunteer"))}</span>
-                        <span className="status-badge status-warning text-[9px]">{isBn ? "সিন্থেটিক ডেমো" : "Synthetic demo"}</span>
-                      </div>
-                      {item.status != null && <p>{isBn ? "অবস্থা" : "Status"}: {String(item.status)}</p>}
-                      {item.gradeLevel != null && <p>{isBn ? "শ্রেণি" : "Class"}: {String(item.gradeLevel)}</p>}
-                      {item.institution != null && <p>{String(item.institution)}</p>}
-                      {item.examLevel != null && <p>{String(item.examLevel)}{item.locationArea != null ? ` • ${String(item.locationArea)}` : ""}</p>}
-                      {item.createdAt != null && <p className="text-[var(--color-text-muted)]">{new Date(String(item.createdAt)).toLocaleString(isBn ? "bn-BD" : "en-GB",{ timeZone:"Asia/Dhaka" })}</p>}
+              {(() => {
+                const filteredSos = (sosInterests ?? []).filter((item) => {
+                  const q = sosQuery.trim().toLowerCase();
+                  const hay = `${item.fullName ?? ""} ${item.institution ?? ""} ${item.locationArea ?? ""} ${item.examLevel ?? ""}`.toLowerCase();
+                  const matchQ = !q || hay.includes(q);
+                  const matchF = sosFilter === "ALL" || String(item.status ?? "") === sosFilter;
+                  return matchQ && matchF;
+                });
+                if (filteredSos.length === 0) {
+                  return (
+                    <div className="saas-card p-10 text-center text-sm text-[var(--color-text-muted)]">
+                      {isBn ? "কোনো SOS আগ্রহ পাওয়া যায়নি।" : "No matching SOS volunteer interests."}
                     </div>
-                  ))}
-                </div>
-              )}
+                  );
+                }
+                return (
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {filteredSos.map((item, i) => (
+                      <div key={String(item.interestId ?? item.id ?? i)} className="saas-card space-y-1 p-4 text-xs">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-bold">{String(item.fullName ?? item.name ?? (isBn ? "স্বেচ্ছাসেবক" : "Volunteer"))}</span>
+                          <span className="status-badge status-warning text-[9px]">{isBn ? "সিন্থেটিক ডেমো" : "Synthetic demo"}</span>
+                        </div>
+                        {item.status != null && <p>{isBn ? "অবস্থা" : "Status"}: {String(item.status)}</p>}
+                        {item.gradeLevel != null && <p>{isBn ? "শ্রেণি" : "Class"}: {String(item.gradeLevel)}</p>}
+                        {item.institution != null && <p>{String(item.institution)}</p>}
+                        {item.examLevel != null && <p>{String(item.examLevel)}{item.locationArea != null ? ` • ${String(item.locationArea)}` : ""}</p>}
+                        {item.createdAt != null && <p className="text-[var(--color-text-muted)]">{new Date(String(item.createdAt)).toLocaleString(isBn ? "bn-BD" : "en-GB",{ timeZone:"Asia/Dhaka" })}</p>}
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
             </section>
           )}
 

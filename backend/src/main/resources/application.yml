@@ -1,5 +1,7 @@
 server:
   port: ${PORT:8080}
+  tomcat:
+    max-http-form-post-size: 10MB
   servlet:
     session:
       timeout: 120m
