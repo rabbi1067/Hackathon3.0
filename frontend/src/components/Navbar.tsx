@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, useEffect } from "react";
-import { Home as HomeIcon, LayoutDashboard, LogIn, Moon, Sun, Accessibility, LogOut, MessageSquareText, ShieldCheck, Sparkles, Volume2 } from "lucide-react";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { Home as HomeIcon, LayoutDashboard, LogIn, Moon, Sun, Accessibility, LogOut, MessageSquareText, ShieldCheck, Sparkles, Square, Volume2 } from "lucide-react";
 import { useApp } from "@/shared/components/AppContext";
 import { openHelpAssistant } from "@/components/HelpAssistantWidget";
 import { BrandLogo } from "@/components/BrandLogo";
@@ -17,6 +17,10 @@ export function Navbar() {
   const {reduceMotion:motion,setReduceMotion:reduce,lineSpacing:spacing,setLineSpacing:space}=useApp();
   const [activeNav,setActiveNav]=useState("home");
   const [message,setMessage]=useState("");
+  const [autoRead,setAutoRead]=useState(false);
+  const autoReadRef=useRef(false);
+  const lastReadPath=useRef("");
+
   useEffect(()=>{
     const close=(e:KeyboardEvent)=>{if(e.key==="Escape") open("")};
     window.addEventListener("keydown",close);
@@ -39,15 +43,83 @@ export function Navbar() {
     window.addEventListener("hashchange",onScroll);
     return ()=>{window.removeEventListener("scroll",onScroll);window.removeEventListener("hashchange",onScroll);};
   },[pathname]);
-  function speak(){
-    if(!window.speechSynthesis) return setMessage(t("এই ব্রাউজারে ভয়েস নেই","Speech unavailable"));
+
+  const stopSpeech=useCallback((keepAutoRead=false)=>{
+    if(typeof window!=="undefined"&&window.speechSynthesis){
+      try{window.speechSynthesis.cancel();}catch{/* noop */}
+    }
+    if(!keepAutoRead){
+      autoReadRef.current=false;
+      setAutoRead(false);
+      setMessage("");
+    }
+  },[]);
+
+  const readPage=useCallback(()=>{
+    if(typeof window==="undefined"||!window.speechSynthesis){
+      setMessage(bn?"এই ব্রাউজারে ভয়েস নেই":"Speech unavailable");
+      autoReadRef.current=false;
+      setAutoRead(false);
+      return;
+    }
     const speech=window.speechSynthesis;
-    if(speech.speaking){speech.cancel();return}
-    const reading=new SpeechSynthesisUtterance(document.querySelector("main")?.innerText.slice(0,3000));
-    reading.lang=bn?"bn-BD":"en-US";
-    reading.onerror=()=>setMessage(t("ডিভাইসের ভয়েস সেটিংস দেখুন","Check device voice settings"));
+    try{speech.cancel();}catch{/* noop */}
+    const mainEl=document.querySelector("main");
+    const rawText=(mainEl?.innerText||document.body?.innerText||"").replace(/\s+/g," ").trim().slice(0,4000);
+    if(!rawText){
+      setMessage(bn?"পড়ার মতো লেখা পাওয়া যায়নি":"Nothing to read on this page");
+      return;
+    }
+    const heading=mainEl?.querySelector("h1, h2")?.textContent?.trim();
+    const prefix=heading?(bn?`বর্তমান পাতা: ${heading}. `:`Now reading: ${heading}. `):"";
+    const reading=new SpeechSynthesisUtterance(prefix+rawText);
+    const targetLang=bn?"bn-BD":"en-US";
+    reading.lang=targetLang;
+    const voices=speech.getVoices();
+    const match=voices.find(v=>v.lang.toLowerCase()===targetLang.toLowerCase())
+      ||voices.find(v=>v.lang.toLowerCase().startsWith(bn?"bn":"en"));
+    if(match) reading.voice=match;
+    reading.onerror=(ev)=>{
+      const err=ev?.error??"";
+      if(err==="canceled"||err==="interrupted") return;
+      setMessage(bn?"ডিভাইসের ভয়েস সেটিংস দেখুন":"Check device voice settings");
+      autoReadRef.current=false;
+      setAutoRead(false);
+    };
+    reading.onend=()=>{
+      if(autoReadRef.current&&lastReadPath.current===window.location.pathname){
+        autoReadRef.current=false;
+        setAutoRead(false);
+        setMessage("");
+      }
+    };
+    lastReadPath.current=window.location.pathname;
+    setMessage(heading?(bn?`পড়ছি: ${heading.slice(0,32)}`:`Reading: ${heading.slice(0,32)}`):(bn?"পড়ছি...":"Reading..."));
     speech.speak(reading);
+  },[bn]);
+
+  function speak(){
+    if(autoReadRef.current){
+      stopSpeech(false);
+      return;
+    }
+    autoReadRef.current=true;
+    setAutoRead(true);
+    readPage();
   }
+
+  // Auto-detect route changes while Read Aloud is active: cancel old page & read new page!
+  useEffect(()=>{
+    if(!autoReadRef.current) return;
+    if(typeof window==="undefined"||!window.speechSynthesis) return;
+    try{window.speechSynthesis.cancel();}catch{/* noop */}
+    const timer=window.setTimeout(()=>{
+      if(autoReadRef.current) readPage();
+    },380);
+    return ()=>window.clearTimeout(timer);
+  },[pathname,bn,readPage]);
+
+  useEffect(()=>()=>{stopSpeech(false);},[stopSpeech]);
   const dashboard=user?.role==="SCRIBE"?"/scribe":user?.role==="EXAMINEE"?"/examinee":"/authority";
   if(pathname.startsWith("/examinee")||pathname.startsWith("/scribe")||pathname.startsWith("/authority")||pathname.startsWith("/profile")||pathname.startsWith("/settings")||pathname.startsWith("/support")||pathname.startsWith("/docs")||(pathname.startsWith("/features")&&!!user)) return null;
   const navCls=(id:string)=>activeNav===id
@@ -79,7 +151,11 @@ export function Navbar() {
       <label><input type="checkbox" checked={theme==="high-contrast"} onChange={e=>setTheme(e.target.checked?"high-contrast":"light")}/> {t("উচ্চ কনট্রাস্ট","High contrast")}</label>
       <label><input type="checkbox" checked={motion} onChange={e=>reduce(e.target.checked)}/> {t("গতি কমান","Reduce motion")}</label>
       <label><input type="checkbox" checked={spacing} onChange={e=>space(e.target.checked)}/> {t("লাইনের ফাঁক","Line spacing")}</label>
-      <button className="btn-secondary" onClick={speak}><Volume2/>{t("শুনুন / থামুন","Read / Stop")}</button><span role="status">{message}</span>
+      <button className={autoRead?"btn-primary":"btn-secondary"} onClick={speak} aria-pressed={autoRead}>
+        {autoRead?<Square className="h-3.5 w-3.5 fill-current"/>:<Volume2 className="h-4 w-4"/>}
+        <span>{autoRead?t("পড়া থামান","Stop reading"):t("পাতা পড়ুন","Read page")}</span>
+      </button>
+      {message&&<span role="status" className="text-xs font-medium text-[var(--color-text-secondary)]">{message}</span>}
     </div>}
   </header>
 

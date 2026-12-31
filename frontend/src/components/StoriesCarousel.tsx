@@ -33,18 +33,20 @@ export function StoriesCarousel({ stories }: { stories: StoryItem[] }) {
   const t = (bn: string, en: string) => (lang === "bn" ? bn : en);
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [manualPlay, setManualPlay] = useState(false);
   const [hovered, setHovered] = useState(false);
 
   const count = stories.length;
   const safeActive = count > 0 ? active % count : 0;
+  const isPlaying = !paused && (!reduceMotion || manualPlay);
 
   useEffect(() => {
-    if (count <= 1 || paused || hovered || reduceMotion) return;
+    if (count <= 1 || !isPlaying || hovered) return;
     const timer = window.setInterval(() => {
       setActive((prev) => (prev + 1) % count);
     }, 3000);
     return () => window.clearInterval(timer);
-  }, [count, paused, hovered, reduceMotion]);
+  }, [count, isPlaying, hovered]);
 
   if (count === 0) return null;
 
@@ -202,11 +204,19 @@ export function StoriesCarousel({ stories }: { stories: StoryItem[] }) {
         <div className="flex items-center justify-center gap-4">
           <button
             type="button"
-            onClick={() => setPaused((p) => !p)}
-            aria-label={paused ? t("চালু করুন", "Resume autoplay") : t("থামান", "Pause autoplay")}
+            onClick={() => {
+              if (isPlaying) {
+                setPaused(true);
+                setManualPlay(false);
+              } else {
+                setPaused(false);
+                setManualPlay(true);
+              }
+            }}
+            aria-label={isPlaying ? t("থামান", "Pause autoplay") : t("চালু করুন", "Resume autoplay")}
             className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--color-border-strong)] bg-[var(--color-surface)] text-[var(--color-text-secondary)] transition hover:border-[var(--color-brand-primary)] hover:text-[var(--color-brand-primary)]"
           >
-            {paused || reduceMotion ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+            {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
           </button>
 
           <div className="flex items-center gap-2" role="tablist" aria-label={t("গল্প নির্বাচন", "Choose story")}>
