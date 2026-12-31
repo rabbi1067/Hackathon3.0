@@ -54,9 +54,9 @@ app:
     trust-forwarded-headers: ${APP_TRUST_FORWARDED_HEADERS:false}
   rate-limit:
     enabled: true
-    default-requests-per-minute: 600
-    auth-requests-per-minute: 20
-    sos-requests-per-minute: 10
+    default-requests-per-minute: ${APP_RATE_LIMIT_DEFAULT_PER_MINUTE:600}
+    auth-requests-per-minute: ${APP_RATE_LIMIT_AUTH_PER_MINUTE:20}
+    sos-requests-per-minute: ${APP_RATE_LIMIT_SOS_PER_MINUTE:10}
   ai:
     enabled: ${AI_PROVIDER_ENABLED:false}
     gemini-api-key: ${GEMINI_API_KEY:}

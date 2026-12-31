@@ -41,7 +41,9 @@ public class FeaturesController {
         this.requests = requests;
         String secret = environment.getProperty("APP_QR_PRIVATE_KEY","");
         String publicKey = environment.getProperty("APP_QR_PUBLIC_KEY","");
-        if (secret.isBlank() && publicKey.isBlank()) {
+        if (secret.isBlank() != publicKey.isBlank()) {
+            throw new IllegalStateException("APP_QR_PRIVATE_KEY and APP_QR_PUBLIC_KEY must both be set or both be empty.");
+        } else if (secret.isBlank()) {
             qrKeyPair = environment.matchesProfiles("prod") ? null : KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
         } else {
             var factory = java.security.KeyFactory.getInstance("Ed25519");
