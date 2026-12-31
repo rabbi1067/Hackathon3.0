@@ -1577,31 +1577,29 @@ function AuthorityContent() {
               </div>
 
               {/* Filter Toolbar */}
-              <div className="flex flex-wrap items-center justify-between gap-2.5 md:flex-nowrap">
-                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5 sm:flex-nowrap">
-                  <div className="relative min-w-0 flex-1 max-w-sm">
-                    <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[var(--color-text-muted)]" />
-                    <input
-                      value={logQuery}
-                      onChange={(e) => setLogQuery(e.target.value)}
-                      placeholder="Search action, user, or details..."
-                      className="input-field pl-10 text-sm"
-                    />
-                  </div>
-                  <select
-                    value={logActor}
-                    onChange={(e) => setLogActor(e.target.value)}
-                    aria-label="Filter by user"
-                    className="input-field w-full shrink-0 text-xs sm:w-48"
-                  >
-                    <option value="ALL">All users</option>
-                    {logActors.map((email) => (
-                      <option key={email} value={email}>{email}</option>
-                    ))}
-                  </select>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[minmax(240px,1fr)_200px_auto] sm:items-center">
+                <div className="relative min-w-0">
+                  <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[var(--color-text-muted)]" />
+                  <input
+                    value={logQuery}
+                    onChange={(e) => setLogQuery(e.target.value)}
+                    placeholder={isBn ? "অ্যাকশন, ইউজার বা বিবরণ খুঁজুন..." : "Search action, user, or details..."}
+                    className="input-field w-full pl-10 text-sm"
+                  />
                 </div>
-                <button type="button" onClick={exportLogsCsv} className="btn-secondary shrink-0 px-3.5 py-2 text-xs">
-                  <Download className="h-3.5 w-3.5" /> Export CSV
+                <select
+                  value={logActor}
+                  onChange={(e) => setLogActor(e.target.value)}
+                  aria-label="Filter by user"
+                  className="input-field w-full text-xs"
+                >
+                  <option value="ALL">{isBn ? "সব ইউজার" : "All users"}</option>
+                  {logActors.map((email) => (
+                    <option key={email} value={email}>{email}</option>
+                  ))}
+                </select>
+                <button type="button" onClick={exportLogsCsv} className="btn-secondary justify-center whitespace-nowrap px-4 py-2.5 text-xs">
+                  <Download className="h-3.5 w-3.5" /> {isBn ? "CSV এক্সপোর্ট" : "Export CSV"}
                 </button>
               </div>
 
