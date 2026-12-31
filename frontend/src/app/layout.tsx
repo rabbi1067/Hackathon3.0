@@ -8,6 +8,7 @@ import { Footer } from "@/components/Footer";
 import { MainContainer } from "@/components/MainContainer";
 import { HelpAssistantWidget } from "@/components/HelpAssistantWidget";
 import { ShortcutHelp } from "@/components/ShortcutHelp";
+import { OfflineNotice } from "@/components/OfflineNotice";
 
 const notoBengali = Noto_Sans_Bengali({
   subsets: ["bengali"],
@@ -56,6 +57,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Footer />
             <HelpAssistantWidget />
             <ShortcutHelp />
+            <OfflineNotice />
           </ToastProvider>
         </AppProvider>
       </body>
