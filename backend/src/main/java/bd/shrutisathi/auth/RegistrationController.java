@@ -31,7 +31,7 @@ public class RegistrationController {
     public record Signup(@NotBlank @Size(max=80) String name,
                          @Pattern(regexp="[a-zA-Z0-9_-]{3,40}") String handle,
                          @Email @Size(max=160) String email,
-                         @NotBlank @Size(min=10,max=72) String password,
+                         @NotBlank @Size(min=8,max=72) String password,
                          @NotBlank @Pattern(regexp="EXAMINEE|SCRIBE") String role,
                          @Min(1) @Max(16) Integer grade, @Past LocalDate birth,
                          @Size(max=120) String area, @Size(max=160) String languages,

@@ -148,7 +148,7 @@ export default function LoginPage() {
           <div className="absolute inset-0 bg-gradient-to-t from-[#081310]/95 via-[#081310]/30 to-transparent" />
           <div className="relative flex h-full flex-col justify-end p-6 sm:p-8">
             <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#86d8a6]">
-              SHRUTISATHI • SDG 10.2
+              SHRUTISATHI
             </span>
             <h2 className="mt-1.5 text-2xl font-extrabold leading-tight text-white sm:text-3xl">
               {t("আপনার কথা, সাথীর কলম।", "Equal access to every exam.")}
@@ -179,13 +179,13 @@ export default function LoginPage() {
                 ? t("পাসওয়ার্ড রিসেট", "Reset password")
                 : t("শ্রুতিসাথীতে লগইন", "Sign in to ShrutiSathi")}
           </h1>
-          <p className="mt-1.5 text-sm text-[var(--color-text-muted)]">
-            {mode === "signup"
-              ? t("শুরু করতে শুধু কাল্পনিক তথ্য দিন।", "Use synthetic demo details to get started.")
-              : mode === "forgot"
+          {mode !== "signup" && (
+            <p className="mt-1.5 text-sm text-[var(--color-text-muted)]">
+              {mode === "forgot"
                 ? t("আপনার নিবন্ধিত ইমেইল দিন।", "Enter your registered email address.")
                 : t("চালিয়ে যেতে ইমেইল ও পাসওয়ার্ড দিন।", "Enter your email and password to continue.")}
-          </p>
+            </p>
+          )}
 
           <form className="mt-6 grid gap-4" onSubmit={submit}>
             {mode === "signup" && (
@@ -244,14 +244,13 @@ export default function LoginPage() {
               <div>
                 <label htmlFor="pass" className="text-xs font-semibold text-[var(--color-text-secondary)]">
                   {t("পাসওয়ার্ড", "Password")}
-                  {mode === "signup" && t(" (১০+ অক্ষর)", " (10+ chars)")}
                 </label>
                 <div className="relative mt-1.5">
                   <input
                     id="pass"
                     className="input-field pr-11"
                     type={visible ? "text" : "password"}
-                    minLength={mode === "signup" ? 10 : 1}
+                    minLength={mode === "signup" ? 8 : 1}
                     maxLength={72}
                     required
                     placeholder={t("পাসওয়ার্ড লিখুন", "Enter your password")}
