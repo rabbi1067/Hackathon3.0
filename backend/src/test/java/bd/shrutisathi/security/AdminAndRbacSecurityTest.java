@@ -44,7 +44,7 @@ class AdminAndRbacSecurityTest {
         MvcResult result = mockMvc.perform(post("/api/v1/auth/login")
                         .with(req -> { req.setRemoteAddr(ip); return req; })
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}"))
+                        .content(CaptchaTestSupport.loginJson(mockMvc, email, password)))
                 .andExpect(status().isOk())
                 .andReturn();
         return (MockHttpSession) result.getRequest().getSession(false);
@@ -110,7 +110,7 @@ class AdminAndRbacSecurityTest {
 
         mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"" + scribe.getEmail() + "\",\"password\":\"TestPass@2026\"}"))
+                        .content(CaptchaTestSupport.loginJson(mockMvc, scribe.getEmail(), "TestPass@2026")))
                 .andExpect(status().isForbidden());
 
         // Unblock user -> login succeeds again
