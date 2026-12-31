@@ -183,8 +183,11 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
                 <>
                   {sectionLabel("টুলস", "Tools")}
                   {ROLE_TOOLS[user.role as RoleKey].map((item) => {
-                    const [cleanPath, itemHash] = item.href.split("#");
-                    const active = pathname === cleanPath && !!itemHash && hash === `#${itemHash}`;
+                    const [cleanPath, query] = item.href.split("?");
+                    const params = new URLSearchParams(query ?? "");
+                    const toolParam = params.get("tool");
+                    const currentTool = searchParams?.get("tool") ?? (user.role === "SCRIBE" ? "notice" : "policy");
+                    const active = pathname === cleanPath && !!toolParam && currentTool === toolParam;
                     return navLink(item.href, isBn ? item.bn : item.en, item.icon, active);
                   })}
                 </>

@@ -188,7 +188,7 @@ function ScribePortalContent() {
                   <div className="text-[11px] text-[var(--color-text-muted)]">{isBn ? "সময়সূচি সেট করুন" : "Set free schedule"}</div>
                 </div>
               </Link>
-              <Link href="/features#certificate" className="saas-card flex items-center gap-3 p-4 transition hover:border-[var(--color-brand-primary)]">
+              <Link href="/features?tool=certificate" className="saas-card flex items-center gap-3 p-4 transition hover:border-[var(--color-brand-primary)]">
                 <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--color-warning-bg)] text-[var(--color-warning)]">
                   <Award className="h-5 w-5" />
                 </span>
@@ -197,7 +197,7 @@ function ScribePortalContent() {
                   <div className="text-[11px] text-[var(--color-text-muted)]">{isBn ? "প্রিন্ট / PDF প্রিভিউ" : "Print / PDF preview"}</div>
                 </div>
               </Link>
-              <Link href="/features#notice" className="saas-card flex items-center gap-3 p-4 transition hover:border-[var(--color-brand-primary)]">
+              <Link href="/features?tool=notice" className="saas-card flex items-center gap-3 p-4 transition hover:border-[var(--color-brand-primary)]">
                 <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--color-success-bg)] text-[var(--color-brand-primary)]">
                   <FileText className="h-5 w-5" />
                 </span>
