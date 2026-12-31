@@ -9,8 +9,8 @@
 
 ## Submission Links (verify before portal freeze)
 
-- **Live HTTPS App:** `<ADD_DEPLOYED_HTTPS_URL_BEFORE_SUBMIT>` *(must serve working app + `/docs` without personal signup)*
-- **Demo Video (≤ 3 min, public):** `<ADD_PUBLIC_YOUTUBE_OR_DRIVE_VIDEO_URL_BEFORE_SUBMIT>`
+- **Live HTTPS App:** https://shrutisathi.abidhasan27.me *(platform URL: https://frontend-production-0f2f54ed.up.railway.app; backend: https://backend-production-5016f77c.up.railway.app — health UP verified 31 Dec 2026)*
+- **Demo Video (≤ 3 min, public):** Coming — link to be added before portal submission.
 - **GitHub Visibility:** Confirm `https://github.com/rabbi1067/Hackathon3.0` is set to **Public** before submitting so judges can inspect commit history without login.
 - **Exact Final Commit SHA:** Copy the latest `git rev-parse HEAD` pushed before `31 Dec 2026, 6:00 PM BST` into the submission portal.
 
