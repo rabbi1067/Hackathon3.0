@@ -232,31 +232,32 @@ function AuthorityContent() {
 
   const load = useCallback(async () => {
     try {
-      const dash = await apiRequest<AuthorityDashboardDto>("/api/v1/authority/dashboard");
-      setData(dash);
-      setLogs(dash.auditLogs);
       if (user?.role === "ADMIN") {
-        const [uList, aLogs] = await Promise.all([
+        const [dashRes, usersRes, logsRes, sosRes, storiesRes] = await Promise.allSettled([
+          apiRequest<AuthorityDashboardDto>("/api/v1/authority/dashboard"),
           apiRequest<AdminUserDto[]>("/api/v1/admin/users"),
           apiRequest<AuditEntry[]>("/api/v1/admin/activity-logs"),
-        ]);
-        setUsers(uList);
-        setLogs(aLogs);
-        try {
-          const interests = await apiRequest<Array<Record<string, unknown>>>("/api/v1/admin/sos-volunteer-interests");
-          setSosInterests(Array.isArray(interests) ? interests : []);
-        } catch {
-          setSosInterests([]);
-        }
-        try {
-          const storyList = await apiRequest<Array<{
+          apiRequest<Array<Record<string, unknown>>>("/api/v1/admin/sos-volunteer-interests"),
+          apiRequest<Array<{
             id: string; initials: string; badge: string; quote: string; authorMeta: string;
             accent: string; published: boolean; synthetic: boolean; sortOrder: number;
-          }>>("/api/v1/admin/stories");
-          setStories(Array.isArray(storyList) ? storyList : []);
-        } catch {
-          setStories([]);
+          }>>("/api/v1/admin/stories"),
+        ]);
+        if (dashRes.status === "fulfilled") {
+          setData(dashRes.value);
+          if (logsRes.status !== "fulfilled") setLogs(dashRes.value.auditLogs);
+        } else {
+          const e = dashRes.reason;
+          pushToast(e instanceof ApiClientError ? e.message : "Authority access required.", "error");
         }
+        if (usersRes.status === "fulfilled") setUsers(usersRes.value);
+        if (logsRes.status === "fulfilled") setLogs(logsRes.value);
+        setSosInterests(sosRes.status === "fulfilled" && Array.isArray(sosRes.value) ? sosRes.value : []);
+        setStories(storiesRes.status === "fulfilled" && Array.isArray(storiesRes.value) ? storiesRes.value : []);
+      } else {
+        const dash = await apiRequest<AuthorityDashboardDto>("/api/v1/authority/dashboard");
+        setData(dash);
+        setLogs(dash.auditLogs);
       }
     } catch (e) {
       pushToast(e instanceof ApiClientError ? e.message : "Authority access required.", "error");
@@ -1512,8 +1513,8 @@ function AuthorityContent() {
           {/* VIEW: SOS VOLUNTEER INTERESTS (admin, synthetic demo data) */}
           {view === "sos" && isAdmin && (
             <section className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="relative w-full max-w-sm">
+              <div className="flex w-full flex-wrap items-center justify-between gap-3">
+                <div className="relative min-w-[200px] flex-1 max-w-sm">
                   <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[var(--color-text-muted)]" />
                   <input
                     value={sosQuery}
@@ -1522,13 +1523,13 @@ function AuthorityContent() {
                     className="input-field pl-10 text-sm"
                   />
                 </div>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex shrink-0 flex-wrap gap-1.5">
                   {(["ALL", "PENDING_VERIFICATION", "VERIFIED"] as const).map((f) => (
                     <button
                       key={f}
                       type="button"
                       onClick={() => setSosFilter(f)}
-                      className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                      className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition ${
                         sosFilter === f
                           ? "bg-[var(--color-brand-primary)] text-[var(--color-brand-primary-text)]"
                           : "border border-[var(--color-border-strong)] bg-[var(--color-surface)] text-[var(--color-text-secondary)]"
@@ -1539,11 +1540,16 @@ function AuthorityContent() {
                   ))}
                 </div>
               </div>
-              <p className="text-xs text-[var(--color-text-muted)]">
-                {isBn
-                  ? "সিন্থেটিক ডেমো আগ্রহ — আসল SMS/বার্তা পাঠানো হয়নি, প্রতিস্থাপনের নিশ্চয়তা নেই।"
-                  : "Synthetic demo interests — no real message was sent and no replacement is guaranteed."}
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-text-muted)]">
+                <span>
+                  {isBn
+                    ? "সিন্থেটিক ডেমো আগ্রহ — আসল SMS/বার্তা পাঠানো হয়নি, প্রতিস্থাপনের নিশ্চয়তা নেই।"
+                    : "Synthetic demo interests — no real message was sent and no replacement is guaranteed."}
+                </span>
+                <Link href="/examinee" className="text-link font-semibold">
+                  {isBn ? "SOS লিংক তৈরি করুন (/examinee) →" : "Create SOS link (/examinee) →"}
+                </Link>
+              </div>
               {(() => {
                 const filteredSos = (sosInterests ?? []).filter((item) => {
                   const q = sosQuery.trim().toLowerCase();

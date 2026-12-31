@@ -11,7 +11,31 @@ export class ApiClientError extends Error {
   }
 }
 
+const GET_CACHE_TTL_MS = 30_000;
+const getCache = new Map<string, { data: unknown; expiresAt: number }>();
+
+export function clearApiCache(): void {
+  getCache.clear();
+}
+
 export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const method = (options.method ?? "GET").toUpperCase();
+  const cacheable =
+    method === "GET" &&
+    !path.includes("/auth/me") &&
+    !path.includes("/auth/session");
+
+  if (method !== "GET") {
+    getCache.clear();
+  }
+
+  if (cacheable) {
+    const hit = getCache.get(path);
+    if (hit && hit.expiresAt > Date.now()) {
+      return hit.data as T;
+    }
+  }
+
   const headers: Record<string, string> = {
     Accept: "application/json",
     ...(options.headers as Record<string, string> | undefined),
@@ -46,6 +70,7 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
       !path.includes("/auth/me") &&
       window.location.pathname !== "/login"
     ) {
+      getCache.clear();
       window.location.assign("/login?session=ended");
     }
     throw new ApiClientError(
@@ -57,7 +82,11 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
   }
 
   if (res.status === 204) return undefined as T;
-  return (await res.json()) as T;
+  const json = (await res.json()) as T;
+  if (cacheable) {
+    getCache.set(path, { data: json, expiresAt: Date.now() + GET_CACHE_TTL_MS });
+  }
+  return json;
 }
 
 export interface AuthUser {
