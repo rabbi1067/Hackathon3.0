@@ -1466,14 +1466,14 @@ function AuthorityContent() {
                   ))}
                 </div>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-text-muted)]">
-                <span>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs text-[var(--color-text-muted)]">
                   {isBn
                     ? "সিন্থেটিক ডেমো আগ্রহ — আসল SMS/বার্তা পাঠানো হয়নি, প্রতিস্থাপনের নিশ্চয়তা নেই।"
                     : "Synthetic demo interests — no real message was sent and no replacement is guaranteed."}
-                </span>
-                <Link href="/examinee" className="text-link font-semibold">
-                  {isBn ? "SOS লিংক তৈরি করুন (/examinee) →" : "Create SOS link (/examinee) →"}
+                </p>
+                <Link href="/examinee?tab=checklist" className="btn-primary shrink-0 px-4 py-2 text-xs">
+                  {isBn ? "SOS লিংক তৈরি করুন" : "Create SOS Link"}
                 </Link>
               </div>
               {(() => {
@@ -1492,20 +1492,49 @@ function AuthorityContent() {
                   );
                 }
                 return (
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {filteredSos.map((item, i) => (
-                      <div key={String(item.interestId ?? item.id ?? i)} className="saas-card space-y-1 p-4 text-xs">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-bold">{String(item.fullName ?? item.name ?? (isBn ? "স্বেচ্ছাসেবক" : "Volunteer"))}</span>
-                          <span className="status-badge status-warning text-[9px]">{isBn ? "সিন্থেটিক ডেমো" : "Synthetic demo"}</span>
-                        </div>
-                        {item.status != null && <p>{isBn ? "অবস্থা" : "Status"}: {String(item.status)}</p>}
-                        {item.gradeLevel != null && <p>{isBn ? "শ্রেণি" : "Class"}: {String(item.gradeLevel)}</p>}
-                        {item.institution != null && <p>{String(item.institution)}</p>}
-                        {item.examLevel != null && <p>{String(item.examLevel)}{item.locationArea != null ? ` • ${String(item.locationArea)}` : ""}</p>}
-                        {item.createdAt != null && <p className="text-[var(--color-text-muted)]">{new Date(String(item.createdAt)).toLocaleString(isBn ? "bn-BD" : "en-GB",{ timeZone:"Asia/Dhaka" })}</p>}
-                      </div>
-                    ))}
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {filteredSos.map((item, i) => {
+                      const rawStatus = String(item.status ?? "PENDING_VERIFICATION");
+                      const isVerified = rawStatus === "VERIFIED";
+                      return (
+                        <article key={String(item.interestId ?? item.id ?? i)} className="saas-card flex flex-col justify-between gap-3 p-5 text-xs">
+                          <div className="space-y-1.5">
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <h3 className="text-sm font-bold text-[var(--color-text-primary)]">
+                                {String(item.fullName ?? item.name ?? (isBn ? "স্বেচ্ছাসেবক" : "Volunteer"))}
+                              </h3>
+                              <span className={`status-badge text-[10px] ${isVerified ? "status-success" : "status-warning"}`}>
+                                {isVerified ? (isBn ? "যাচাইকৃত" : "Verified") : (isBn ? "অপেক্ষমাণ" : "Pending")}
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                              {item.gradeLevel != null && (
+                                <span className="rounded-md bg-[var(--color-bg-elevated)] px-2 py-0.5 font-semibold text-[var(--color-text-secondary)]">
+                                  {isBn ? `শ্রেণি ${String(item.gradeLevel)}` : `Class ${String(item.gradeLevel)}`}
+                                </span>
+                              )}
+                              {item.examLevel != null && (
+                                <span className="rounded-md bg-[var(--color-bg-elevated)] px-2 py-0.5 font-semibold text-[var(--color-text-secondary)]">
+                                  {String(item.examLevel)}
+                                </span>
+                              )}
+                              <span className="status-badge status-warning text-[9px]">{isBn ? "ডেমো" : "Demo"}</span>
+                            </div>
+                            {item.institution != null && (
+                              <p className="font-medium text-[var(--color-text-secondary)]">{String(item.institution)}</p>
+                            )}
+                            {item.locationArea != null && (
+                              <p className="text-[var(--color-text-muted)]">{String(item.locationArea)}</p>
+                            )}
+                          </div>
+                          {item.createdAt != null && (
+                            <p className="border-t border-[var(--color-border)] pt-2 text-[11px] text-[var(--color-text-muted)]">
+                              {new Date(String(item.createdAt)).toLocaleString(isBn ? "bn-BD" : "en-GB", { timeZone: "Asia/Dhaka" })}
+                            </p>
+                          )}
+                        </article>
+                      );
+                    })}
                   </div>
                 );
               })()}
