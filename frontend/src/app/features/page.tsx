@@ -123,7 +123,7 @@ function FeaturesContent() {
       bn: "পরীক্ষার নোটিশ",
       en: "Exam Notices",
       subBn: "সর্বশেষ নির্দেশনা পড়ুন ও ভয়েসে শুনুন",
-      subEn: "Browse official notices and listen with built-in speech readout",
+      subEn: "Browse demo exam notices and listen with built-in speech readout",
     },
     centres: {
       bn: "কেন্দ্রের সুবিধা",
