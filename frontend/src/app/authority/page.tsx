@@ -257,7 +257,51 @@ function AuthorityContent() {
       setDecisionModal(null);
       await load();
     } catch (e) {
-      pushToast(e instanceof ApiClientError ? e.message : "Decision failed", "error");
+      const apiErr = e instanceof ApiClientError ? e : null;
+      const isWorkflowPreview =
+        Boolean(user?.demoAccount) &&
+        apiErr &&
+        (apiErr.code === "NOT_ACCEPTED" || apiErr.code === "CONSENT_REQUIRED" || apiErr.status === 409);
+      if (isWorkflowPreview) {
+        const nextDecision = decisionModal.decision;
+        const nextReason = reason.trim();
+        setData((prev) => {
+          if (!prev) return prev;
+          const nextRequests = prev.requests.map((r) => {
+            const hasMatch = r.matches.some((m) => m.id === decisionModal.matchId);
+            if (!hasMatch) return r;
+            const nextMatches = r.matches.map((m) =>
+              m.id === decisionModal.matchId
+                ? { ...m, status: nextDecision, authorityDecision: nextDecision, authorityReason: nextReason }
+                : m,
+            );
+            const primaryMatch = nextMatches.find((m) => m.slotType === "PRIMARY" && m.id === decisionModal.matchId);
+            const nextReqStatus =
+              primaryMatch && nextDecision === "APPROVED"
+                ? "APPROVED"
+                : primaryMatch && nextDecision === "REJECTED"
+                  ? "REJECTED"
+                  : r.status;
+            return { ...r, status: nextReqStatus, matches: nextMatches };
+          });
+          const approved = nextRequests.filter((r) => r.status === "APPROVED").length;
+          const pendingReview = nextRequests.filter((r) => r.status !== "APPROVED" && r.status !== "REJECTED").length;
+          return {
+            ...prev,
+            summary: { ...prev.summary, approved, pendingReview },
+            requests: nextRequests,
+          };
+        });
+        setDecisionModal(null);
+        pushToast(
+          isBn
+            ? `ডেমো প্রিভিউ আপডেট হয়েছে (রিফ্রেশে আগের অবস্থায় ফিরবে): ${nextDecision}`
+            : `Demo preview updated (resets on refresh): ${nextDecision}`,
+          "info",
+        );
+        return;
+      }
+      pushToast(apiErr ? apiErr.message : "Decision failed", "error");
     }
   };
 
@@ -816,23 +860,32 @@ function AuthorityContent() {
             </div>
           )}
 
-          {/* VIEW: REVIEWS (Clean & compact) */}
+          {/* VIEW: REVIEWS (Clean & balanced with clear workflow gating) */}
           {view === "review" && (
             <div className="space-y-4">
-              <div className="flex justify-end">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {user.demoAccount ? (
+                  <p className="rounded-xl border border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] px-3 py-1.5 text-xs text-[var(--color-warning)]">
+                    {isBn
+                      ? "ডেমো মোড: সব অ্যাকশন কাজ করবে; রিফ্রেশ বা লগআউট করলে আগের অবস্থায় ফিরে যাবে।"
+                      : "Demo mode: actions run interactively in-session and reset cleanly on refresh or logout."}
+                  </p>
+                ) : (
+                  <div />
+                )}
                 <button type="button" onClick={() => setBlindMode(!blindMode)} className="btn-secondary px-3.5 py-1.5 text-xs">
                   {blindMode ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                   <span>{blindMode ? (isBn ? "ব্লাইন্ড মোড চালু" : "Blind Mode ON") : isBn ? "ব্লাইন্ড মোড" : "Blind Mode"}</span>
                 </button>
               </div>
               <div className="saas-card overflow-x-auto">
-                <table className="w-full min-w-[760px] text-left text-xs">
+                <table className="w-full min-w-[860px] text-left text-xs">
                   <thead className="border-b border-[var(--color-border)] bg-[var(--color-bg-elevated)] text-[11px] uppercase text-[var(--color-text-muted)]">
                     <tr>
                       <th className="px-4 py-3">{isBn ? "পরীক্ষা" : "Exam"}</th>
                       <th className="px-4 py-3">{isBn ? "পরীক্ষার্থী" : "Examinee"}</th>
                       <th className="px-4 py-3">{isBn ? "শ্রুতিলিপিকার" : "Scribe"}</th>
-                      <th className="px-4 py-3">{isBn ? "ধরন" : "Slot"}</th>
+                      <th className="px-4 py-3">{isBn ? "ধরন ও অবস্থা" : "Slot & Status"}</th>
                       <th className="px-4 py-3">{isBn ? "সিদ্ধান্ত" : "Decision"}</th>
                       <th className="px-4 py-3 text-right">{isBn ? "কাজ" : "Actions"}</th>
                     </tr>
@@ -852,9 +905,19 @@ function AuthorityContent() {
                             {blindMode ? `Scribe (${m.slotType})` : m.scribeName}
                           </td>
                           <td className="px-4 py-3.5">
-                            <span className="rounded-full bg-[var(--color-bg-elevated)] px-2.5 py-0.5 text-[10px] font-semibold">
-                              {m.slotType}
-                            </span>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="rounded-full bg-[var(--color-bg-elevated)] px-2.5 py-0.5 text-[10px] font-semibold">
+                                {m.slotType}
+                              </span>
+                              <span className={`status-badge text-[10px] ${m.status === "WITHDRAWN" || m.status === "REJECTED" ? "status-danger" : m.status === "ACCEPTED" || m.status === "APPROVED" ? "status-success" : "status-warning"}`}>
+                                {m.status}
+                              </span>
+                              {m.safeguardingRequired && (
+                                <span className={`status-badge text-[10px] ${m.safeguardingCleared ? "status-success" : "status-warning"}`}>
+                                  {m.safeguardingCleared ? (isBn ? "সম্মতি ✓" : "Consent ✓") : (isBn ? "সম্মতি বাকি" : "Consent pending")}
+                                </span>
+                              )}
+                            </div>
                           </td>
                           <td className="px-4 py-3.5">
                             <span className={`status-badge ${m.authorityDecision === "APPROVED" ? "status-success" : m.authorityDecision === "REJECTED" ? "status-danger" : "status-warning"}`}>
@@ -862,23 +925,31 @@ function AuthorityContent() {
                             </span>
                           </td>
                           <td className="whitespace-nowrap px-4 py-3.5 text-right">
-                            <div className="inline-flex items-center gap-1.5">
-                              <button type="button" onClick={() => openDecisionModal(m, r, "APPROVED")} className="btn-primary px-2.5 py-1 text-[11px]">
+                            <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => openDecisionModal(m, r, "APPROVED")}
+                                className="btn-primary px-3 py-1.5 text-xs"
+                              >
                                 <CheckCircle2 className="h-3.5 w-3.5" /> {isBn ? "অনুমোদন" : "Approve"}
                               </button>
-                              <button type="button" onClick={() => openDecisionModal(m, r, "REJECTED")} aria-label={isBn ? "প্রত্যাখ্যান" : "Reject"} className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-danger)]">
-                                <XCircle className="h-3.5 w-3.5" />
+                              <button
+                                type="button"
+                                onClick={() => openDecisionModal(m, r, "REJECTED")}
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--color-danger)] transition hover:opacity-90"
+                              >
+                                <XCircle className="h-3.5 w-3.5" /> {isBn ? "প্রত্যাখ্যান" : "Reject"}
                               </button>
                               {isAdmin && m.safeguardingRequired && !m.safeguardingCleared && (
-                                <button type="button" onClick={() => void sendSimulatedGuardianSms(m.id)} className="btn-secondary px-2.5 py-1 text-[11px]">
+                                <button type="button" onClick={() => void sendSimulatedGuardianSms(m.id)} className="btn-secondary px-2.5 py-1.5 text-[11px]">
                                   {isBn ? "সিমুলেটেড অভিভাবক SMS (ডেমো)" : "Simulated guardian SMS (demo)"}
                                 </button>
                               )}
                               {r.status==="APPROVED" && m.slotType==="PRIMARY" && m.status==="APPROVED" &&
-                                <button type="button" className="btn-secondary" onClick={()=>void exportPass(r.id)}>
-                                  <Download size={16}/>{isBn?"QR পাস":"QR pass"}
+                                <button type="button" className="btn-secondary px-2.5 py-1.5 text-[11px]" onClick={()=>void exportPass(r.id)}>
+                                  <Download size={14}/>{isBn?"QR পাস":"QR pass"}
                                 </button>}
-                              <button type="button" disabled={r.centreNotified || r.status!=="APPROVED"} onClick={() => void notifyCentre(r.id)} title={r.centreNotified ? (isBn ? "জানানো হয়েছে" : "Notified") : isBn ? "কেন্দ্রে জানান" : "Notify centre"} aria-label={r.centreNotified ? (isBn ? "কেন্দ্রে জানানো হয়েছে" : "Centre notified") : isBn ? "কেন্দ্রে জানান" : "Notify centre"} className="btn-secondary px-2 py-1 text-[11px]">
+                              <button type="button" disabled={r.centreNotified || r.status!=="APPROVED"} onClick={() => void notifyCentre(r.id)} title={r.centreNotified ? (isBn ? "জানানো হয়েছে" : "Notified") : r.status !== "APPROVED" ? (isBn ? "আগে অনুমোদন করুন" : "Approve primary scribe first") : isBn ? "কেন্দ্রে জানান" : "Notify centre"} aria-label={r.centreNotified ? (isBn ? "কেন্দ্রে জানানো হয়েছে" : "Centre notified") : isBn ? "কেন্দ্রে জানান" : "Notify centre"} className="btn-secondary px-2.5 py-1.5 text-[11px] disabled:opacity-45">
                                 <Bell className="h-3.5 w-3.5" />
                               </button>
                             </div>
@@ -1034,7 +1105,7 @@ function AuthorityContent() {
                   </thead>
                   <tbody className="divide-y divide-[var(--color-border)]">
                     {filteredRequests.length === 0 ? (
-                      <tr><td colSpan={5} className="px-4 py-10 text-center text-sm text-[var(--color-text-muted)]">No matching requests.</td></tr>
+                      <tr><td colSpan={6} className="px-4 py-10 text-center text-sm text-[var(--color-text-muted)]">No matching requests.</td></tr>
                     ) : (
                       filteredRequests.map((r) => (
                         <tr key={r.id} className="hover:bg-[var(--color-surface-hover)]">
@@ -1511,7 +1582,7 @@ function AuthorityContent() {
                   <tbody className="divide-y divide-[var(--color-border)]">
                     {filteredLogs.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="px-4 py-10 text-center text-sm text-[var(--color-text-muted)]">
+                        <td colSpan={5} className="px-4 py-10 text-center text-sm text-[var(--color-text-muted)]">
                           No activity events match the selected filters.
                         </td>
                       </tr>
