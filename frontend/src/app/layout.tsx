@@ -6,6 +6,7 @@ import { ToastProvider } from "@/components/ToastProvider";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { MainContainer } from "@/components/MainContainer";
+import { HelpAssistantWidget } from "@/components/HelpAssistantWidget";
 
 const notoBengali = Noto_Sans_Bengali({
   subsets: ["bengali"],
@@ -39,6 +40,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Navbar />
             <MainContainer>{children}</MainContainer>
             <Footer />
+            <HelpAssistantWidget />
           </ToastProvider>
         </AppProvider>
       </body>
