@@ -11,8 +11,8 @@
 
 - **Live HTTPS App:** https://shrutisathi.abidhasan27.me *(platform URL: https://frontend-production-0f2f54ed.up.railway.app; backend: https://backend-production-5016f77c.up.railway.app — health UP verified 31 Dec 2026)*
 - **Demo Video (≤ 3 min, public):** Coming — link to be added before portal submission.
-- **GitHub Visibility:** Confirm `https://github.com/rabbi1067/Hackathon3.0` is set to **Public** before submitting so judges can inspect commit history without login.
-- **Exact Final Commit SHA:** Copy the latest `git rev-parse HEAD` pushed before `31 Dec 2026, 6:00 PM BST` into the submission portal.
+- **GitHub Visibility:** **Public** — verified signed-out 31 Dec 2026, judges can inspect commit history without login.
+- **Exact Final Commit SHA:** Copy the latest `main` HEAD (`git rev-parse HEAD`) at portal submission; CI green verified on `5bcf4e2a8cf73df3bd7f6f12d4d150db72cf1007` before this README note.
 
 Students who cannot write independently need a confirmed scribe, a backup and a clear way to see which approvals are still missing. ShrutiSathi brings these steps into one Bengali and English workflow.
 
