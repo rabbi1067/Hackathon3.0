@@ -2,9 +2,10 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
-import { BookOpen, Home as HomeIcon, LayoutDashboard, LogIn, Moon, Sun, Accessibility, LogOut, MessageSquareText, ShieldCheck, Sparkles, Volume2 } from "lucide-react";
+import { Home as HomeIcon, LayoutDashboard, LogIn, Moon, Sun, Accessibility, LogOut, MessageSquareText, ShieldCheck, Sparkles, Volume2 } from "lucide-react";
 import { useApp } from "@/shared/components/AppContext";
 import { openHelpAssistant } from "@/components/HelpAssistantWidget";
+import { BrandLogo } from "@/components/BrandLogo";
 
 export function Navbar() {
   const {theme,setTheme,lang,setLang,user,logout,fontScale,setFontScale}=useApp();
@@ -63,7 +64,7 @@ export function Navbar() {
   return <>
   <header className="site-head no-print" onClick={e=>{if((e.target as Element).closest("a")) open("")}}>
     <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3.5 sm:px-6 sm:py-4">
-      <Link href="/" className="wordmark"><span className="symbol"><BookOpen size={25}/></span>{t("শ্রুতিসাথী","ShrutiSathi")}</Link>
+      <Link href="/" className="wordmark flex items-center gap-2.5"><BrandLogo size={36}/><span>{t("শ্রুতিসাথী","ShrutiSathi")}</span></Link>
       <nav className="nav-links hidden lg:flex gap-6 font-semibold">{links}</nav>
       <div className="flex items-center gap-1 sm:gap-2">
         <button onClick={()=>setLang(bn?"en":"bn")} className="tool font-semibold">{bn?"EN":"বাং"}</button>

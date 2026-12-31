@@ -187,7 +187,7 @@ export default function ProfilePage() {
                 <input required disabled={demoProtected} value={fullName} onChange={(e) => setFullName(e.target.value)} className="input-field mt-1.5" />
               </label>
               <label className="block text-xs font-semibold">
-                {isBn ? "ফোন নম্বর (মাস্কড)" : "Phone (masked demo)"}
+                {isBn ? "ফোন নম্বর" : "Phone Number"}
                 <input disabled={demoProtected} value={phoneMasked} onChange={(e) => setPhoneMasked(e.target.value)} className="input-field mt-1.5" />
               </label>
             </div>

@@ -18,7 +18,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
-  ShieldCheck,
   Sparkles,
   Sun,
   Type,
@@ -28,6 +27,7 @@ import {
 import { useApp } from "@/shared/components/AppContext";
 import { ListenButton } from "@/components/ListenButton";
 import { openHelpAssistant } from "@/components/HelpAssistantWidget";
+import { BrandLogo } from "@/components/BrandLogo";
 import { ACCOUNT_SIDEBAR, ROLE_SIDEBAR, ROLE_TOOLS, type RoleKey } from "@/components/RoleHome";
 
 interface DashboardShellProps {
@@ -144,9 +144,7 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
       >
         <div className="flex items-center justify-between border-b border-[var(--color-sidebar-border)] px-3.5 py-3.5">
           <Link href="/" aria-label={isBn ? "শ্রুতিসাথী হোম" : "ShrutiSathi home"} title={collapsed ? (isBn ? "শ্রুতিসাথী হোম" : "ShrutiSathi home") : undefined} className="flex items-center gap-2.5 overflow-hidden">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0e5c45] text-[#f5b82e]">
-              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-            </span>
+            <BrandLogo size={34} />
             {!collapsed && (
               <div className="min-w-0">
                 <div className="truncate text-sm font-bold text-white">{isBn ? "শ্রুতিসাথী" : "ShrutiSathi"}</div>

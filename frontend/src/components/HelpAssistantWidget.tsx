@@ -1,8 +1,9 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { MessageSquareText, Send, Sparkles, X } from "lucide-react";
+import { MessageSquareText, Send, X } from "lucide-react";
 import { useApp } from "@/shared/components/AppContext";
+import { BrandLogo } from "@/components/BrandLogo";
 import { apiRequest } from "@/shared/lib/api";
 
 export const OPEN_ASSISTANT_EVENT = "shrutisathi:open-assistant";
@@ -102,9 +103,7 @@ export function HelpAssistantWidget() {
       {/* Header */}
       <div className="flex items-center justify-between gap-2 border-b border-[var(--color-border)] bg-[var(--color-sidebar-bg)] px-4 py-3 text-white">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0e5c45] text-[#f5b82e]">
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
-          </span>
+          <BrandLogo size={32} />
           <div className="min-w-0">
             <div className="truncate text-sm font-bold">{isBn ? "শ্রুতিসাথী হেল্প" : "ShrutiSathi Help"}</div>
             <div className="text-[10px] font-medium text-[#86d8a6]">

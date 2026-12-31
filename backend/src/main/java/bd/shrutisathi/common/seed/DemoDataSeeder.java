@@ -134,22 +134,22 @@ public class DemoDataSeeder implements CommandLineRunner {
 
         User examinee = userRepository.save(new User(
                 "তাসনিয়া রহমান (Demo Examinee)", "examinee@shrutisathi.demo", demoPw,
-                "+88017****1001", UserRole.EXAMINEE, true, true));
+                "+8801700-001001", UserRole.EXAMINEE, true, true));
         User scribe1 = userRepository.save(new User(
                 "রাফি আহমেদ — ক্লাস ৮ (Demo Scribe)", "scribe@shrutisathi.demo", demoPw,
-                "+88018****2001", UserRole.SCRIBE, true, true));
+                "+8801800-002001", UserRole.SCRIBE, true, true));
         User scribe2 = userRepository.save(new User(
                 "মিম আক্তার — ক্লাস ৮ (Backup Scribe)", "scribe2@shrutisathi.demo", demoPw,
-                "+88018****2002", UserRole.SCRIBE, true, true));
+                "+8801800-002002", UserRole.SCRIBE, true, true));
         User scribe3 = userRepository.save(new User(
                 "তানভীর হাসান — ক্লাস ৯ (Ineligible for SSC)", "scribe3@shrutisathi.demo", demoPw,
-                "+88018****2003", UserRole.SCRIBE, true, true));
+                "+8801800-002003", UserRole.SCRIBE, true, true));
         User authority = userRepository.save(new User(
                 "ড. নাসরিন সুলতানা (Exam Authority)", "authority@shrutisathi.demo", demoPw,
-                "+88019****3001", UserRole.AUTHORITY, true, true));
+                "+8801900-003001", UserRole.AUTHORITY, true, true));
         User admin = userRepository.save(new User(
                 "সিস্টেম অ্যাডমিন (Demo Admin)", "admin@shrutisathi.demo", demoPw,
-                "+88019****4001", UserRole.ADMIN, true, true));
+                "+8801900-004001", UserRole.ADMIN, true, true));
 
         for (User u : new User[]{examinee, scribe1, scribe2, scribe3, authority, admin}) {
             preferenceRepository.save(new UserPreference(u.getId()));
@@ -160,14 +160,14 @@ public class DemoDataSeeder implements CommandLineRunner {
                 scribe1, "CLASS_8", 8, "Dhaka Ideal School (Demo)",
                 "Bangla, English", "General Mathematics, Bangla, English, Science",
                 "Mirpur, Dhaka", LocalDate.of(2012, 5, 14),
-                "কামাল আহমেদ (Guardian Demo)", "+88017****9101",
+                "কামাল আহমেদ (Guardian Demo)", "+8801700-009101",
                 "Available mornings (09:00–14:00)", 94, 4, "VERIFIED"));
 
         scribeProfileRepository.save(new ScribeProfile(
                 scribe2, "CLASS_8", 8, "Uttara Model High School (Demo)",
                 "Bangla, English", "General Mathematics, Bangladesh & Global Studies, English",
                 "Mirpur, Dhaka", LocalDate.of(2012, 8, 22),
-                "সালমা বেগম (Guardian Demo)", "+88017****9102",
+                "সালমা বেগম (Guardian Demo)", "+8801700-009102",
                 "Available full day on exam dates", 91, 3, "VERIFIED"));
 
         // Deliberately Class 9 so judges can see SSC policy rejection in live UI!
@@ -175,7 +175,7 @@ public class DemoDataSeeder implements CommandLineRunner {
                 scribe3, "CLASS_9", 9, "Dhanmondi Govt Boys School (Demo)",
                 "Bangla, English", "General Mathematics, Physics, ICT",
                 "Mirpur, Dhaka", LocalDate.of(2010, 3, 10),
-                "জাহাঙ্গীর হাসান (Guardian Demo)", "+88017****9103",
+                "জাহাঙ্গীর হাসান (Guardian Demo)", "+8801700-009103",
                 "Available mornings", 88, 2, "VERIFIED"));
 
         // 4. Seed one complete showcase examination request
