@@ -14,8 +14,13 @@ final class CaptchaTestSupport {
 
     record Solved(String token, String answer) {}
 
+    private static final java.util.concurrent.atomic.AtomicInteger IP_SEQ =
+            new java.util.concurrent.atomic.AtomicInteger(1);
+
     static Solved solve(MockMvc mockMvc) throws Exception {
-        String body = mockMvc.perform(get("/api/v1/auth/captcha"))
+        String ip = "10.99." + (IP_SEQ.getAndIncrement() % 250) + ".7";
+        String body = mockMvc.perform(get("/api/v1/auth/captcha")
+                        .with(req -> { req.setRemoteAddr(ip); return req; }))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         Matcher question = Pattern.compile("(\\d+) \\+ (\\d+)").matcher(body);
