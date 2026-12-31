@@ -10,7 +10,7 @@
 ## Submission Links (verify before portal freeze)
 
 - **Live HTTPS App:** https://shrutisathi.abidhasan27.me *(platform URL: https://frontend-production-0f2f54ed.up.railway.app; backend: https://backend-production-5016f77c.up.railway.app — health UP verified 31 Dec 2026)*
-- **Demo Video (≤ 3 min, public):** Coming — link to be added before portal submission.
+- **Demo Video (≤ 3 min, public):** https://drive.google.com/file/d/1ab4X1QxtwsqLhz7q6bRzxxvHH-9RIxg3/view?usp=drivesdk
 - **GitHub Visibility:** **Public** — verified signed-out 31 Dec 2026, judges can inspect commit history without login.
 - **Exact Final Commit SHA:** Copy the latest `main` HEAD (`git rev-parse HEAD`) at portal submission; CI green verified on `5bcf4e2a8cf73df3bd7f6f12d4d150db72cf1007` before this README note.
 
