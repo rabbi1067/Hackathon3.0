@@ -23,7 +23,7 @@ export function MainContainer({ children }: { children: React.ReactNode }) {
       className={
         isDashboard
           ? "h-screen w-full overflow-hidden p-2.5 sm:p-3"
-          : "mx-auto min-h-[75vh] w-full max-w-7xl px-4 py-6 sm:px-6"
+          : "mx-auto min-h-[75vh] w-full max-w-7xl px-4 py-6 pb-8 sm:px-6 lg:pb-10"
       }
     >
       {children}

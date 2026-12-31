@@ -37,10 +37,48 @@ export function Footer() {
   return (
     <footer
       aria-label={isBn ? "সাইট ফুটার" : "Site footer"}
-      className="mt-20 border-t border-[var(--color-sidebar-border)] bg-[var(--color-sidebar-bg)] text-[var(--color-sidebar-text)] no-print"
+      className="mt-12 border-t border-[var(--color-sidebar-border)] bg-[var(--color-sidebar-bg)] pb-20 text-[var(--color-sidebar-text)] no-print lg:mt-20 lg:pb-0"
     >
-      {/* Main 4-column structured footer */}
-      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-2 lg:grid-cols-12">
+      {/* Compact Mobile/Tablet App Footer (< lg) */}
+      <div className="mx-auto max-w-7xl space-y-4 px-4 py-6 sm:px-6 lg:hidden">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0e5c45] text-[#f5b82e]">
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div>
+              <div className="text-sm font-bold text-white">{isBn ? "শ্রুতিসাথী" : "ShrutiSathi"}</div>
+              <div className="text-[10px] font-medium text-[#86d8a6]">UN SDG 10 · Target 10.2</div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={scrollToTop}
+            className="inline-flex items-center gap-1 rounded-full border border-white/15 px-3 py-1 text-[11px] font-semibold text-slate-200"
+            aria-label={isBn ? "উপরে ফিরে যান" : "Back to top"}
+          >
+            <ArrowUp className="h-3 w-3" aria-hidden="true" />
+            <span>{isBn ? "উপরে" : "Top"}</span>
+          </button>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2 text-xs font-medium text-slate-300">
+          <Link href="/docs" className="rounded-lg bg-white/5 px-3 py-2 text-center hover:bg-white/10">/docs</Link>
+          <Link href="/features" className="rounded-lg bg-white/5 px-3 py-2 text-center hover:bg-white/10">{isBn ? "টুলস" : "Tools"}</Link>
+          <a href="https://github.com/rabbi1067/Hackathon3.0" target="_blank" rel="noreferrer" className="rounded-lg bg-white/5 px-3 py-2 text-center hover:bg-white/10">GitHub</a>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-[11px] text-slate-400">
+          <span>© 2026 ShrutiSathi</span>
+          <span className="inline-flex items-center gap-1 text-amber-300">
+            <Lock className="h-3 w-3" aria-hidden="true" />
+            DEMO DATA
+          </span>
+        </div>
+      </div>
+
+      {/* Full 4-column structured footer (Desktop lg+) */}
+      <div className="mx-auto hidden max-w-7xl gap-10 px-6 py-12 lg:grid lg:grid-cols-12">
         {/* Brand column */}
         <div className="space-y-4 lg:col-span-4">
           <div className="flex items-center gap-3">
@@ -52,7 +90,7 @@ export function Footer() {
                 {isBn ? "শ্রুতিসাথী (ShrutiSathi)" : "ShrutiSathi (শ্রুতিসাথী)"}
               </div>
               <div className="text-[11px] font-medium text-[#86d8a6]">
-                Domain B • UN SDG 10, Target 10.2
+                UN SDG 10 · Target 10.2
               </div>
             </div>
           </div>
@@ -167,14 +205,14 @@ export function Footer() {
         </div>
       </div>
 
-      {/* Bottom legal / attribution strip */}
-      <div className="border-t border-[var(--color-sidebar-border)] bg-black/20">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 text-xs text-slate-400 sm:px-6">
+      {/* Bottom legal / attribution strip (Desktop lg+) */}
+      <div className="hidden border-t border-[var(--color-sidebar-border)] bg-black/20 lg:block">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-6 py-4 text-xs text-slate-400">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span>© 2026 ShrutiSathi (by ShomotaSetu)</span>
-            <span className="hidden sm:inline">•</span>
+            <span>•</span>
             <span>SEU CS SPARK 2026 Preliminary Round</span>
-            <span className="hidden sm:inline">•</span>
+            <span>•</span>
             <span>{isBn ? "কোনো রিয়েল ব্যক্তিগত তথ্য সংরক্ষিত নয়" : "No real personal data stored"}</span>
           </div>
 

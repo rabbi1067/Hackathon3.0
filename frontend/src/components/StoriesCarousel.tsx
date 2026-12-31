@@ -91,14 +91,14 @@ export function StoriesCarousel({ stories }: { stories: StoryItem[] }) {
         <div className="pointer-events-none absolute inset-y-0 left-0 z-20 hidden w-16 bg-gradient-to-r from-[var(--color-bg)] to-transparent lg:block" />
         <div className="pointer-events-none absolute inset-y-0 right-0 z-20 hidden w-16 bg-gradient-to-l from-[var(--color-bg)] to-transparent lg:block" />
 
-        {/* Left / Right Nav Controls */}
+        {/* Left / Right Nav Controls (placed cleanly at outer edges on desktop, bottom-clear on mobile) */}
         {count > 1 && (
           <>
             <button
               type="button"
               onClick={prev}
               aria-label={t("আগের গল্প", "Previous story")}
-              className="absolute left-2 top-1/2 z-30 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--color-border-strong)] bg-[var(--color-surface)]/90 text-[var(--color-text-primary)] shadow-md backdrop-blur transition hover:border-[var(--color-brand-primary)] hover:text-[var(--color-brand-primary)] sm:left-4 lg:left-16"
+              className="absolute left-1 top-1/2 z-30 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--color-border-strong)] bg-[var(--color-surface)]/95 text-[var(--color-text-primary)] shadow-md backdrop-blur transition hover:border-[var(--color-brand-primary)] hover:text-[var(--color-brand-primary)] sm:h-10 sm:w-10 lg:left-4"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
@@ -106,7 +106,7 @@ export function StoriesCarousel({ stories }: { stories: StoryItem[] }) {
               type="button"
               onClick={next}
               aria-label={t("পরের গল্প", "Next story")}
-              className="absolute right-2 top-1/2 z-30 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--color-border-strong)] bg-[var(--color-surface)]/90 text-[var(--color-text-primary)] shadow-md backdrop-blur transition hover:border-[var(--color-brand-primary)] hover:text-[var(--color-brand-primary)] sm:right-4 lg:right-16"
+              className="absolute right-1 top-1/2 z-30 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--color-border-strong)] bg-[var(--color-surface)]/95 text-[var(--color-text-primary)] shadow-md backdrop-blur transition hover:border-[var(--color-brand-primary)] hover:text-[var(--color-brand-primary)] sm:h-10 sm:w-10 lg:right-4"
             >
               <ChevronRight className="h-5 w-5" />
             </button>

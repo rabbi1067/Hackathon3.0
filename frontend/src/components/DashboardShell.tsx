@@ -7,6 +7,7 @@ import React, { Suspense, useEffect, useRef, useState } from "react";
 import {
   Bell,
   BookOpen,
+  Grid2x2,
   Home,
   LayoutDashboard,
   LifeBuoy,
@@ -22,6 +23,7 @@ import {
   Sun,
   Type,
   UserCircle2,
+  X,
 } from "lucide-react";
 import { useApp } from "@/shared/components/AppContext";
 import { ListenButton } from "@/components/ListenButton";
@@ -44,6 +46,7 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
   const [profileOpen, setProfileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [fontOpen, setFontOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [hash, setHash] = useState("");
   useEffect(() => {
     const sync = () => setHash(window.location.hash);
@@ -357,7 +360,80 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
         </div>
       </div>
 
-      {/* Native Mobile App Bottom Navigation Bar (safe-area + integrated Help sheet trigger) */}
+      {/* Mobile Native App "More / Menu" Bottom Sheet (ALL role sidebar links cleanly accessible!) */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 flex items-end bg-black/55 backdrop-blur-xs lg:hidden no-print">
+          <button
+            type="button"
+            aria-label="Close menu"
+            className="absolute inset-0 cursor-default"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label={isBn ? "সব মেনু" : "All menu"}
+            className="relative z-10 flex max-h-[75dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[var(--color-border-strong)] bg-[var(--color-surface)] pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl"
+          >
+            <div className="mx-auto mt-2.5 h-1.5 w-10 rounded-full bg-[var(--color-border-strong)]" aria-hidden="true" />
+            <div className="flex items-center justify-between border-b border-[var(--color-border)] px-5 py-3">
+              <h2 className="text-sm font-bold">{isBn ? "সব ফিচার ও মেনু" : "All Features & Menu"}</h2>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Close"
+                className="rounded-lg p-1.5 text-[var(--color-text-muted)] hover:bg-[var(--color-bg-elevated)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2 overflow-y-auto p-4 text-xs">
+              {user && ROLE_SIDEBAR[user.role as RoleKey].map((item) => (
+                <Link
+                  key={item.href + item.en}
+                  href={item.href}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-3 py-3 font-semibold text-[var(--color-text-primary)]"
+                >
+                  <item.icon className="h-4 w-4 shrink-0 text-[var(--color-brand-primary)]" aria-hidden="true" />
+                  <span className="truncate">{isBn ? item.bn : item.en}</span>
+                </Link>
+              ))}
+              {user && ROLE_TOOLS[user.role as RoleKey]?.map((item) => (
+                <Link
+                  key={item.href + item.en}
+                  href={item.href}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-3 font-semibold text-[var(--color-text-primary)]"
+                >
+                  <item.icon className="h-4 w-4 shrink-0 text-[var(--color-brand-accent)]" aria-hidden="true" />
+                  <span className="truncate">{isBn ? item.bn : item.en}</span>
+                </Link>
+              ))}
+              <Link href="/docs" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-3 py-3 font-semibold">
+                <BookOpen className="h-4 w-4 shrink-0 text-[var(--color-brand-primary)]" aria-hidden="true" />
+                <span>{isBn ? "ডক্স" : "Docs"}</span>
+              </Link>
+              <Link href="/" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-3 py-3 font-semibold">
+                <Home className="h-4 w-4 shrink-0 text-[var(--color-brand-primary)]" aria-hidden="true" />
+                <span>{isBn ? "পাবলিক সাইট" : "Public Site"}</span>
+              </Link>
+              {user && (
+                <button
+                  type="button"
+                  onClick={() => { setMobileMenuOpen(false); void handleLogout(); }}
+                  className="col-span-2 flex items-center justify-center gap-2 rounded-xl border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-3 py-3 font-semibold text-[var(--color-danger)]"
+                >
+                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                  <span>{isBn ? "সাইন আউট" : "Sign out"}</span>
+                </button>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* Native Mobile App Bottom Navigation Bar (Foodpanda/bKash-style 5-tab bar) */}
       <nav
         aria-label={isBn ? "মোবাইল মেনু" : "Mobile navigation"}
         className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-[var(--color-border)] bg-[var(--color-surface)]/95 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_24px_-8px_rgba(0,0,0,0.18)] backdrop-blur-md lg:hidden no-print"
@@ -365,20 +441,21 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
         {(user
           ? [
               { href: myDashboard.href, bn: "হোম", en: "Home", Icon: LayoutDashboard, active: pathname === myDashboard.href.split("?")[0] },
-              { href: "/features", bn: "টুলস", en: "Tools", Icon: Sparkles, active: pathname === "/features" },
+              { action: "menu" as const, bn: "মেনু", en: "Menu", Icon: Grid2x2, active: mobileMenuOpen },
               { action: "help" as const, bn: "হেল্প", en: "Help", Icon: MessageSquareText, active: false },
               { href: "/profile", bn: "প্রোফাইল", en: "Profile", Icon: UserCircle2, active: pathname === "/profile" },
               { href: "/settings", bn: "সেটিংস", en: "Settings", Icon: Settings, active: pathname === "/settings" },
             ]
           : [
               { href: "/", bn: "হোম", en: "Home", Icon: Home, active: pathname === "/" },
+              { href: "/features", bn: "টুলস", en: "Tools", Icon: Sparkles, active: pathname === "/features" },
               { action: "help" as const, bn: "হেল্প", en: "Help", Icon: MessageSquareText, active: false },
               { href: "/login", bn: "লগইন", en: "Sign in", Icon: LogIn, active: pathname === "/login" },
               { href: "/settings", bn: "সেটিংস", en: "Settings", Icon: Settings, active: pathname === "/settings" },
             ]
         ).map((item) => {
           const { bn, en, Icon, active } = item;
-          const cls = `flex min-h-12 min-w-14 flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-[10px] font-semibold transition ${
+          const cls = `flex min-h-12 min-w-14 flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1 text-[10px] font-semibold transition ${
             active ? "text-[var(--color-brand-primary)]" : "text-[var(--color-text-muted)]"
           }`;
           const inner = (
@@ -391,7 +468,13 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
           );
           if ("action" in item) {
             return (
-              <button key={en} type="button" onClick={openHelpAssistant} aria-label={isBn ? bn : en} className={cls}>
+              <button
+                key={en}
+                type="button"
+                onClick={item.action === "help" ? openHelpAssistant : () => setMobileMenuOpen(true)}
+                aria-label={isBn ? bn : en}
+                className={cls}
+              >
                 {inner}
               </button>
             );

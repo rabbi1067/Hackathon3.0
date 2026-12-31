@@ -177,46 +177,66 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* LIVE IMPACT METRICS STRIP */}
-      <section aria-label={t("লাইভ সিন্থেটিক পরিসংখ্যান", "Live synthetic statistics")} className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {[
-          { label: t("ডেমো আবেদন", "Tracked Requests"), value: stats?.demoRequestsTracked ?? "—" },
-          { label: t("যাচাইকৃত শ্রুতিলেখক", "Active Scribe Pool"), value: stats?.demoScribesAvailable ?? "—" },
-          { label: t("অনুমোদিত", "Approved Cases"), value: stats?.approved ?? "—" },
-          { label: t("নীতিমালা সংস্করণ", "Policy Engine"), value: "2025 Demo" },
-        ].map((item) => (
-          <div key={item.label} className="saas-card flex flex-col justify-between p-5">
-            <span className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
-              {item.label}
-            </span>
-            <span className="mt-2 text-2xl font-bold text-[var(--color-text-primary)] sm:text-3xl">
-              {item.value}
-            </span>
-          </div>
-        ))}
-      </section>
-
-
-      {/* IMPACT + WHO IS ELIGIBLE */}
-      <section id="impact" className="space-y-6">
-        <div className="max-w-2xl">
-          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{t("কেন এই প্ল্যাটফর্ম দরকার", "Why this platform matters")}</h2>
-          <p className="mt-1.5 text-sm text-[var(--color-text-secondary)]">
-            {t("বাংলাদেশে দৃষ্টিপ্রতিবন্ধী মানুষের সংখ্যা প্রায় পাঁচ লাখ (আনুমানিক হিসাব)। যেসব পরীক্ষার্থী নিজে লিখতে পারে না — দৃষ্টিপ্রতিবন্ধকতা, হাত কাঁপা বা মোটর প্রতিবন্ধকতার কারণে — তাদের জন্য ২০২৫ সালের শ্রুতিলেখক নীতিমালা আছে: SSC-তে শ্রুতিলেখক সর্বোচ্চ শ্রেণি ৮, প্রতি ঘণ্টায় ১৫ মিনিট অতিরিক্ত সময়। তবু প্রতি বছর শিক্ষার্থীদের নিজেদেরই শ্রুতিলেখক খুঁজতে হয়।",
-               "Bangladesh has roughly half a million visually impaired people (estimate). For examinees who cannot write themselves — visual impairment, hand tremor or motor disability — the 2025 scribe policy sets SSC scribes at maximum Class 8 with 15 extra minutes per hour. Yet students still hunt for scribes on their own every year.")}
-          </p>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-3">
-          {[
-            [t("প্রায় ৫ লাখ", "~500,000"), t("দৃষ্টিপ্রতিবন্ধী মানুষ বাংলাদেশে (আনুমানিক)", "visually impaired people in Bangladesh (estimate)")],
-            [t("শ্রেণি ৮", "Class 8"), t("SSC শ্রুতিলেখকের সর্বোচ্চ শ্রেণি, ২০২৫ নীতিমালা", "maximum SSC scribe class, 2025 policy")],
-            [t("+১৫ মিনিট", "+15 min"), t("প্রতি ঘণ্টা পরীক্ষায় অতিরিক্ত সময়", "extra time per exam hour")],
-          ].map(([big, small]) => (
-            <div key={big} className="saas-card p-5">
-              <div className="text-2xl font-bold text-[var(--color-brand-primary)]">{big}</div>
-              <p className="mt-1 text-xs text-[var(--color-text-secondary)]">{small}</p>
+      {/* UNIFIED MODERN IMPACT BAND (replaces redundant 4-box strip + wordy ~500k paragraph) */}
+      <section id="impact" aria-label={t("কেন এই প্ল্যাটফর্ম দরকার", "Why this platform matters")} className="space-y-5">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--color-brand-primary)]">
+              <span className="h-px w-5 bg-[var(--color-brand-primary)]" aria-hidden="true" />
+              <span>{t("কেন জরুরি", "Why it matters")}</span>
             </div>
-          ))}
+            <h2 className="mt-1.5 text-2xl font-extrabold tracking-tight sm:text-3xl">
+              {t("সবার জন্য সমান পরীক্ষার সুযোগ", "Equal exam access, built on policy")}
+            </h2>
+          </div>
+          {stats && (
+            <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-3.5 py-1.5 text-[11px] font-semibold text-[var(--color-text-secondary)]">
+              <span className="h-2 w-2 rounded-full bg-[var(--color-success)]" aria-hidden="true" />
+              <span>{t("সক্রিয় আবেদন", "Tracked")}: <strong className="text-[var(--color-text-primary)]">{stats.demoRequestsTracked}</strong></span>
+              <span className="opacity-40">•</span>
+              <span>{t("শ্রুতিলেখক", "Scribes")}: <strong className="text-[var(--color-text-primary)]">{stats.demoScribesAvailable}</strong></span>
+              <span className="opacity-40">•</span>
+              <span>Policy 2025.1</span>
+            </div>
+          )}
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div className="saas-card flex items-start gap-4 border-t-2 border-t-[var(--color-brand-primary)] p-5 transition hover:-translate-y-0.5">
+            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-success-bg)] text-[var(--color-brand-primary)]">
+              <UsersRound className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div>
+              <div className="text-2xl font-extrabold tracking-tight text-[var(--color-text-primary)]">{t("প্রায় ৫ লাখ", "~500K")}</div>
+              <p className="mt-0.5 text-xs font-medium text-[var(--color-text-secondary)]">
+                {t("বাংলাদেশে দৃষ্টিপ্রতিবন্ধী মানুষ (আনুমানিক)", "Visually impaired citizens in Bangladesh (est.)")}
+              </p>
+            </div>
+          </div>
+
+          <div className="saas-card flex items-start gap-4 border-t-2 border-t-[var(--color-brand-accent)] p-5 transition hover:-translate-y-0.5">
+            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-warning-bg)] text-[var(--color-warning)]">
+              <GraduationCap className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div>
+              <div className="text-2xl font-extrabold tracking-tight text-[var(--color-text-primary)]">{t("সর্বোচ্চ ক্লাস ৮", "Class 8 Max")}</div>
+              <p className="mt-0.5 text-xs font-medium text-[var(--color-text-secondary)]">
+                {t("SSC শ্রুতিলেখকের নির্ধারিত যোগ্যতা (২০২৫)", "Official SSC scribe eligibility ceiling")}
+              </p>
+            </div>
+          </div>
+
+          <div className="saas-card flex items-start gap-4 border-t-2 border-t-[var(--color-success)] p-5 transition hover:-translate-y-0.5">
+            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-success-bg)] text-[var(--color-success)]">
+              <Clock className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div>
+              <div className="text-2xl font-extrabold tracking-tight text-[var(--color-text-primary)]">{t("+১৫ মি. / ঘণ্টা", "+15 min / hr")}</div>
+              <p className="mt-0.5 text-xs font-medium text-[var(--color-text-secondary)]">
+                {t("সর্বনিম্ন ১০ মিনিট অতিরিক্ত সময়", "Minimum 10 minutes extra time")}
+              </p>
+            </div>
+          </div>
         </div>
       </section>
 

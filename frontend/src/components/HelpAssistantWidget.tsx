@@ -207,7 +207,7 @@ export function HelpAssistantWidget() {
             role="dialog"
             aria-modal="true"
             aria-label={isBn ? "শ্রুতিসাথী হেল্প অ্যাসিস্ট্যান্ট" : "ShrutiSathi Help Assistant"}
-            className="relative z-10 flex h-[78dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[var(--color-border-strong)] bg-[var(--color-surface)] shadow-2xl"
+            className="relative z-10 flex h-[60dvh] max-h-[500px] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[var(--color-border-strong)] bg-[var(--color-surface)] shadow-2xl"
           >
             {panelBody}
           </section>
