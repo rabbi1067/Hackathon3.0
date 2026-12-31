@@ -241,8 +241,7 @@ export const ROLE_TOOLS: Record<RoleKey, SidebarItem[]> = {
   EXAMINEE: [
     { href: "/features?tool=policy", icon: SlidersHorizontal, bn: "পলিসি সিমুলেটর", en: "Policy simulator" },
     { href: "/features?tool=notice", icon: FileSearch, bn: "পরীক্ষার নোটিশ", en: "Notices" },
-    { href: "/features?tool=centres", icon: Building2, bn: "কেন্দ্রের সুবিধা", en: "Centre access" },
-    { href: "/features?tool=qr", icon: QrCode, bn: "QR পাস", en: "QR exam pass" },
+    { href: "/features?tool=centres", icon: QrCode, bn: "কেন্দ্র ও QR পাস", en: "Centre & QR pass" },
     { href: "/features?tool=voice", icon: Mic, bn: "ভয়েস ড্রাফট", en: "Voice draft" },
   ],
   SCRIBE: [

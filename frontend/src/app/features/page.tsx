@@ -1,11 +1,26 @@
 "use client";
 
 import NextImage from "next/image";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import QRCode from "qrcode";
-import { Award, Mic, Printer, QrCode, Volume2 } from "lucide-react";
+import {
+  ArrowRight,
+  Award,
+  Check,
+  Copy,
+  Download,
+  Eye,
+  EyeOff,
+  Mic,
+  MicOff,
+  Printer,
+  Trash2,
+  Volume2,
+} from "lucide-react";
 import { useApp } from "@/shared/components/AppContext";
+import { useToast } from "@/components/ToastProvider";
 import { DashboardShell } from "@/components/DashboardShell";
 import { BrandLogo } from "@/components/BrandLogo";
 import {
@@ -21,6 +36,7 @@ function FeaturesContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { lang, user } = useApp();
+  const { pushToast } = useToast();
   const isBn = lang === "bn";
   const t = (bn: string, en: string) => (isBn ? bn : en);
 
@@ -51,50 +67,148 @@ function FeaturesContent() {
     [router]
   );
 
-  /* QR preview (zero-PII sample pass) */
+  /* Combined Centre Access + Zero-PII QR Exam Pass */
+  const passId = "SS-2026-PASS-01";
+  const qrPayload = JSON.stringify({
+    v: 1,
+    passId,
+    status: "PREVIEW",
+    extraMinutes: 45,
+    policy: "2025.1-BD",
+    pii: false,
+  });
   const [qr, setQr] = useState("");
+  const [showPayload, setShowPayload] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const showCentreQr = activeTool === "centres" || activeTool === "qr";
+
   useEffect(() => {
-    if (activeTool !== "qr") return;
-    const payload = JSON.stringify({
-      v: 1,
-      status: "APPROVED",
-      extraMinutes: 45,
-      policy: "2025.1-BD",
-      preview: true,
-    });
-    QRCode.toDataURL(payload, { width: 220, margin: 1 })
+    if (!showCentreQr) return;
+    QRCode.toDataURL(qrPayload, { width: 320, margin: 1 })
       .then(setQr)
       .catch(() => setQr(""));
-  }, [activeTool]);
+  }, [showCentreQr, qrPayload]);
 
-  /* Voice intake draft */
+  const copyText = async (value: string, key: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedKey(key);
+      pushToast(`${label} ${t("কপি হয়েছে", "copied")}`, "success");
+      window.setTimeout(() => setCopiedKey(null), 1800);
+    } catch {
+      pushToast(t("কপি করা যায়নি", "Could not copy"), "error");
+    }
+  };
+
+  const downloadQr = () => {
+    if (!qr) return;
+    const a = document.createElement("a");
+    a.href = qr;
+    a.download = `${passId}.png`;
+    a.click();
+  };
+
+  /* Voice intake draft — supports standard SpeechRecognition + webkitSpeechRecognition */
   const [voiceText, setVoiceText] = useState("");
+  const [voiceLang, setVoiceLang] = useState<"bn-BD" | "en-US">(isBn ? "bn-BD" : "en-US");
   const [listening, setListening] = useState(false);
-  const startVoice = () => {
-    const w = window as unknown as {
-      webkitSpeechRecognition?: new () => {
-        lang: string;
-        onresult: (e: { results: { [i: number]: { [j: number]: { transcript: string } } } }) => void;
-        onend: () => void;
-        start: () => void;
-      };
+  const [voiceStatus, setVoiceStatus] = useState("");
+  const recRef = useRef<{ stop: () => void } | null>(null);
+
+  useEffect(() => {
+    setVoiceLang(isBn ? "bn-BD" : "en-US");
+  }, [isBn]);
+
+  useEffect(() => {
+    return () => {
+      try { recRef.current?.stop(); } catch { /* noop */ }
     };
-    if (!w.webkitSpeechRecognition) {
-      setVoiceText(
+  }, []);
+
+  const toggleVoice = () => {
+    if (listening && recRef.current) {
+      try { recRef.current.stop(); } catch { /* noop */ }
+      setListening(false);
+      setVoiceStatus(t("ভয়েস বন্ধ করা হয়েছে।", "Dictation stopped."));
+      return;
+    }
+
+    type SpeechRec = {
+      lang: string;
+      continuous: boolean;
+      interimResults: boolean;
+      onresult: (e: {
+        resultIndex: number;
+        results: ArrayLike<{ isFinal: boolean; [j: number]: { transcript: string } }>;
+      }) => void;
+      onerror: (e: { error?: string }) => void;
+      onend: () => void;
+      start: () => void;
+      stop: () => void;
+    };
+
+    const w = window as unknown as {
+      SpeechRecognition?: new () => SpeechRec;
+      webkitSpeechRecognition?: new () => SpeechRec;
+    };
+    const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+    if (!Ctor) {
+      setVoiceStatus(
         t(
-          "এই ব্রাউজারে ভয়েস ইনপুট নেই — নিচে লিখে দিন।",
-          "Browser speech recognition unavailable — type your draft below."
+          "এই ব্রাউজারে সরাসরি ভয়েস ইনপুট সমর্থিত নয়। নিচের বাক্সে লিখুন বা দ্রুত চিপ ব্যবহার করুন।",
+          "Voice recognition is not supported in this browser (try Chrome/Edge). You can type or use quick chips below."
         )
       );
       return;
     }
-    const rec = new w.webkitSpeechRecognition();
-    rec.lang = isBn ? "bn-BD" : "en-US";
-    setListening(true);
-    rec.onresult = (e) => setVoiceText(e.results[0][0].transcript);
-    rec.onend = () => setListening(false);
-    rec.start();
+
+    try {
+      const rec = new Ctor();
+      rec.lang = voiceLang;
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.onresult = (e) => {
+        let finalChunk = "";
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          if (e.results[i].isFinal) {
+            finalChunk += e.results[i][0].transcript + " ";
+          }
+        }
+        if (finalChunk.trim()) {
+          setVoiceText((prev) => (prev ? `${prev.trim()} ${finalChunk.trim()}` : finalChunk.trim()));
+        }
+      };
+      rec.onerror = (e) => {
+        setListening(false);
+        const reason = e.error === "not-allowed"
+          ? t("মাইক্রোফোনের অনুমতি দিন (ব্রাউজার অ্যাড্রেস বারে)।", "Microphone permission denied. Allow mic access in your browser bar.")
+          : e.error === "no-speech"
+            ? t("কোনো কথা শোনা যায়নি — আবার চেষ্টা করুন।", "No speech detected — please try again.")
+            : t(`ভয়েস ত্রুটি: ${e.error ?? "unknown"}`, `Speech error: ${e.error ?? "unknown"}`);
+        setVoiceStatus(reason);
+      };
+      rec.onend = () => {
+        setListening(false);
+      };
+      recRef.current = rec;
+      rec.start();
+      setListening(true);
+      setVoiceStatus(
+        voiceLang === "bn-BD"
+          ? "শুনছি (বাংলা)... থামাতে আবার ক্লিক করুন।"
+          : "Listening (English)... click again to stop."
+      );
+    } catch {
+      setListening(false);
+      setVoiceStatus(
+        t("মাইক্রোফোন চালু করা যায়নি। নিচে লিখে ড্রাফট তৈরি করুন।", "Could not start microphone. Type your draft below.")
+      );
+    }
   };
+
+  const quickChips = isBn
+    ? ["SSC পরীক্ষা", "সাধারণ গণিত", "১৮০ মিনিট", "বড় হরফের প্রশ্ন", "নিরিবিলি কক্ষ", "র‍্যাম্প সুবিধা"]
+    : ["SSC Exam", "General Math", "180 min", "Large print", "Quiet room", "Wheelchair ramp"];
 
   /* Dictation pacing trainer */
   const [rate, setRate] = useState(1);
@@ -126,10 +240,10 @@ function FeaturesContent() {
       subEn: "Browse demo exam notices and listen with built-in speech readout",
     },
     centres: {
-      bn: "কেন্দ্রের সুবিধা",
-      en: "Centre Access",
-      subBn: "র‍্যাম্প, লিফট, নিরিবিলি কক্ষ ও বড় হরফের সুবিধা অনুযায়ী কেন্দ্র খুঁজুন",
-      subEn: "Filter exam centres by ramp, lift, quiet room & large-print availability",
+      bn: "কেন্দ্র ও QR পাস",
+      en: "Centre Access & QR Pass",
+      subBn: "জিরো-PII অনুমোদন QR পাস এবং পরীক্ষা কেন্দ্রের সুবিধা একসাথে",
+      subEn: "Zero-PII exam pass QR together with accessible centre directory",
     },
     certificate: {
       bn: "ECA সনদ",
@@ -138,10 +252,10 @@ function FeaturesContent() {
       subEn: "Print-ready volunteer service certificate preview",
     },
     qr: {
-      bn: "QR পাস",
-      en: "Zero-PII QR Pass",
-      subBn: "কোনো ব্যক্তিগত তথ্য ছাড়াই অনুমোদনের QR প্রিভিউ",
-      subEn: "Approval QR pass preview with zero personal identity exposed",
+      bn: "কেন্দ্র ও QR পাস",
+      en: "Centre Access & QR Pass",
+      subBn: "জিরো-PII অনুমোদন QR পাস এবং পরীক্ষা কেন্দ্রের সুবিধা একসাথে",
+      subEn: "Zero-PII exam pass QR together with accessible centre directory",
     },
     pacing: {
       bn: "ডিকটেশন গতি",
@@ -162,9 +276,8 @@ function FeaturesContent() {
   const publicTabs: Array<[ToolKey, string]> = [
     ["policy", t("পলিসি সিমুলেটর", "Policy Simulator")],
     ["notice", t("পরীক্ষার নোটিশ", "Notices")],
-    ["centres", t("কেন্দ্রের সুবিধা", "Centre Access")],
+    ["centres", t("কেন্দ্র ও QR পাস", "Centre & QR Pass")],
     ["certificate", t("ECA সনদ", "Certificate")],
-    ["qr", t("QR পাস", "QR Pass")],
     ["pacing", t("ডিকটেশন গতি", "Dictation Pace")],
     ["voice", t("ভয়েস ড্রাফট", "Voice Draft")],
   ];
@@ -195,7 +308,98 @@ function FeaturesContent() {
 
       {activeTool === "policy" && <LivePolicySimulator />}
       {activeTool === "notice" && <LiveNoticeBoard />}
-      {activeTool === "centres" && <LiveCentreDirectory />}
+      {showCentreQr && (
+        <div className="space-y-6">
+          {/* MealMate-inspired clean horizontal QR Exam Pass Card */}
+          <section id="qr" className="saas-card grid gap-6 p-6 md:grid-cols-[220px_minmax(0,1fr)] md:items-center">
+            <div className="flex flex-col items-center">
+              <div className="rounded-2xl border border-[var(--color-border)] bg-white p-3.5 shadow-sm">
+                {qr ? (
+                  <NextImage unoptimized width={176} height={176} src={qr} alt="Zero-PII exam pass QR preview" />
+                ) : (
+                  <div className="h-[176px] w-[176px] animate-pulse rounded-xl bg-slate-100" />
+                )}
+              </div>
+              <span className="mt-2.5 text-xs font-medium text-[var(--color-text-muted)]">
+                {t("কেন্দ্রে যাচাইয়ের জন্য স্ক্যান করুন", "Scan at centre.")}
+              </span>
+            </div>
+
+            <div className="min-w-0 space-y-0 divide-y divide-[var(--color-border)]">
+              <div className="flex flex-wrap items-start justify-between gap-3 pb-4">
+                <div className="min-w-0">
+                  <div className="text-[11px] font-semibold text-[var(--color-text-muted)]">
+                    {t("এক্সাম পাস আইডি (নমুনা)", "Exam Pass ID (Preview)")}
+                  </div>
+                  <div className="mt-0.5 truncate font-mono text-xl font-extrabold tracking-tight sm:text-2xl">
+                    {passId}
+                  </div>
+                </div>
+                <span className="status-badge status-warning text-[10px]">
+                  {t("অনুমোদনে সাইনড QR ইস্যু", "Signed on Approval")}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 py-3.5 text-xs">
+                <span className="font-medium text-[var(--color-text-muted)]">
+                  {t("নীতিমালা ও অতিরিক্ত সময়", "Policy & Extra Time")}
+                </span>
+                <span className="rounded-full bg-[var(--color-success-bg)] px-3 py-1 font-bold text-[var(--color-brand-primary)]">
+                  2025.1-BD · +45m
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 py-3.5 text-xs">
+                <span className="font-medium text-[var(--color-text-muted)]">
+                  {t("জিরো-PII পেলোড", "Zero-PII Payload")}
+                </span>
+                <div className="flex items-center gap-2">
+                  <code className="max-w-[210px] truncate rounded-lg bg-[var(--color-bg-elevated)] px-2.5 py-1 text-[11px]">
+                    {showPayload ? qrPayload : "••••••••••••••••••••"}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => setShowPayload((s) => !s)}
+                    aria-label={showPayload ? "Hide payload" : "Show payload"}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--color-border-strong)] hover:border-[var(--color-brand-primary)]"
+                  >
+                    {showPayload ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void copyText(qrPayload, "payload", t("QR ডেটা", "QR payload"))}
+                    aria-label="Copy payload"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--color-border-strong)] hover:border-[var(--color-brand-primary)]"
+                  >
+                    {copiedKey === "payload" ? <Check className="h-3.5 w-3.5 text-[var(--color-success)]" /> : <Copy className="h-3.5 w-3.5" />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
+                <span className="text-[11px] text-[var(--color-text-muted)]">
+                  {t("নাম, ফোন বা মেডিকেল তথ্য থাকে না", "No name, phone or medical data included")}
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={downloadQr} className="btn-secondary px-3.5 py-2 text-xs">
+                    <Download className="h-3.5 w-3.5" /> {t("QR (PNG)", "QR (PNG)")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void copyText(passId, "passId", t("পাস আইডি", "Pass ID"))}
+                    className="btn-secondary px-3.5 py-2 text-xs"
+                  >
+                    {copiedKey === "passId" ? <Check className="h-3.5 w-3.5 text-[var(--color-success)]" /> : <Copy className="h-3.5 w-3.5" />}
+                    <span>{t("পাস আইডি", "Pass ID")}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <LiveCentreDirectory />
+        </div>
+      )}
 
       {activeTool === "certificate" && (
         <section id="certificate" className="space-y-4">
@@ -259,29 +463,6 @@ function FeaturesContent() {
         </section>
       )}
 
-      {activeTool === "qr" && (
-        <section id="qr" className="saas-card mx-auto flex max-w-md flex-col items-center p-8 text-center">
-          <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--color-success-bg)] text-[var(--color-brand-primary)]">
-            <QrCode className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <h2 className="mt-3 text-lg font-bold">{t("জিরো-PII QR পাস", "Zero-PII QR Pass")}</h2>
-          <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-            {t(
-              "কোনো নাম, ফোন বা ব্যক্তিগত তথ্য ছাড়াই অনুমোদনের স্ট্যাটাস ও অতিরিক্ত সময় যাচাই।",
-              "Encodes approval status and extra-time allowance with zero personal identity."
-            )}
-          </p>
-          {qr && (
-            <div className="mt-5 rounded-2xl border border-[var(--color-border)] bg-white p-4 shadow-sm">
-              <NextImage unoptimized width={200} height={200} src={qr} alt="Zero-PII exam pass QR preview" />
-            </div>
-          )}
-          <span className="status-badge status-warning mt-5 text-[11px]">
-            {t("অনুমোদনের পর সাইনড QR ইস্যু হয়", "Signed QR is issued server-side upon approval")}
-          </span>
-        </section>
-      )}
-
       {activeTool === "pacing" && (
         <section id="pacing" className="saas-card mx-auto max-w-lg space-y-5 p-8">
           <div className="flex items-center gap-3">
@@ -312,26 +493,117 @@ function FeaturesContent() {
       )}
 
       {activeTool === "voice" && (
-        <section id="voice" className="saas-card mx-auto max-w-xl space-y-4 p-8">
-          <div className="flex items-center gap-3">
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--color-success-bg)] text-[var(--color-brand-primary)]">
-              <Mic className="h-5 w-5" aria-hidden="true" />
-            </span>
+        <section id="voice" className="grid gap-6 lg:grid-cols-12">
+          {/* LEFT: Mic Control Studio */}
+          <div className="saas-card flex flex-col items-center justify-center gap-4 p-7 text-center lg:col-span-5">
+            <button
+              type="button"
+              onClick={toggleVoice}
+              aria-pressed={listening}
+              aria-label={listening ? t("ভয়েস বন্ধ করুন", "Stop dictation") : t("ভয়েস শুরু করুন", "Start dictation")}
+              className={`inline-flex h-20 w-20 items-center justify-center rounded-full border-4 transition ${
+                listening
+                  ? "animate-pulse border-rose-400/50 bg-rose-600 text-white shadow-lg"
+                  : "border-[var(--color-brand-primary)]/30 bg-[var(--color-brand-primary)] text-white hover:scale-105"
+              }`}
+            >
+              {listening ? <MicOff className="h-8 w-8" /> : <Mic className="h-8 w-8" />}
+            </button>
             <div>
-              <h2 className="text-base font-bold">{t("ভয়েস আবেদন ড্রাফট", "Voice Request Draft")}</h2>
-              <p className="text-xs text-[var(--color-text-muted)]">{t("কথা বলে খসড়া তৈরি করুন — পরে নিজে যাচাই করে জমা দিন", "Dictate a draft note using browser speech — you review before submitting")}</p>
+              <h2 className="text-lg font-bold">
+                {listening ? t("এখন শুনছি…", "Listening now…") : t("ভয়েস আবেদন ড্রাফট", "Voice Request Draft")}
+              </h2>
+              <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+                {voiceStatus || t("কথা বলে খসড়া তৈরি করুন — পরে নিজে যাচাই করে জমা দিন।", "Click the mic and speak clearly — you review before submitting.")}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-1.5 rounded-full border border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] p-1">
+              <button
+                type="button"
+                onClick={() => setVoiceLang("bn-BD")}
+                className={`rounded-full px-3.5 py-1 text-xs font-bold transition ${
+                  voiceLang === "bn-BD" ? "bg-[var(--color-brand-primary)] text-white" : "text-[var(--color-text-secondary)]"
+                }`}
+              >
+                বাংলা
+              </button>
+              <button
+                type="button"
+                onClick={() => setVoiceLang("en-US")}
+                className={`rounded-full px-3.5 py-1 text-xs font-bold transition ${
+                  voiceLang === "en-US" ? "bg-[var(--color-brand-primary)] text-white" : "text-[var(--color-text-secondary)]"
+                }`}
+              >
+                English
+              </button>
             </div>
           </div>
-          <textarea
-            rows={4}
-            value={voiceText}
-            onChange={(e) => setVoiceText(e.target.value)}
-            placeholder={t("কথা বলে বা লিখে ড্রাফট তৈরি করুন…", "Dictate or type your draft note…")}
-            className="input-field text-sm"
-          />
-          <button type="button" onClick={startVoice} className="btn-primary w-full py-2.5 text-sm">
-            <Mic className="h-4 w-4" /> {listening ? t("শুনছি…", "Listening…") : t("ভয়েস শুরু করুন", "Start dictation")}
-          </button>
+
+          {/* RIGHT: Editable Draft + Quick Chips + Actions */}
+          <div className="saas-card flex flex-col gap-4 p-6 lg:col-span-7">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold">{t("আপনার খসড়া নোট", "Your Draft Note")}</h3>
+                <p className="text-[11px] text-[var(--color-text-muted)]">
+                  {t("দ্রুত যোগ করতে নিচের চিপগুলোতে ক্লিক করুন", "Tap quick chips to insert common details")}
+                </p>
+              </div>
+              <span className="font-mono text-[11px] text-[var(--color-text-muted)]">
+                {voiceText.trim() ? voiceText.trim().split(/\s+/).length : 0} {t("শব্দ", "words")}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {quickChips.map((chip) => (
+                <button
+                  key={chip}
+                  type="button"
+                  onClick={() => setVoiceText((prev) => (prev ? `${prev.trim()}, ${chip}` : chip))}
+                  className="rounded-full border border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] px-3 py-1 text-xs font-medium transition hover:border-[var(--color-brand-primary)] hover:text-[var(--color-brand-primary)]"
+                >
+                  + {chip}
+                </button>
+              ))}
+            </div>
+
+            <textarea
+              rows={5}
+              value={voiceText}
+              onChange={(e) => setVoiceText(e.target.value)}
+              placeholder={t(
+                "উদাহরণ: SSC সাধারণ গণিত, ১৮০ মিনিট, বড় হরফের প্রশ্নপত্র ও নিরিবিলি কক্ষ প্রয়োজন…",
+                "Example: SSC General Math, 180 min, need large-print sheet and quiet room…"
+              )}
+              className="input-field text-sm leading-relaxed"
+            />
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={!voiceText.trim()}
+                  onClick={() => void copyText(voiceText, "draft", t("ড্রাফট", "Draft"))}
+                  className="btn-secondary px-3.5 py-2 text-xs disabled:opacity-50"
+                >
+                  {copiedKey === "draft" ? <Check className="h-3.5 w-3.5 text-[var(--color-success)]" /> : <Copy className="h-3.5 w-3.5" />}
+                  <span>{t("কপি", "Copy")}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!voiceText}
+                  onClick={() => { setVoiceText(""); setVoiceStatus(""); }}
+                  className="btn-secondary px-3.5 py-2 text-xs disabled:opacity-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> {t("মুছুন", "Clear")}
+                </button>
+              </div>
+              <Link href="/examinee?tab=overview" className="btn-primary px-4 py-2 text-xs">
+                <span>{t("আবেদন ফর্মে যান", "Open Exam Request")}</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          </div>
         </section>
       )}
     </div>
