@@ -20,6 +20,7 @@ import {
 import { useApp } from "@/shared/components/AppContext";
 import { useToast } from "@/components/ToastProvider";
 import { DashboardShell } from "@/components/DashboardShell";
+import { ConfirmDeleteModal } from "@/components/ConfirmDeleteModal";
 
 export default function SettingsPage() {
   const { lang, setLang, theme, setTheme, fontScale, setFontScale, user, authLoading } = useApp();
@@ -28,6 +29,7 @@ export default function SettingsPage() {
 
   const { lineSpacing, setLineSpacing, reduceMotion, setReduceMotion, wideLetters, setWideLetters, boldText, setBoldText, strongFocus, setStrongFocus, underlineLinks, setUnderlineLinks } = useApp();
   const [speaking, setSpeaking] = useState(false);
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
 
   const toggleVoiceTest = () => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
@@ -305,13 +307,24 @@ export default function SettingsPage() {
                 {isBn ? "সব সেটিংস রিসেট করুন" : "Restore defaults"}
               </p>
             </div>
-            <button type="button" onClick={resetDefaults} className="btn-secondary px-3.5 py-1.5 text-xs">
+            <button type="button" onClick={() => setConfirmResetOpen(true)} className="btn-secondary px-3.5 py-1.5 text-xs">
               <RotateCcw className="h-3.5 w-3.5" />
               <span>{isBn ? "রিসেট" : "Reset"}</span>
             </button>
           </div>
         </section>
       </div>
+      <ConfirmDeleteModal
+        open={confirmResetOpen}
+        isBn={isBn}
+        title={isBn ? "সব সেটিংস রিসেট করুন" : "Reset all preferences"}
+        itemLabel={isBn ? "থিম, ভাষা ও অ্যাক্সেসিবিলিটি সেটিংস" : "Theme, language & accessibility settings"}
+        onCancel={() => setConfirmResetOpen(false)}
+        onConfirm={() => {
+          resetDefaults();
+          setConfirmResetOpen(false);
+        }}
+      />
     </DashboardShell>
   );
 }

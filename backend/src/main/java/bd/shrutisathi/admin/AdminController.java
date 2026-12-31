@@ -258,9 +258,20 @@ public class AdminController {
             m.put("resourceType", l.getResourceType());
             m.put("resourceId", l.getResourceId() != null ? l.getResourceId() : "");
             m.put("details", l.getDetailsRedacted() != null ? l.getDetailsRedacted() : "");
+            m.put("ipMasked", maskIp(l.getIpAddress()));
             m.put("createdAt", l.getCreatedAt().toString());
             return m;
         }).toList();
+    }
+
+    private static String maskIp(String ip) {
+        if (ip == null || ip.isBlank() || "internal".equalsIgnoreCase(ip)) return "internal";
+        String trimmed = ip.trim();
+        int lastDot = trimmed.lastIndexOf('.');
+        if (lastDot > 0) return trimmed.substring(0, lastDot + 1) + "xxx";
+        int lastColon = trimmed.lastIndexOf(':');
+        if (lastColon > 0) return trimmed.substring(0, lastColon + 1) + "xxxx";
+        return "masked";
     }
 
     private Map<String, Object> toUserDto(User u) {

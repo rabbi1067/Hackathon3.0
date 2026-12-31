@@ -11,7 +11,6 @@ import {
   ClipboardCheck,
   Download,
   Edit3,
-  ExternalLink,
   Eye,
   EyeOff,
   Lock,
@@ -38,7 +37,26 @@ interface AuditEntry {
   resourceType: string;
   resourceId?: string;
   details: string;
+  ipMasked?: string;
   createdAt: string;
+}
+
+function extractBeforeAfter(details: string, action: string): { before: string; after: string } | null {
+  if (!details) return null;
+  const arrow = details.match(/([^\s(|]+)\s*->\s*([^\s(|]+)/);
+  if (arrow) {
+    return { before: arrow[1], after: arrow[2] };
+  }
+  const a = action.toUpperCase();
+  if (a.includes("BLOCKED") && !a.includes("UNBLOCKED")) return { before: "Active", after: "Blocked" };
+  if (a.includes("UNBLOCKED")) return { before: "Blocked", after: "Active" };
+  if (a.includes("APPROVED")) return { before: "Pending", after: "Approved" };
+  if (a.includes("REJECTED")) return { before: "Pending", after: "Rejected" };
+  if (a.includes("DELETED")) return { before: "Exists", after: "Deleted" };
+  if (a.includes("CENTRE_NOTIFIED")) return { before: "Notified: No", after: "Notified: Yes" };
+  const statusMatch = details.match(/status=([A-Z_]+)/i);
+  if (statusMatch) return { before: "Previous", after: statusMatch[1] };
+  return null;
 }
 
 interface AuthorityDashboardDto {
@@ -1682,20 +1700,21 @@ function AuthorityContent() {
 
               {/* Table */}
               <div className="saas-card overflow-x-auto">
-                <table className="w-full min-w-[820px] text-left text-xs">
+                <table className="w-full min-w-[900px] text-left text-xs">
                   <thead className="border-b border-[var(--color-border)] bg-[var(--color-bg-elevated)] text-[11px] uppercase tracking-wider text-[var(--color-text-muted)]">
                     <tr>
                       <th className="px-4 py-3">Time</th>
                       <th className="px-4 py-3">User</th>
                       <th className="px-4 py-3">Action</th>
+                      <th className="px-4 py-3">Before → After</th>
                       <th className="px-4 py-3">Target / Details</th>
-                      <th className="px-4 py-3 text-right">Open</th>
+                      <th className="px-4 py-3 text-right">IP Address</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--color-border)]">
                     {filteredLogs.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="px-4 py-10 text-center text-sm text-[var(--color-text-muted)]">
+                        <td colSpan={6} className="px-4 py-10 text-center text-sm text-[var(--color-text-muted)]">
                           No activity events match the selected filters.
                         </td>
                       </tr>
@@ -1704,6 +1723,7 @@ function AuthorityContent() {
                         const target = logDeepLink(l, isAdmin);
                         const role = actorRoleMap.get(l.actorEmail);
                         const dt = new Date(l.createdAt);
+                        const diff = extractBeforeAfter(l.details, l.action);
                         return (
                           <tr
                             key={l.id}
@@ -1738,14 +1758,28 @@ function AuthorityContent() {
                               </span>
                               <span className="font-semibold text-[var(--color-text-primary)]">{shortActionLabel(l.action)}</span>
                             </td>
-                            <td className="max-w-[280px] px-4 py-3.5 text-[var(--color-text-secondary)]">
+                            <td className="whitespace-nowrap px-4 py-3.5">
+                              {diff ? (
+                                <div className="inline-flex items-center gap-1.5 text-[11px]">
+                                  <span className="rounded bg-[var(--color-bg-elevated)] px-1.5 py-0.5 font-mono text-[var(--color-text-muted)]">
+                                    {diff.before}
+                                  </span>
+                                  <span className="text-[var(--color-text-muted)]">→</span>
+                                  <span className="rounded bg-[var(--color-success-bg)] px-1.5 py-0.5 font-mono font-semibold text-[var(--color-success)]">
+                                    {diff.after}
+                                  </span>
+                                </div>
+                              ) : (
+                                <span className="text-[var(--color-text-muted)]">—</span>
+                              )}
+                            </td>
+                            <td className="max-w-[260px] px-4 py-3.5 text-[var(--color-text-secondary)]">
                               <span className="line-clamp-2">{l.details}</span>
                             </td>
-                            <td className="whitespace-nowrap px-4 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
-                              <Link href={target.href} className="btn-secondary inline-flex items-center gap-1 px-2.5 py-1 text-[11px]">
-                                <span>{target.label}</span>
-                                <ExternalLink className="h-3 w-3" />
-                              </Link>
+                            <td className="whitespace-nowrap px-4 py-3.5 text-right">
+                              <span className="inline-flex rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--color-text-secondary)]">
+                                {l.ipMasked || "internal"}
+                              </span>
                             </td>
                           </tr>
                         );
