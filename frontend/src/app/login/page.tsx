@@ -368,7 +368,7 @@ export default function LoginPage() {
       <section className="saas-card rounded-2xl p-4 sm:p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="text-xs font-bold text-[var(--color-text-primary)]">
-            {t("ডেমো প্রিভিউ • দ্রুত রোল সুইচ", "Local Demo • Quick Role Switch")}
+            {t("ডেমো অ্যাকাউন্ট (কাল্পনিক তথ্য) • দ্রুত রোল সুইচ", "Demo accounts (synthetic data) • Quick Role Switch")}
           </div>
           <span className="status-badge status-warning font-mono text-[10px]">
             DemoPass@2026

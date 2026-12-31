@@ -184,7 +184,7 @@ function FeaturesContent() {
                 onClick={() => setTool(id)}
                 className={`${
                   activeTool === id ? "btn-primary" : "btn-secondary"
-                } min-h-9 rounded-full px-3.5 py-1.5 text-xs`}
+                } min-h-11 rounded-full px-3.5 py-1.5 text-xs`}
               >
                 {label}
               </button>
