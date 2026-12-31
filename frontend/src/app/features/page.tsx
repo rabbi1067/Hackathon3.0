@@ -1,7 +1,6 @@
 "use client";
 
 import NextImage from "next/image";
-import Link from "next/link";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import QRCode from "qrcode";
@@ -949,10 +948,44 @@ function FeaturesContent() {
                   <Trash2 className="h-3.5 w-3.5" /> {t("মুছুন", "Clear")}
                 </button>
               </div>
-              <Link href="/examinee?tab=overview" className="btn-primary px-4 py-2 text-xs">
-                <span>{t("আবেদন ফর্মে যান", "Open Exam Request")}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    if (voiceText.trim()) {
+                      sessionStorage.setItem("ss-voice-draft", voiceText.trim());
+                    }
+                    if (parsedDraft) {
+                      sessionStorage.setItem("ss-voice-parsed", JSON.stringify(parsedDraft));
+                    }
+                  } catch { /* ignore storage errors */ }
+                  if (!user) {
+                    pushToast(
+                      t("আবেদন করতে আগে লগইন করুন — আপনার ড্রাফট সংরক্ষিত থাকবে।", "Sign in to continue — your draft is saved for this session."),
+                      "info"
+                    );
+                    router.push("/login");
+                  } else if (user.role === "EXAMINEE") {
+                    router.push("/examinee?tab=overview");
+                  } else if (user.role === "SCRIBE") {
+                    router.push("/scribe?tab=overview");
+                  } else {
+                    router.push("/authority?view=requests");
+                  }
+                }}
+                className="btn-primary px-4 py-2 text-xs"
+              >
+                <span>
+                  {!user
+                    ? t("লগইন করে আবেদন করুন", "Sign in to Request")
+                    : user.role === "EXAMINEE"
+                      ? t("আবেদন ফর্মে যান", "Open Exam Request")
+                      : user.role === "SCRIBE"
+                        ? t("ড্যাশবোর্ডে যান", "Open Scribe Portal")
+                        : t("সব আবেদন দেখুন", "View Requests")}
+                </span>
                 <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
+              </button>
             </div>
 
             {parsedDraft && (
