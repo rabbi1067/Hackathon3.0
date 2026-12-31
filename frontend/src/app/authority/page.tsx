@@ -401,6 +401,41 @@ function AuthorityContent() {
     }
   };
 
+  const changeUserRole = async (target: AdminUserDto, nextRole: AdminUserDto["role"]) => {
+    if (target.role === nextRole) return;
+    if (target.id === user?.id) {
+      pushToast(isBn ? "নিজের অ্যাডমিন রোল পরিবর্তন করা যাবে না।" : "You cannot change your own role.", "warning");
+      return;
+    }
+    try {
+      await apiRequest(`/api/v1/admin/users/${target.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ role: nextRole }),
+      });
+      setUsers((prev) => prev.map((item) => (item.id === target.id ? { ...item, role: nextRole } : item)));
+      pushToast(
+        isBn
+          ? `রোল আপডেট হয়েছে: ${target.email} → ${nextRole}`
+          : `Role updated: ${target.email} → ${nextRole}`,
+        "success",
+      );
+      await load();
+    } catch (e) {
+      const apiErr = e instanceof ApiClientError ? e : null;
+      if (user?.demoAccount && apiErr && (apiErr.code === "DEMO_ACCOUNT_PROTECTED" || apiErr.status === 403)) {
+        setUsers((prev) => prev.map((item) => (item.id === target.id ? { ...item, role: nextRole } : item)));
+        pushToast(
+          isBn
+            ? `ডেমো প্রিভিউ: ${target.email} → ${nextRole} (রিফ্রেশে রিসেট হবে)।`
+            : `Demo preview: ${target.email} → ${nextRole} (resets on refresh).`,
+          "info",
+        );
+        return;
+      }
+      pushToast(apiErr ? apiErr.message : "Role update failed", "error");
+    }
+  };
+
   const saveUser = async () => {
     if (!editingUser) return;
     try {
@@ -1158,7 +1193,20 @@ function AuthorityContent() {
                         <td className="px-4 py-3 text-xs text-[var(--color-text-secondary)]">
                           {u.email}
                         </td>
-                        <td className="px-4 py-3"><span className="status-badge status-success">{u.role}</span></td>
+                        <td className="px-4 py-3">
+                          <select
+                            aria-label={`Role for ${u.email}`}
+                            value={u.role}
+                            disabled={u.id === user.id || (u.demoAccount && !user.demoAccount)}
+                            onChange={(e) => void changeUserRole(u, e.target.value as AdminUserDto["role"])}
+                            className="rounded-lg border border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text-primary)] outline-none transition focus:border-[var(--color-brand-primary)] disabled:opacity-55"
+                          >
+                            <option value="EXAMINEE">EXAMINEE</option>
+                            <option value="SCRIBE">SCRIBE</option>
+                            <option value="AUTHORITY">AUTHORITY</option>
+                            <option value="ADMIN">ADMIN</option>
+                          </select>
+                        </td>
                         <td className="px-4 py-3">
                           <span className={`status-badge ${u.blocked ? "status-danger" : u.verified ? "status-success" : "status-warning"}`}>
                             {u.blocked ? "Blocked" : u.verified ? "Active" : "Pending"}
