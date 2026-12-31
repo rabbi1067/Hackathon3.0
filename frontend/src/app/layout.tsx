@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Noto_Sans_Bengali } from "next/font/google";
 import "./globals.css";
 import { AppProvider } from "@/shared/components/AppContext";
@@ -32,6 +32,13 @@ export const metadata: Metadata = {
       "Policy-aware accessible examination support and scribe coordination. Domain B — UN SDG 10.2.",
     type: "website",
   },
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#0e5c45" },
+    { media: "(prefers-color-scheme: dark)", color: "#0c1a17" },
+  ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
