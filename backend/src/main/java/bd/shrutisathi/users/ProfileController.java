@@ -146,6 +146,7 @@ public class ProfileController {
         } catch (IllegalArgumentException malformed) {
             return false;
         }
+    }
 
         private static boolean validAvatarUrl(String value) {
             if (value.startsWith("data:")) return value.length() <= MAX_AVATAR_DATA_URL_LENGTH && validImage(value);
