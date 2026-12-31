@@ -53,7 +53,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="bn" data-theme="light" className={`${notoBengali.variable} ${inter.variable}`}>
       <body className="min-h-screen antialiased">
         <a href="#main-content" className="skip-link">
-          Skip to main content / মূল কনটেন্টে যান
+          Skip to main content
         </a>
         <AppProvider>
           <ToastProvider>

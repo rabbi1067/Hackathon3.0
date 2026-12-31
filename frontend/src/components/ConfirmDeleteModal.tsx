@@ -77,7 +77,7 @@ export function ConfirmDeleteModal({
         <p className="rounded-xl border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] p-3 text-xs text-[var(--color-danger)]">
           {isBn
             ? "নিশ্চিত করতে নিচের ঘরে ডিলিট অথবা DELETE লিখুন। এটি সব জায়গা থেকে মুছে যাবে।"
-            : "To confirm, type DELETE (or ডিলিট) below. This removes the item everywhere."}
+            : "To confirm, type DELETE below. This removes the item everywhere."}
         </p>
 
         <label className="block text-xs font-semibold">
