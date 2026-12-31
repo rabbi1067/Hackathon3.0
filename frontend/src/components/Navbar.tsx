@@ -70,8 +70,25 @@ export function Navbar() {
       setMessage(bn?"পড়ার মতো লেখা পাওয়া যায়নি":"Nothing to read on this page");
       return;
     }
-    const heading=mainEl?.querySelector("h1, h2")?.textContent?.trim();
-    const prefix=heading?(bn?`বর্তমান পাতা: ${heading}. `:`Now reading: ${heading}. `):"";
+    const routeTitles:Record<string,{bn:string;en:string}>={
+      "/":{bn:"হোম",en:"Home"},
+      "/login":{bn:"সাইন ইন",en:"Sign in"},
+      "/features":{bn:"টুলস",en:"Tools"},
+      "/docs":{bn:"ডকুমেন্টেশন",en:"Documentation"},
+      "/roadmap":{bn:"রোডম্যাপ",en:"Roadmap"},
+      "/examinee":{bn:"পরীক্ষার্থী ড্যাশবোর্ড",en:"Examinee Dashboard"},
+      "/scribe":{bn:"শ্রুতিলেখক পোর্টাল",en:"Scribe Portal"},
+      "/authority":{bn:"কর্তৃপক্ষ ড্যাশবোর্ড",en:"Authority Dashboard"},
+      "/profile":{bn:"প্রোফাইল",en:"Profile"},
+      "/settings":{bn:"সেটিংস",en:"Settings"},
+      "/support":{bn:"সহায়তা ও রিপোর্ট",en:"Support & Reports"},
+    };
+    const pathKey=window.location.pathname;
+    const h1Text=mainEl?.querySelector("h1")?.textContent?.trim();
+    const h2Text=mainEl?.querySelector("h2")?.textContent?.trim();
+    const pageTitle=routeTitles[pathKey]?(bn?routeTitles[pathKey].bn:routeTitles[pathKey].en):(h1Text||h2Text||"");
+    const subHeading=h1Text&&h1Text!==pageTitle?`${h1Text}. `:"";
+    const prefix=pageTitle?(bn?`${pageTitle}। ${subHeading}`:`${pageTitle}. ${subHeading}`):"";
     const reading=new SpeechSynthesisUtterance(prefix+rawText);
     const targetLang=bn?"bn-BD":"en-US";
     reading.lang=targetLang;
@@ -93,8 +110,8 @@ export function Navbar() {
         setMessage("");
       }
     };
-    lastReadPath.current=window.location.pathname;
-    setMessage(heading?(bn?`পড়ছি: ${heading.slice(0,32)}`:`Reading: ${heading.slice(0,32)}`):(bn?"পড়ছি...":"Reading..."));
+    lastReadPath.current=pathKey;
+    setMessage(pageTitle?(bn?`পড়ছি: ${pageTitle.slice(0,32)}`:`Reading: ${pageTitle.slice(0,32)}`):(bn?"পড়ছি...":"Reading..."));
     speech.speak(reading);
   },[bn]);
 
