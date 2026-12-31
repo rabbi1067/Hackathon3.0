@@ -41,6 +41,8 @@ export default function HomePage() {
   const { lang, user } = useApp();
   const t = (bn: string, en: string) => (lang === "bn" ? bn : en);
   const [result, setResult] = useState<Result | null>(null);
+  const [checked, setChecked] = useState<{ level: string; grade: number; duration: number } | null>(null);
+  const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const [stats, setStats] = useState<OverviewStats | null>(null);
@@ -328,6 +330,12 @@ export default function HomePage() {
           onSubmit={async (e) => {
             e.preventDefault();
             const data = new FormData(e.currentTarget);
+            setChecked({
+              level: String(data.get("level") ?? ""),
+              grade: Number(data.get("grade")),
+              duration: Number(data.get("duration")),
+            });
+            setCopied(false);
             setBusy(true);
             setError(false);
             try {
@@ -414,6 +422,48 @@ export default function HomePage() {
                     ? t("যাচাই সাপেক্ষ", "Pending review")
                     : `+${result.extraTimeMinutes} ${t("মিনিট", "min")}`}
                 </span>
+                <button
+                  type="button"
+                  className="btn-secondary px-3 py-1.5 text-xs"
+                  onClick={async () => {
+                    const pending = result.extraTimeStatus === "PENDING_AUTHORITY_REVIEW";
+                    const total =
+                      checked && !pending ? checked.duration + result.extraTimeMinutes : null;
+                    const summary = [
+                      "ShrutiSathi eligibility summary / শ্রুতিসাথী যোগ্যতা সারাংশ",
+                      checked
+                        ? `Exam level / পরীক্ষার স্তর: ${checked.level} · Scribe grade / শ্রুতিলেখকের শ্রেণি: ${checked.grade} · Duration / সময়: ${checked.duration} min`
+                        : "",
+                      `Outcome / ফলাফল: ${result.outcome}${result.extraTimeStatus ? ` (${result.extraTimeStatus.replaceAll("_", " ")})` : ""}`,
+                      result.explanationEn,
+                      result.explanationBn,
+                      pending
+                        ? "Extra time / অতিরিক্ত সময়: pending authority review / কর্তৃপক্ষের যাচাই সাপেক্ষ"
+                        : `Extra time / অতিরিক্ত সময়: +${result.extraTimeMinutes} min${total !== null ? ` · Total / মোট: ${total} min` : ""}`,
+                      "Demo policy check — final decision by exam authority / ডেমো নীতি যাচাই — চূড়ান্ত সিদ্ধান্ত পরীক্ষা কর্তৃপক্ষের",
+                    ]
+                      .filter(Boolean)
+                      .join("\n");
+                    try {
+                      await navigator.clipboard.writeText(summary);
+                    } catch {
+                      const ta = document.createElement("textarea");
+                      ta.value = summary;
+                      document.body.appendChild(ta);
+                      ta.select();
+                      try {
+                        document.execCommand("copy");
+                      } catch {
+                        /* clipboard unavailable */
+                      }
+                      ta.remove();
+                    }
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 2000);
+                  }}
+                >
+                  {copied ? "Copied ✓" : t("সারাংশ কপি করুন", "Copy summary")}
+                </button>
               </div>
             )}
           </div>
