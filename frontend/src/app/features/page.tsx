@@ -43,10 +43,12 @@ function Section({ id, icon: Icon, title, children }: { id: string; icon: typeof
 export default function FeaturesPage() {
   const { lang, user } = useApp();
   const t = (bn: string, en: string) => (lang === "bn" ? bn : en);
+  const [activeHash, setActiveHash] = useState("");
 
   useEffect(() => {
     const scrollToHash = () => {
       const id = window.location.hash.replace(/^#/, "");
+      setActiveHash(id);
       if (!id) return;
       const el = document.getElementById(id);
       if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -194,9 +196,17 @@ export default function FeaturesPage() {
         </p>
         <nav aria-label={t("সুবিধার তালিকা", "Feature list")} className="flex flex-wrap gap-2 pt-1">
           {nav.map(([id, label]) => (
-            <a key={id} href={`#${id}`} className="btn-secondary min-h-12 px-4 py-2 text-xs">{label}</a>
+            <a
+              key={id}
+              href={`#${id}`}
+              onClick={() => setActiveHash(id)}
+              aria-current={activeHash === id ? "true" : undefined}
+              className={`${activeHash === id ? "btn-primary" : "btn-secondary"} min-h-10 px-3.5 py-1.5 text-xs`}
+            >
+              {label}
+            </a>
           ))}
-          <button type="button" onClick={() => setPalette(true)} className="btn-secondary min-h-12 px-4 py-2 text-xs">
+          <button type="button" onClick={() => setPalette(true)} className="btn-secondary min-h-10 px-3.5 py-1.5 text-xs">
             Ctrl+K
           </button>
         </nav>

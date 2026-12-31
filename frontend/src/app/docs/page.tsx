@@ -30,6 +30,8 @@ const ENDPOINTS = [
   ["POST", "/api/v1/matches/{id}/withdraw", "Atomic withdrawal & backup promotion"],
   ["POST", "/api/v1/admin/guardian-consents/{matchId}/simulated-sms-link", "Admin-only simulated guardian SMS (demo); examinees/scribes get status only, never the link"],
   ["GET", "/api/v1/admin/sos-volunteer-interests", "Admin SOS volunteer interests (synthetic demo)"],
+  ["GET", "/api/v1/public/stories", "Published illustrative success stories for homepage (3 + See more)"],
+  ["GET/POST/PATCH/DELETE", "/api/v1/admin/stories", "Admin-only CRUD & publish/hide controls for homepage success stories"],
   ["POST", "/api/v1/examination-requests/{id}/practice", "Confirm practice meeting (examinee, primary accepted + consent cleared)"],
   ["GET", "/api/v1/examination-requests/{id}/readiness", "Readiness tasks (also embedded in request detail used by UI)"],
   ["GET/POST", "/api/v1/reports", "Feedback & safety reports (submit in UI; admin resolves)"],
@@ -64,7 +66,7 @@ export default function DocsPage() {
   };
 
   return (
-    <DashboardShell title={isBn ? "ডকুমেন্টেশন" : "Documentation"} subtitle="Domain B · UN SDG 10 · Target 10.2">
+    <DashboardShell title={isBn ? "ডকুমেন্টেশন" : "Documentation"} subtitle="UN SDG 10 · Target 10.2 · Domain A in official booklet PDF">
       <div className="space-y-5">
         {/* Clean Tabs */}
         <div role="tablist" className="flex flex-wrap gap-1.5 border-b border-[var(--color-border)] pb-3">
@@ -262,7 +264,7 @@ export default function DocsPage() {
             <p><strong>Libraries &amp; assets:</strong> frontend Next.js 15, React 19, TypeScript, Tailwind CSS v4, Lucide React and qrcode; backend Java 21, Spring Boot 3.4.5 (Web, Security, Data JPA, Validation, Actuator), Flyway, PostgreSQL/H2 and springdoc OpenAPI 2.8.6. Fonts are Inter and Noto Sans Bengali from Google Fonts via next/font. The only bundled image is <code>/brand/exam.webp</code>; icons are Lucide. Full lists: <code>docs/AI_DISCLOSURE.md</code> and <code>docs/ASSET_SOURCES.md</code> in the repository.</p>
             <h2 className="text-sm font-bold text-[var(--color-text-primary)]">Feature status — what is real, simulated, or prototype</h2>
             <ul className="list-disc space-y-1.5 pl-4">
-              <li><strong>Working in UI + API:</strong> role dashboards (examinee / scribe / authority / admin), exam request create with real date-time, language and accommodations, scribe nomination, accept/withdraw with backup promotion, authority approve/reject, readiness checklist with practice confirmation, guardian consent status (admin-only simulated SMS, labelled demo), zero-PII SOS link, printable Bangla draft, profile/settings, support reports, scribe availability, admin scribe roster (verify/pause), audit activity log.</li>
+              <li><strong>Working in UI + API:</strong> role dashboards (examinee / scribe / authority / admin), exam request create with real date-time, language and accommodations, scribe nomination, accept/withdraw with backup promotion, authority approve/reject, readiness checklist with practice confirmation, guardian consent status (admin-only simulated SMS, labelled demo), zero-PII SOS link, printable Bangla draft, profile/settings, support reports, scribe availability, admin scribe roster (verify/pause), DB-backed admin-managed homepage success stories (`See more`), audit activity log.</li>
               <li><strong>Simulated (labelled in UI):</strong> guardian SMS/consent notices (admin-only, labelled &quot;Simulated guardian SMS (demo)&quot; — examinees and scribes never see the consent link) and centre notification are simulated messages — no real SMS or email is sent. SOS volunteer interest returns a simulated notice. All accounts and exam data are synthetic demo data.</li>
               <li><strong>Prototype / demo only (labelled):</strong> the /features page (compatibility, counterfactual, panic shield, QR pass, certificate, voice intake, coordination chat, pacing, accommodation bundle, policy simulator, supply–demand analytics, notice reader, centre profiles) runs on synthetic in-browser data unless a section says otherwise. Chat does not message a real person; the notice reader never uploads or stores the image and does no OCR.</li>
               <li><strong>API-only:</strong> readiness list endpoint (the UI reads the same tasks embedded in request detail); health probe.</li>

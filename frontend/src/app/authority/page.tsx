@@ -80,9 +80,11 @@ interface AdminUserDto {
   createdAt: string;
 }
 
-function logDeepLink(l: AuditEntry): { href: string; label: string } {
+function logDeepLink(l: AuditEntry, isAdmin: boolean): { href: string; label: string } {
+  if (!isAdmin) return { href: "/authority?view=review", label: "Review" };
   if (l.resourceType === "User") return { href: "/authority?view=users", label: "Users" };
   if (l.resourceType === "ExaminationRequest") return { href: "/authority?view=requests", label: "Requests" };
+  if (l.resourceType === "SuccessStory") return { href: "/authority?view=stories", label: "Stories" };
   return { href: "/authority?view=review", label: "Review" };
 }
 
@@ -680,7 +682,7 @@ function AuthorityContent() {
                   </div>
                   <ul className="mt-3 space-y-2">
                     {logs.slice(0, 5).map((l) => {
-                      const target = logDeepLink(l);
+                      const target = logDeepLink(l, isAdmin);
                       return (
                         <li
                           key={l.id}
@@ -1309,9 +1311,9 @@ function AuthorityContent() {
               </div>
 
               {/* Filter Toolbar */}
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-1 flex-wrap items-center gap-2.5">
-                  <div className="relative w-full min-w-[220px] max-w-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2.5 md:flex-nowrap">
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5 sm:flex-nowrap">
+                  <div className="relative min-w-0 flex-1 max-w-sm">
                     <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[var(--color-text-muted)]" />
                     <input
                       value={logQuery}
@@ -1324,7 +1326,7 @@ function AuthorityContent() {
                     value={logActor}
                     onChange={(e) => setLogActor(e.target.value)}
                     aria-label="Filter by user"
-                    className="input-field w-auto min-w-[180px] text-xs"
+                    className="input-field w-full shrink-0 text-xs sm:w-48"
                   >
                     <option value="ALL">All users</option>
                     {logActors.map((email) => (
@@ -1332,7 +1334,7 @@ function AuthorityContent() {
                     ))}
                   </select>
                 </div>
-                <button type="button" onClick={exportLogsCsv} className="btn-secondary px-3.5 py-2 text-xs">
+                <button type="button" onClick={exportLogsCsv} className="btn-secondary shrink-0 px-3.5 py-2 text-xs">
                   <Download className="h-3.5 w-3.5" /> Export CSV
                 </button>
               </div>
@@ -1412,7 +1414,7 @@ function AuthorityContent() {
                       </tr>
                     ) : (
                       filteredLogs.map((l) => {
-                        const target = logDeepLink(l);
+                        const target = logDeepLink(l, isAdmin);
                         const role = actorRoleMap.get(l.actorEmail);
                         const dt = new Date(l.createdAt);
                         return (

@@ -3,8 +3,7 @@
 **Policy-Aware Accessible Examination Support & Scribe Coordination Platform**
 
 - **Competition:** SEU CS SPARK 2026 Preliminary Round
-- **Domain:** **Domain B — UN SDG 10: Reduced Inequalities**
-- **UN Target:** **Target 10.2**
+- **UN Goal & Target:** **UN SDG 10: Reduced Inequalities — Target 10.2** *(listed as **Domain A** in the official Preliminary Round Problem Booklet PDF; confirm your declared portal domain before the submission freeze)*
 - **Repository:** https://github.com/rabbi1067/Hackathon3.0
 
 Students who cannot write independently need a confirmed scribe, a backup and a clear way to see which approvals are still missing. ShrutiSathi brings these steps into one Bengali and English workflow.
@@ -90,6 +89,43 @@ For manual evaluation, sign in as the examinee, create a future SSC exam, nomina
 - Backend versions are in backend/pom.xml and the Spring Boot dependency management it imports. Spring Web, Security, Validation, Data JPA, Actuator, Flyway, PostgreSQL, H2, springdoc and Spring test libraries support the service. Docker Compose and GitHub Actions provide environment and build configuration. The smoke script uses only Python's standard library.
 - Team work vs tool contribution: problem definition, policy interpretation, product decisions, review, testing and submission are the registered team's responsibility. Tools assisted as follows — Antigravity/Gemini: scaffolding, documentation drafts and initial artwork; OpenAI Codex: implementation, tests and documentation; OpenAI ImageGen: created frontend/public/brand/exam.webp for this project; Muse (Meta): implementation, testing and documentation; Claude: code review and a frontend/docs honesty-hardening pass. No external student dataset is used, and no AI model decides eligibility or approval. Full disclosure: docs/AI_DISCLOSURE.md; asset provenance: docs/ASSET_SOURCES.md.
 - The project-specific exam workflow combines eligibility rules, ranking, consent, backup handling, readiness, review and reporting. The app uses deterministic rules and human approval. No AI model decides eligibility. Synthetic counts are not real-world impact measurements.
+
+## Role-by-Role Sidebar & Feature Guide
+
+Every signed-in role opens inside a **pinned-viewport `DashboardShell`** (sidebar & header stay fixed; only the main workspace scrolls). Core **Menu** items talk to real Spring Boot APIs and Flyway-migrated database tables. Unique **Tools** items open inside the same pinned shell on `/features#<tool>` and are clearly labelled as interactive synthetic previews (never used by the backend to decide eligibility or approvals).
+
+| Role | Section | Item | Route | What It Does | Backing |
+|---|---|---|---|---|---|
+| **EXAMINEE** | Menu | Overview | `/examinee?tab=overview` | Active exam summary, extra-time math, assigned Primary/Backup scribes, SOS link & Bangla print draft | Live API/DB |
+| **EXAMINEE** | Menu | Analytics | `/examinee?tab=analytics` | Readiness donut ring, base vs extra time chart, candidate pool breakdown | Live API/DB |
+| **EXAMINEE** | Menu | Find scribes | `/examinee?tab=scribes` | Search/filter eligible vs policy-rejected scribes (e.g., Class 9 blocked for SSC) & nominate Primary/Backup | Live API/DB |
+| **EXAMINEE** | Menu | Readiness & practice | `/examinee?tab=checklist` | 7-day preparation tracker, late-request warning, evidence checklist & practice confirmation | Live API/DB |
+| **EXAMINEE** | Tools | Voice request | `/features#voice` | Dictate a draft request via browser Web Speech API; examinee reviews & confirms manually | Interactive Preview |
+| **EXAMINEE** | Tools | Why no match? | `/features#counterfactual` | Counterfactual radius explorer explaining what constraint change unlocks more matches | Interactive Preview |
+| **EXAMINEE** | Tools | Accommodations | `/features#bundle` | Pick bundled exam accommodations (extra time, large print, quiet room, scribe) | Interactive Preview |
+| **EXAMINEE** | Tools | Exam-day shield | `/features#panic` | T-2h check-in & backup promotion simulation | Interactive Preview |
+| **EXAMINEE** | Tools | QR exam pass | `/features#qr` | Zero-PII QR preview (live signed Ed25519 QR pass is issued server-side via `/api/v1/features/qr-pass`) | Preview + Signed API |
+| **SCRIBE** | Menu | Overview | `/scribe?tab=overview` | Single 4-card KPI strip, verified profile summary & recent invitations with Accept/Withdraw | Live API/DB |
+| **SCRIBE** | Menu | Analytics | `/scribe?tab=analytics` | Reliability score donut & invitation status breakdown chart | Live API/DB |
+| **SCRIBE** | Menu | Invitations | `/scribe?tab=invitations` | Searchable/filterable assignment history (`ALL`, `NOMINATED`, `ACCEPTED`, `WITHDRAWN`) | Live API/DB |
+| **SCRIBE** | Menu | Availability | `/support` | Set or clear one continuous availability window for matching | Live API/DB |
+| **SCRIBE** | Tools | Dictation pace | `/features#pacing` | Guided speech-rate practice so scribes and examinees align dictation speed | Interactive Preview |
+| **SCRIBE** | Tools | ECA certificate | `/features#certificate` | Preview of a structured volunteer community-service certificate | Interactive Preview |
+| **SCRIBE** | Tools | AAC messages | `/features#chat` | One-tap preset coordination chips with phone-number PII warning | Interactive Preview |
+| **AUTHORITY** | Menu | Overview | `/authority?view=overview` | Pending review alert, live KPIs, 7-day activity trend chart, quick actions & recent feed | Live API/DB |
+| **AUTHORITY** | Menu | Reviews | `/authority?view=review` | Split-pane review queue with **Blind Review toggle** (hides personal names) & mandatory reason approval/rejection | Live API/DB |
+| **AUTHORITY** | Menu | Analytics | `/authority?view=analytics` | Approval rate, verified accounts, audit distribution & exportable reports | Live API/DB |
+| **AUTHORITY** | Menu | Audit ledger | `/authority?view=activity` | Scoped immutable log showing only the authority's own actions | Live API/DB |
+| **AUTHORITY** | Tools | Policy simulator | `/features#policy` | Explore versioned policy thresholds and rule diffs interactively | Interactive Preview |
+| **AUTHORITY** | Tools | Centre access | `/features#centres` | Filter sample centres by ramp, lift, quiet room & large-print availability | Interactive Preview |
+| **ADMIN** | Menu | Overview / Reviews | `/authority?view=overview` / `?view=review` | Operations KPIs, approval queue & admin-only **Simulated guardian SMS (demo)** link issuance | Live API/DB |
+| **ADMIN** | Menu | Users | `/authority?view=users` | Search/filter user directory, edit (incl. email on non-seeded accounts), block/unblock, delete | Live API/DB |
+| **ADMIN** | Menu | Requests | `/authority?view=requests` | Inspect/update examination requests across the platform (history-protected deletion returns `409`) | Live API/DB |
+| **ADMIN** | Menu | Reports & analytics | `/authority?view=analytics` | Platform-wide metrics, charts & formula-safe CSV export | Live API/DB |
+| **ADMIN** | Menu | Activity log | `/authority?view=activity` | Full system audit trail with IP, filters, tags & deep links to Users/Requests/Stories/Review | Live API/DB |
+| **ADMIN** | Menu | SOS interests | `/authority?view=sos` | Review persisted synthetic volunteer interest records submitted via zero-PII SOS links | Live API/DB |
+| **ADMIN** | Menu | Stories | `/authority?view=stories` | Create, edit, publish/hide & delete homepage **Success Stories** (public page shows 3 + `See more`) | Live API/DB (`V7`) |
+| **ADMIN** | Tools | Policy simulator / Notice reader / Centre access | `/features#policy` / `#notice` / `#centres` | Interactive policy rule diffs, local-only notice speech reader (no upload/OCR), centre accessibility filters | Interactive Preview |
 
 ## Feature highlights
 
