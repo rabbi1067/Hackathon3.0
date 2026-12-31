@@ -26,26 +26,32 @@ import java.util.Map;
 public class AuthController {
 
     private final UserRepository userRepository;
+    private final boolean demoMode;
     private final PasswordEncoder passwordEncoder;
     private final AuditService auditService;
     private final bd.shrutisathi.common.security.ClientIpResolver clientIpResolver;
 
     public AuthController(UserRepository userRepository, PasswordEncoder passwordEncoder, AuditService auditService,
-                          bd.shrutisathi.common.security.ClientIpResolver clientIpResolver) {
+                          bd.shrutisathi.common.security.ClientIpResolver clientIpResolver,
+                          @org.springframework.beans.factory.annotation.Value("${app.demo-mode:false}") boolean demoMode) {
+        this.demoMode = demoMode;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.auditService = auditService;
         this.clientIpResolver = clientIpResolver;
     }
 
-    public record LoginRequest(@Email @NotBlank String email, @NotBlank String password) {}
+    public record LoginRequest(@Email @NotBlank @jakarta.validation.constraints.Size(max=160) String email,
+                               @NotBlank @jakarta.validation.constraints.Size(max=72) String password) {}
 
     @PostMapping("/login")
     public Map<String, Object> login(@Valid @RequestBody LoginRequest body, HttpServletRequest request) {
         User user = userRepository.findByEmailIgnoreCase(body.email().trim())
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", "Invalid email or password."));
 
-        if (!passwordEncoder.matches(body.password(), user.getPasswordHash())) {
+        if ((!demoMode && user.isDemoAccount())
+                || body.password().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72
+                || !passwordEncoder.matches(body.password(), user.getPasswordHash())) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", "Invalid email or password.");
         }
         if (user.isBlocked()) {
