@@ -28,6 +28,11 @@ export const metadata: Metadata = {
   title: "ShrutiSathi (শ্রুতিসাথী) — Accessible Exam & Scribe Coordination",
   description:
     "Policy-aware accessible examination support and scribe coordination platform for Bangladesh. Domain B — UN SDG 10, Target 10.2.",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    shortcut: ["/icon.svg"],
+    apple: [{ url: "/apple-icon.svg", type: "image/svg+xml" }],
+  },
   openGraph: {
     title: "ShrutiSathi (শ্রুতিসাথী)",
     description:
