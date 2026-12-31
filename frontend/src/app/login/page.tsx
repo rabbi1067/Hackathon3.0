@@ -106,12 +106,54 @@ export default function LoginPage() {
     }
 
     const handle = email.trim().toLowerCase();
+    const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(handle);
+    if (!emailOk) {
+      const msg = t("সঠিক ইমেইল ঠিকানা লিখুন (যেমন: name@example.com)।", "Please enter a valid email address (e.g. name@example.com).");
+      setError(msg);
+      pushToast(msg, "warning");
+      return;
+    }
+    if (handle.length > 160) {
+      const msg = t("ইমেইল সর্বোচ্চ ১৬০ অক্ষরের মধ্যে হতে হবে।", "Email must be 160 characters or fewer.");
+      setError(msg);
+      pushToast(msg, "warning");
+      return;
+    }
     if (mode === "login") {
-      return performLogin(handle.includes("@") ? handle : `${handle}@shrutisathi.demo`, password);
+      if (!password) {
+        const msg = t("পাসওয়ার্ড লিখুন।", "Please enter your password.");
+        setError(msg);
+        pushToast(msg, "warning");
+        return;
+      }
+      return performLogin(handle, password);
+    }
+
+    const fields = Object.fromEntries(new FormData(e.currentTarget));
+    const fullName = String(fields.name ?? "").trim();
+    if (fullName.length < 2 || fullName.length > 80) {
+      const msg = t("পূর্ণ নাম ২ থেকে ৮০ অক্ষরের মধ্যে লিখুন।", "Full name must be between 2 and 80 characters.");
+      setError(msg);
+      pushToast(msg, "warning");
+      return;
+    }
+    if (password.length < 8 || password.length > 72) {
+      const msg = t("পাসওয়ার্ড ৮ থেকে ৭২ অক্ষরের মধ্যে হতে হবে।", "Password must be between 8 and 72 characters.");
+      setError(msg);
+      pushToast(msg, "warning");
+      return;
+    }
+    if (scribe) {
+      const g = Number(fields.grade);
+      if (!Number.isInteger(g) || g < 1 || g > 16) {
+        const msg = t("শ্রেণি ১ থেকে ১৬-এর মধ্যে লিখুন।", "Grade must be between 1 and 16.");
+        setError(msg);
+        pushToast(msg, "warning");
+        return;
+      }
     }
 
     setLoading(true);
-    const fields = Object.fromEntries(new FormData(e.currentTarget));
     try {
       const created = await apiRequest<{ email: string }>("/api/v1/auth/register", {
         method: "POST",

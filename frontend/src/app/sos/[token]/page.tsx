@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { CheckCircle2, Lock, ShieldAlert } from "lucide-react";
 import { apiRequest, ApiClientError } from "@/shared/lib/api";
 import { useApp } from "@/shared/components/AppContext";
+import { useToast } from "@/components/ToastProvider";
 
 interface SosSummary {
   active: boolean;
@@ -19,6 +20,7 @@ interface SosSummary {
 
 export default function PublicSosPage() {
   const { lang } = useApp();
+  const { pushToast } = useToast();
   const isBn = lang === "bn";
   const t = (bn: string, en: string) => (isBn ? bn : en);
   const params = useParams<{ token: string }>();
@@ -37,6 +39,26 @@ export default function PublicSosPage() {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+    const name = form.fullName.trim();
+    const inst = form.institution.trim();
+    if (name.length < 2 || name.length > 100) {
+      const msg = t("নাম ২ থেকে ১০০ অক্ষরের মধ্যে লিখুন।", "Name must be between 2 and 100 characters.");
+      setError(msg);
+      pushToast(msg, "warning");
+      return;
+    }
+    if (!Number.isInteger(form.gradeLevel) || form.gradeLevel < 1 || form.gradeLevel > 16) {
+      const msg = t("শ্রেণি ১ থেকে ১৬-এর মধ্যে হতে হবে।", "Grade must be between 1 and 16.");
+      setError(msg);
+      pushToast(msg, "warning");
+      return;
+    }
+    if (inst.length < 2 || inst.length > 160) {
+      const msg = t("প্রতিষ্ঠানের নাম ২ থেকে ১৬০ অক্ষরের মধ্যে লিখুন।", "Institution must be between 2 and 160 characters.");
+      setError(msg);
+      pushToast(msg, "warning");
+      return;
+    }
     try {
       const res = await apiRequest<{
         message?: string;
@@ -46,7 +68,7 @@ export default function PublicSosPage() {
         syntheticDemo?: boolean;
       }>(`/api/v1/sos/${params.token}/interest`, {
         method: "POST",
-        body: JSON.stringify(form),
+        body: JSON.stringify({ fullName: name, gradeLevel: form.gradeLevel, institution: inst }),
       });
       const parts = [
         res.message ?? t("আগ্রহ জমা হয়েছে।", "Interest submitted."),
@@ -55,8 +77,11 @@ export default function PublicSosPage() {
         res.simulatedNotice ?? "",
       ].filter(Boolean);
       setSubmitted(parts.join(" — "));
+      pushToast(t("আগ্রহ সফলভাবে জমা হয়েছে!", "Volunteer interest submitted!"), "success");
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : t("জমা দেওয়া যায়নি", "Submission failed"));
+      const msg = err instanceof ApiClientError ? err.message : t("জমা দেওয়া যায়নি", "Submission failed");
+      setError(msg);
+      pushToast(msg, "error");
     }
   };
 
