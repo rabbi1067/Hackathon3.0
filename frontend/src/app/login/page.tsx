@@ -329,7 +329,7 @@ export default function LoginPage() {
             )}
             {mode === "signup" && (
               <>
-                {mode !== "otp" && <label className="text-xs font-semibold text-[var(--color-text-secondary)]">
+                <label className="text-xs font-semibold text-[var(--color-text-secondary)]">
                   {t("আমি একজন", "Role")}
                   <select className="input-field mt-1.5" value={scribe ? "SCRIBE" : "EXAMINEE"} onChange={(e) => choose(e.target.value === "SCRIBE")}>
                     <option value="EXAMINEE">{t("পরীক্ষার্থী", "Student / Examinee")}</option>
@@ -377,7 +377,7 @@ export default function LoginPage() {
                 className="input-field mt-1.5"
                 onChange={(e) => setEmail(e.target.value)}
               />
-            </label>}
+            </label>
 
             {mode !== "forgot" && mode !== "otp" && (
               <div>
