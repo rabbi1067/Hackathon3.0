@@ -16,6 +16,7 @@ import {
   Mic,
   MicOff,
   Printer,
+  Square,
   Trash2,
   Volume2,
 } from "lucide-react";
@@ -108,8 +109,9 @@ function FeaturesContent() {
     a.click();
   };
 
-  /* Voice intake draft — supports standard SpeechRecognition + webkitSpeechRecognition */
+  /* Voice intake draft — supports standard SpeechRecognition + webkitSpeechRecognition + live interim preview */
   const [voiceText, setVoiceText] = useState("");
+  const [interimText, setInterimText] = useState("");
   const [voiceLang, setVoiceLang] = useState<"bn-BD" | "en-US">(isBn ? "bn-BD" : "en-US");
   const [listening, setListening] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState("");
@@ -169,13 +171,19 @@ function FeaturesContent() {
       rec.interimResults = true;
       rec.onresult = (e) => {
         let finalChunk = "";
+        let liveChunk = "";
         for (let i = e.resultIndex; i < e.results.length; i++) {
+          const piece = e.results[i][0].transcript;
           if (e.results[i].isFinal) {
-            finalChunk += e.results[i][0].transcript + " ";
+            finalChunk += piece + " ";
+          } else {
+            liveChunk += piece + " ";
           }
         }
+        setInterimText(liveChunk.trim());
         if (finalChunk.trim()) {
           setVoiceText((prev) => (prev ? `${prev.trim()} ${finalChunk.trim()}` : finalChunk.trim()));
+          setInterimText("");
         }
       };
       rec.onerror = (e) => {
@@ -189,6 +197,7 @@ function FeaturesContent() {
       };
       rec.onend = () => {
         setListening(false);
+        setInterimText("");
       };
       recRef.current = rec;
       rec.start();
@@ -210,21 +219,110 @@ function FeaturesContent() {
     ? ["SSC পরীক্ষা", "সাধারণ গণিত", "১৮০ মিনিট", "বড় হরফের প্রশ্ন", "নিরিবিলি কক্ষ", "র‍্যাম্প সুবিধা"]
     : ["SSC Exam", "General Math", "180 min", "Large print", "Quiet room", "Wheelchair ramp"];
 
-  /* Dictation pacing trainer */
+  /* Certificate Studio state (preview only; never claims official board certification) */
+  const defaultRecipient =
+    user?.role === "SCRIBE"
+      ? user.fullName.replace(/\s*\([^)]*\)/g, "").replace(/\s*—.*/, "").trim()
+      : t("স্বেচ্ছাসেবক শ্রুতিলিপিকার", "Volunteer Scribe Recipient");
+  const [certName, setCertName] = useState(defaultRecipient);
+  const [certPeriod, setCertPeriod] = useState("SSC / HSC Support · 2026");
+  const [certSessions, setCertSessions] = useState("3 Exams · 12 Hours");
+
+  /* Dictation pacing trainer — full bilingual studio with Play/Stop & WPM estimate */
   const [rate, setRate] = useState(1);
-  const speakPace = () => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(
-      t(
-        "প্রশ্ন ১: একটি সমকোণী ত্রিভুজের অতিভুজ ৫ সেমি এবং ভূমি ৩ সেমি হলে লম্বের দৈর্ঘ্য নির্ণয় করো।",
-        "Question 1: If a right triangle has hypotenuse 5 cm and base 3 cm, calculate the perpendicular height."
-      )
-    );
-    u.lang = isBn ? "bn-BD" : "en-US";
-    u.rate = rate;
-    window.speechSynthesis.speak(u);
+  const [paceLang, setPaceLang] = useState<"bn-BD" | "en-US">(isBn ? "bn-BD" : "en-US");
+  const [paceKey, setPaceKey] = useState<"math" | "bangla" | "physics">("math");
+  const [paceSpeaking, setPaceSpeaking] = useState(false);
+  const [paceMsg, setPaceMsg] = useState("");
+
+  const PACE_PROMPTS: Record<"math" | "bangla" | "physics", { labelBn: string; labelEn: string; bn: string; en: string }> = {
+    math: {
+      labelBn: "গণিত",
+      labelEn: "Math",
+      bn: "প্রশ্ন ১: একটি সমকোণী ত্রিভুজের অতিভুজ ৫ সেমি এবং ভূমি ৩ সেমি হলে লম্বের দৈর্ঘ্য নির্ণয় করো।",
+      en: "Question 1: If a right triangle has hypotenuse 5 cm and base 3 cm, calculate the perpendicular height.",
+    },
+    bangla: {
+      labelBn: "সাহিত্য",
+      labelEn: "Literature",
+      bn: "প্রশ্ন ২: প্রবন্ধটির মূল বক্তব্য তিনটি পরিষ্কার বাক্যে নিজের ভাষায় ব্যাখ্যা করো।",
+      en: "Question 2: Summarize the central argument of the passage in three clear sentences using your own words.",
+    },
+    physics: {
+      labelBn: "পদার্থবিজ্ঞান",
+      labelEn: "Physics",
+      bn: "প্রশ্ন ৩: একটি বস্তুর ভর ২ কেজি এবং ত্বরণ ৪ মিটার/সেকেন্ড² হলে প্রযুক্ত বলের মান নির্ণয় করো।",
+      en: "Question 3: Given a mass of 2 kg and acceleration of 4 m/s², calculate the net force applied.",
+    },
   };
+
+  const [paceText, setPaceText] = useState(PACE_PROMPTS.math[isBn ? "bn" : "en"]);
+
+  useEffect(() => {
+    setPaceLang(isBn ? "bn-BD" : "en-US");
+    setPaceText(PACE_PROMPTS[paceKey][isBn ? "bn" : "en"]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isBn]);
+
+  useEffect(() => {
+    return () => {
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        try { window.speechSynthesis.cancel(); } catch { /* noop */ }
+      }
+    };
+  }, []);
+
+  const speakTextSmart = (text: string, targetLang: "bn-BD" | "en-US", speed: number, onStatus: (s: string) => void, onDone: () => void) => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      onStatus(t("এই ব্রাউজারে ভয়েস প্লেব্যাক সমর্থিত নয়।", "Speech playback is not supported in this browser."));
+      onDone();
+      return;
+    }
+    const speech = window.speechSynthesis;
+    try { speech.cancel(); } catch { /* noop */ }
+    const cleaned = text.trim();
+    if (!cleaned) { onDone(); return; }
+    const u = new SpeechSynthesisUtterance(cleaned);
+    u.lang = targetLang;
+    u.rate = speed;
+    const voices = speech.getVoices();
+    const prefix = targetLang.startsWith("bn") ? "bn" : "en";
+    const matched = voices.find((v) => v.lang.toLowerCase() === targetLang.toLowerCase())
+      || voices.find((v) => v.lang.toLowerCase().startsWith(prefix));
+    if (matched) {
+      u.voice = matched;
+      onStatus("");
+    } else if (prefix === "bn") {
+      onStatus(t("ডিভাইসে বাংলা ভয়েস প্যাক না থাকলে ডিফল্ট ভয়েসে পড়বে।", "No Bangla voice installed on device — using browser default."));
+    }
+    u.onerror = (ev) => {
+      const err = ev?.error ?? "";
+      if (err === "canceled" || err === "interrupted") return;
+      onStatus(t("ভয়েস চালু করা যায়নি — ডিভাইস ভয়েস সেটিংস দেখুন।", "Could not play audio — check device voice settings."));
+      onDone();
+    };
+    u.onend = onDone;
+    speech.speak(u);
+  };
+
+  const togglePaceSpeech = () => {
+    if (paceSpeaking && typeof window !== "undefined" && "speechSynthesis" in window) {
+      try { window.speechSynthesis.cancel(); } catch { /* noop */ }
+      setPaceSpeaking(false);
+      return;
+    }
+    setPaceSpeaking(true);
+    speakTextSmart(paceText, paceLang, rate, setPaceMsg, () => setPaceSpeaking(false));
+  };
+
+  const readBackDraft = () => {
+    if (!voiceText.trim()) return;
+    speakTextSmart(voiceText, voiceLang, 0.95, setVoiceStatus, () => {});
+  };
+
+  const paceWords = paceText.trim() ? paceText.trim().split(/\s+/).length : 0;
+  const estWpm = Math.round(130 * rate);
+  const estSeconds = paceWords ? Math.max(2, Math.round((paceWords / estWpm) * 60)) : 0;
 
   const meta: Record<ToolKey, { bn: string; en: string; subBn: string; subEn: string }> = {
     policy: {
@@ -402,25 +500,35 @@ function FeaturesContent() {
       )}
 
       {activeTool === "certificate" && (
-        <section id="certificate" className="space-y-4">
-          <div className="no-print flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-[var(--color-text-muted)]">
-              {t(
-                "শুধু এই সনদটি প্রিন্ট বা PDF হিসেবে সংরক্ষণ হবে।",
-                "Only the certificate card below will print or save to PDF."
-              )}
-            </p>
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="btn-primary px-4 py-2 text-xs"
-            >
+        <section id="certificate" className="grid gap-6 lg:grid-cols-12 lg:items-start">
+          {/* LEFT: Controls (hidden on print) */}
+          <div className="no-print saas-card space-y-4 p-6 lg:col-span-4">
+            <div>
+              <h2 className="text-base font-bold">{t("সনদ কাস্টমাইজ করুন", "Customize Certificate")}</h2>
+              <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+                {t("শুধু ডান পাশের সনদটি প্রিন্ট বা PDF হবে।", "Only the certificate card on the right prints to PDF.")}
+              </p>
+            </div>
+            <label className="block text-xs font-semibold">
+              {t("প্রাপকের নাম", "Recipient name")}
+              <input value={certName} onChange={(e) => setCertName(e.target.value)} className="input-field mt-1.5 text-sm" />
+            </label>
+            <label className="block text-xs font-semibold">
+              {t("সেবার সময়কাল", "Service period")}
+              <input value={certPeriod} onChange={(e) => setCertPeriod(e.target.value)} className="input-field mt-1.5 text-sm" />
+            </label>
+            <label className="block text-xs font-semibold">
+              {t("মোট অবদান", "Sessions / hours")}
+              <input value={certSessions} onChange={(e) => setCertSessions(e.target.value)} className="input-field mt-1.5 text-sm" />
+            </label>
+            <button type="button" onClick={() => window.print()} className="btn-primary w-full py-2.5 text-xs">
               <Printer className="h-4 w-4" /> {t("সনদ প্রিন্ট / PDF", "Print / Save Certificate PDF")}
             </button>
           </div>
 
-          <div className="print-sheet mx-auto max-w-2xl overflow-hidden rounded-3xl border-2 border-[#f5b82e]/80 bg-[var(--color-surface)] p-8 text-center shadow-lg sm:p-12">
-            <div className="mx-auto flex max-w-lg flex-col items-center">
+          {/* RIGHT: Formal Printable Certificate */}
+          <div className="print-sheet overflow-hidden rounded-3xl border-2 border-[#f5b82e]/80 bg-[var(--color-surface)] p-8 text-center shadow-lg sm:p-12 lg:col-span-8">
+            <div className="mx-auto flex max-w-xl flex-col items-center">
               <BrandLogo size={54} />
               <div className="mt-4 text-[11px] font-bold uppercase tracking-[0.26em] text-[var(--color-brand-primary)]">
                 ShrutiSathi · Certificate of Service
@@ -429,10 +537,8 @@ function FeaturesContent() {
               <p className="text-xs uppercase tracking-widest text-[var(--color-text-muted)]">
                 {t("প্রদান করা হলো", "Presented To")}
               </p>
-              <h2 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-4xl">
-                {user?.role === "SCRIBE"
-                  ? user.fullName.replace(/\s*\([^)]*\)/g, "").replace(/\s*—.*/, "")
-                  : t("স্বেচ্ছাসেবক শ্রুতিলিপিকার", "Volunteer Scribe Recipient")}
+              <h2 className="mt-2 break-words text-2xl font-extrabold tracking-tight sm:text-4xl">
+                {certName.trim() || t("স্বেচ্ছাসেবক শ্রুতিলিপিকার", "Volunteer Scribe Recipient")}
               </h2>
               <p className="mt-4 text-sm leading-relaxed text-[var(--color-text-secondary)]">
                 {t(
@@ -442,21 +548,24 @@ function FeaturesContent() {
               </p>
               <div className="mt-8 grid w-full grid-cols-3 gap-4 border-t border-[var(--color-border)] pt-5 text-xs">
                 <div>
-                  <div className="text-[10px] font-semibold uppercase text-[var(--color-text-muted)]">{t("নীতিমালা", "Policy")}</div>
-                  <div className="mt-0.5 font-bold">2025.1-BD</div>
+                  <div className="text-[10px] font-semibold uppercase text-[var(--color-text-muted)]">{t("সময়কাল", "Period")}</div>
+                  <div className="mt-0.5 font-bold">{certPeriod || "2026"}</div>
+                </div>
+                <div>
+                  <div className="text-[10px] font-semibold uppercase text-[var(--color-text-muted)]">{t("অবদান", "Service")}</div>
+                  <div className="mt-0.5 font-bold text-[var(--color-brand-primary)]">{certSessions || "Verified"}</div>
                 </div>
                 <div>
                   <div className="text-[10px] font-semibold uppercase text-[var(--color-text-muted)]">{t("ধরন", "Status")}</div>
-                  <div className="mt-0.5 font-bold text-[var(--color-success)]">Preview Draft</div>
-                </div>
-                <div>
-                  <div className="text-[10px] font-semibold uppercase text-[var(--color-text-muted)]">{t("বর্ষ", "Year")}</div>
-                  <div className="mt-0.5 font-bold">2026</div>
+                  <div className="mt-0.5 font-bold text-[var(--color-warning)]">Preview Draft</div>
                 </div>
               </div>
-              <div className="mt-6 inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--color-text-muted)]">
-                <Award className="h-3.5 w-3.5 text-[#f5b82e]" aria-hidden="true" />
-                <span>ShrutiSathi • UN SDG 10, Target 10.2</span>
+              <div className="mt-8 flex w-full items-end justify-between border-t border-dashed border-[var(--color-border)] pt-5 text-[11px] text-[var(--color-text-muted)]">
+                <span className="inline-flex items-center gap-1.5 font-semibold">
+                  <Award className="h-3.5 w-3.5 text-[#f5b82e]" aria-hidden="true" />
+                  <span>UN SDG 10 · Target 10.2</span>
+                </span>
+                <span className="font-mono">Policy 2025.1-BD</span>
               </div>
             </div>
           </div>
@@ -464,31 +573,104 @@ function FeaturesContent() {
       )}
 
       {activeTool === "pacing" && (
-        <section id="pacing" className="saas-card mx-auto max-w-lg space-y-5 p-8">
-          <div className="flex items-center gap-3">
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--color-success-bg)] text-[var(--color-brand-primary)]">
-              <Volume2 className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <div>
-              <h2 className="text-base font-bold">{t("ডিকটেশন গতি অনুশীলন", "Dictation Pace Trainer")}</h2>
-              <p className="text-xs text-[var(--color-text-muted)]">{t("পছন্দের গতি বেছে নিয়ে নমুনা প্রশ্ন শুনুন", "Pick a comfortable speed and play the sample prompt")}</p>
+        <section id="pacing" className="grid gap-6 lg:grid-cols-12">
+          {/* LEFT: Speed & Voice Controls */}
+          <div className="saas-card space-y-5 p-6 lg:col-span-5">
+            <div className="flex items-center gap-3">
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--color-success-bg)] text-[var(--color-brand-primary)]">
+                <Volume2 className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div>
+                <h2 className="text-base font-bold">{t("ডিকটেশন গতি স্টুডিও", "Dictation Pace Studio")}</h2>
+                <p className="text-xs text-[var(--color-text-muted)]">{t("বাংলা ও ইংরেজি গতির অনুশীলন", "Align reading speed before exam day")}</p>
+              </div>
             </div>
+
+            <div>
+              <div className="mb-2 text-xs font-semibold text-[var(--color-text-secondary)]">{t("ভয়েস ভাষা", "Voice language")}</div>
+              <div className="flex gap-1.5 rounded-full border border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] p-1">
+                {(["bn-BD", "en-US"] as const).map((vl) => (
+                  <button
+                    key={vl}
+                    type="button"
+                    onClick={() => {
+                      setPaceLang(vl);
+                      setPaceText(PACE_PROMPTS[paceKey][vl === "bn-BD" ? "bn" : "en"]);
+                    }}
+                    className={`flex-1 rounded-full py-1.5 text-xs font-bold transition ${
+                      paceLang === vl ? "bg-[var(--color-brand-primary)] text-white" : "text-[var(--color-text-secondary)]"
+                    }`}
+                  >
+                    {vl === "bn-BD" ? "বাংলা" : "English"}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div className="mb-2 flex items-center justify-between text-xs font-semibold text-[var(--color-text-secondary)]">
+                <span>{t("পড়ার গতি", "Playback speed")}</span>
+                <span className="font-mono text-[var(--color-brand-primary)]">~{estWpm} WPM</span>
+              </div>
+              <div className="grid grid-cols-5 gap-1.5">
+                {[0.6, 0.8, 1, 1.25, 1.5].map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => setRate(r)}
+                    className={`${rate === r ? "btn-primary" : "btn-secondary"} px-1 py-2 text-xs font-bold`}
+                  >
+                    {r}×
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <button type="button" onClick={togglePaceSpeech} className="btn-primary w-full py-2.5 text-sm">
+              {paceSpeaking ? <Square className="h-4 w-4 fill-current" /> : <Volume2 className="h-4 w-4" />}
+              <span>{paceSpeaking ? t("থামান", "Stop Audio") : t("নমুনা প্রশ্ন শুনুন", "Play Sample Prompt")}</span>
+            </button>
+            {paceMsg && <p role="status" className="text-[11px] text-[var(--color-text-muted)]">{paceMsg}</p>}
           </div>
-          <div className="flex gap-2">
-            {[0.75, 1, 1.25].map((r) => (
-              <button
-                key={r}
-                type="button"
-                onClick={() => setRate(r)}
-                className={`${rate === r ? "btn-primary" : "btn-secondary"} flex-1 py-2 text-sm font-semibold`}
-              >
-                {r}×
-              </button>
-            ))}
+
+          {/* RIGHT: Prompt Selector + Editable Script + Metrics */}
+          <div className="saas-card flex flex-col gap-4 p-6 lg:col-span-7">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-1.5">
+                {(["math", "bangla", "physics"] as const).map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => {
+                      setPaceKey(k);
+                      setPaceText(PACE_PROMPTS[k][paceLang === "bn-BD" ? "bn" : "en"]);
+                    }}
+                    className={`${paceKey === k ? "btn-primary" : "btn-secondary"} rounded-full px-3.5 py-1.5 text-xs`}
+                  >
+                    {paceLang === "bn-BD" ? PACE_PROMPTS[k].labelBn : PACE_PROMPTS[k].labelEn}
+                  </button>
+                ))}
+              </div>
+              <span className="font-mono text-[11px] text-[var(--color-text-muted)]">
+                {paceWords} {t("শব্দ", "words")} · ~{estSeconds}s
+              </span>
+            </div>
+
+            <textarea
+              rows={5}
+              value={paceText}
+              onChange={(e) => setPaceText(e.target.value)}
+              className="input-field text-sm leading-relaxed"
+              aria-label={t("অনুশীলন পাঠ্য", "Practice dictation prompt")}
+            />
+
+            <p className="text-xs text-[var(--color-text-muted)]">
+              {t(
+                "টিপ: পরীক্ষার আগে ০.৮× থেকে ১× গতিতে শুনে শ্রুতিলিপিকারের লেখার স্বাচ্ছন্দ্য মিলিয়ে নিন।",
+                "Tip: Practice at 0.8×–1× before exam day so examinee and scribe align comfortably."
+              )}
+            </p>
           </div>
-          <button type="button" onClick={speakPace} className="btn-primary w-full py-2.5 text-sm">
-            <Volume2 className="h-4 w-4" /> {t("নমুনা প্রশ্ন শুনুন", "Play sample question")}
-          </button>
         </section>
       )}
 
@@ -578,8 +760,22 @@ function FeaturesContent() {
               className="input-field text-sm leading-relaxed"
             />
 
+            {interimText && (
+              <div className="rounded-xl border border-dashed border-[var(--color-brand-primary)]/50 bg-[var(--color-success-bg)] px-3.5 py-2 text-xs text-[var(--color-text-secondary)]">
+                {interimText}…
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={!voiceText.trim()}
+                  onClick={readBackDraft}
+                  className="btn-secondary px-3.5 py-2 text-xs disabled:opacity-50"
+                >
+                  <Volume2 className="h-3.5 w-3.5" /> {t("পড়ে শোনান", "Read back")}
+                </button>
                 <button
                   type="button"
                   disabled={!voiceText.trim()}
@@ -592,7 +788,7 @@ function FeaturesContent() {
                 <button
                   type="button"
                   disabled={!voiceText}
-                  onClick={() => { setVoiceText(""); setVoiceStatus(""); }}
+                  onClick={() => { setVoiceText(""); setInterimText(""); setVoiceStatus(""); }}
                   className="btn-secondary px-3.5 py-2 text-xs disabled:opacity-50"
                 >
                   <Trash2 className="h-3.5 w-3.5" /> {t("মুছুন", "Clear")}
