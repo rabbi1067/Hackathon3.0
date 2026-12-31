@@ -209,8 +209,12 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
             </>
           )}
 
-          {sectionLabel("আরও", "More")}
-          {navLink("/docs", isBn ? "ডক্স" : "Docs", BookOpen, pathname === "/docs")}
+          {isStaff && (
+            <>
+              {sectionLabel("আরও", "More")}
+              {navLink("/docs", isBn ? "ডক্স" : "Docs", BookOpen, pathname === "/docs")}
+            </>
+          )}
         </nav>
 
         <div className="mt-auto border-t border-[var(--color-sidebar-border)] p-2.5">

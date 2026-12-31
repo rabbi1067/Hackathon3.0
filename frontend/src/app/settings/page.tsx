@@ -109,12 +109,12 @@ export default function SettingsPage() {
   return (
     <DashboardShell
       title={isBn ? "সেটিংস ও অ্যাক্সেসিবিলিটি" : "Settings & Accessibility"}
-      subtitle={isBn ? "থিম, ভাষা ও পড়ার সুবিধা পছন্দমতো সাজিয়ে নিন" : "Theme, language & reading comfort preferences"}
+      subtitle={isBn ? "থিম, ভাষা ও পড়ার সুবিধা" : "Theme, language & reading"}
     >
       <div className="space-y-6">
         {!authLoading && !user && (
           <section className="saas-card flex flex-wrap items-center justify-between gap-3 border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] p-5 text-sm">
-            <span>{isBn ? "লগইন ছাড়াও সেটিংস এই ডিভাইসে সংরক্ষিত থাকবে।" : "Preferences save locally on this device."}</span>
+            <span>{isBn ? "এই ডিভাইসে সেভ থাকবে।" : "Saved on this device."}</span>
             <Link href="/login" className="btn-primary px-4 py-2 text-xs">{isBn ? "লগইন করুন" : "Sign in"}</Link>
           </section>
         )}
@@ -147,9 +147,9 @@ export default function SettingsPage() {
         <section className="saas-card divide-y divide-[var(--color-border)] overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-4 p-5">
             <div>
-              <h2 className="text-sm font-bold">{isBn ? "থিম (Day / Night / Contrast)" : "Appearance"}</h2>
+              <h2 className="text-sm font-bold">{isBn ? "থিম" : "Appearance"}</h2>
               <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
-                {isBn ? "হেডারের বাটন শুধু Day ও Night বদলায়; High Contrast এখানে আছে।" : "Header toggles Day/Night only. High Contrast is available here."}
+                {isBn ? "লাইট, ডার্ক বা হাই কনট্রাস্ট" : "Light, Dark, or High Contrast"}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -186,7 +186,7 @@ export default function SettingsPage() {
               <div>
                 <h2 className="text-sm font-bold">{isBn ? "ভাষা" : "Language"}</h2>
                 <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
-                  {isBn ? "পুরো অ্যাপের ভাষা পরিবর্তন করুন" : "Switch between English and Bangla"}
+                  {isBn ? "ইংরেজি বা বাংলা" : "English or Bangla"}
                 </p>
               </div>
             </div>
@@ -212,7 +212,7 @@ export default function SettingsPage() {
                     </span>
                   </h2>
                   <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
-                    {isBn ? "৯০% থেকে ১৫০% পর্যন্ত স্কেল করুন" : "Scale interface font from 90% to 150%"}
+                    {isBn ? "৯০%–১৫০%" : "90%–150% scale"}
                   </p>
                 </div>
               </div>
@@ -233,8 +233,8 @@ export default function SettingsPage() {
             </div>
             <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-3 text-sm">
               {isBn
-                ? "লাইভ প্রিভিউ: আপনার কথা, সাথীর কলম — পরীক্ষায় সমান সুযোগ।"
-                : "Live preview: Equal access to every examination with clear, readable typography."}
+                ? "প্রিভিউ: আপনার কথা, সাথীর কলম।"
+                : "Preview: Equal access to every examination."}
             </div>
           </div>
         </section>
@@ -244,42 +244,42 @@ export default function SettingsPage() {
           <ToggleRow
             icon={AlignLeft}
             title={isBn ? "লাইনের ফাঁক বাড়ান" : "Relaxed line spacing"}
-            desc={isBn ? "বাংলা ও ইংরেজি পড়তে সুবিধা করে" : "Adds comfortable vertical space between lines"}
+            desc={isBn ? "পড়ার সুবিধা" : "Extra line height"}
             checked={lineSpacing}
             onChange={setLineSpacing}
           />
           <ToggleRow
             icon={Type}
             title={isBn ? "অক্ষরের মাঝে ফাঁক" : "Wide letter spacing"}
-            desc={isBn ? "ডিসলেক্সিয়া বা লো-ভিশন পাঠকদের জন্য সহায়ক" : "Improves character clarity for low-vision reading"}
+            desc={isBn ? "স্পষ্ট অক্ষর" : "Clearer character spacing"}
             checked={wideLetters}
             onChange={setWideLetters}
           />
           <ToggleRow
             icon={Eye}
-            title={isBn ? "পড়ার জন্য মাঝারি গাঢ় ফন্ট" : "Medium font weight"}
-            desc={isBn ? "পাতলা টেক্সট পড়তে কষ্ট হলে চালু করুন" : "Slightly thickens body text for better legibility"}
+            title={isBn ? "গাঢ় ফন্ট" : "Medium font weight"}
+            desc={isBn ? "সহজে পড়ার জন্য" : "Thicker body text"}
             checked={boldText}
             onChange={setBoldText}
           />
           <ToggleRow
             icon={Sparkles}
             title={isBn ? "অ্যানিমেশন কমান" : "Reduce motion"}
-            desc={isBn ? "ট্রানজিশন ও মুভমেন্ট কমায়" : "Minimizes animations across the interface"}
+            desc={isBn ? "কম মুভমেন্ট" : "Less animation"}
             checked={reduceMotion}
             onChange={setReduceMotion}
           />
           <ToggleRow
             icon={Eye}
-            title={isBn ? "শক্তিশালী ফোকাস রিং" : "Enhanced keyboard focus"}
-            desc={isBn ? "Tab চাপলে বাটন স্পষ্টভাবে হাইলাইট করে" : "Shows thicker high-visibility outline on focus"}
+            title={isBn ? "শক্তিশালী ফোকাস রিং" : "Enhanced focus ring"}
+            desc={isBn ? "স্পষ্ট Tab আউটলাইন" : "Clear keyboard outline"}
             checked={strongFocus}
             onChange={setStrongFocus}
           />
           <ToggleRow
             icon={Underline}
-            title={isBn ? "সব লিংকে আন্ডারলাইন" : "Always underline links"}
-            desc={isBn ? "রঙ ছাড়াই লিংক চিনতে সাহায্য করে" : "Makes clickable links identifiable without color alone"}
+            title={isBn ? "সব লিংকে আন্ডারলাইন" : "Underline links"}
+            desc={isBn ? "লিংক চিনতে সহজ" : "Always underline links"}
             checked={underlineLinks}
             onChange={setUnderlineLinks}
           />
@@ -287,9 +287,9 @@ export default function SettingsPage() {
             <div className="flex items-start gap-2.5">
               <Volume2 className="mt-0.5 h-4 w-4 text-[var(--color-brand-primary)]" />
               <div>
-                <h3 className="text-sm font-bold">{isBn ? "ভয়েস রিডআউট পরীক্ষা" : "Speech readout test"}</h3>
+                <h3 className="text-sm font-bold">{isBn ? "ভয়েস পরীক্ষা" : "Speech test"}</h3>
                 <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
-                  {isBn ? "ব্রাউজারের বিল্ট-ইন ভয়েস পরীক্ষা করুন" : "Test your browser's built-in screen voice"}
+                  {isBn ? "ব্রাউজার ভয়েস চেক" : "Built-in voice"}
                 </p>
               </div>
             </div>
@@ -302,7 +302,7 @@ export default function SettingsPage() {
             <div>
               <h3 className="text-sm font-bold">{isBn ? "ডিফল্ট রিসেট" : "Reset preferences"}</h3>
               <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
-                {isBn ? "সব অ্যাক্সেসিবিলিটি ও থিম সেটিংস রিসেট করুন" : "Restore default theme, language and reading settings"}
+                {isBn ? "সব সেটিংস রিসেট করুন" : "Restore defaults"}
               </p>
             </div>
             <button type="button" onClick={resetDefaults} className="btn-secondary px-3.5 py-1.5 text-xs">

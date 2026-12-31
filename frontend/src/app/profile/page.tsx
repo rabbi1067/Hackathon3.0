@@ -123,7 +123,7 @@ export default function ProfilePage() {
   return (
     <DashboardShell
       title={isBn ? "আমার প্রোফাইল" : "My Profile"}
-      subtitle={isBn ? "নিজের নাম, ফোন ও ছবি পরিবর্তন করুন (ইমেইল ফিক্সড)" : "Manage your display name & photo (email is fixed)"}
+      subtitle={isBn ? "নাম, ফোন ও ছবি" : "Name, phone & photo"}
     >
       {!profile ? (
         <DashboardSkeleton />
@@ -148,8 +148,8 @@ export default function ProfilePage() {
             </div>
 
             {demoProtected && (
-              <p role="note" className="mt-4 rounded-xl border border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] p-3 text-xs text-[var(--color-warning)]">
-                {isBn ? "ডেমো অ্যাকাউন্ট সুরক্ষিত — প্রোফাইল ও ছবি বদলানো যাবে না।" : "Demo account protected — profile and photo cannot be changed."}
+              <p role="note" className="mt-4 rounded-xl border border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] px-3 py-2 text-xs text-[var(--color-warning)]">
+                {isBn ? "ডেমো অ্যাকাউন্ট — এডিট বন্ধ।" : "Demo account — read only."}
               </p>
             )}
             <div className="mt-6 flex w-full flex-wrap justify-center gap-2">
@@ -168,7 +168,7 @@ export default function ProfilePage() {
                 <span>{isBn ? "ছবি রিমুভ" : "Remove Photo"}</span>
               </button>
             </div>
-            <p className="mt-3 text-[11px] text-[var(--color-text-muted)]">{isBn ? "PNG, JPEG বা WebP • সর্বোচ্চ ৫ MB" : "PNG, JPEG, or WebP • Max 5 MB"}</p>
+            <p className="mt-3 text-[11px] text-[var(--color-text-muted)]">{isBn ? "PNG / JPG / WebP • ≤ ৫ MB" : "PNG / JPG / WebP • ≤ 5 MB"}</p>
           </section>
 
           {/* Details Form */}
@@ -176,7 +176,7 @@ export default function ProfilePage() {
             <h2 className="text-lg font-bold">{isBn ? "অ্যাকাউন্ট তথ্য" : "Account Details"}</h2>
             <div className="grid gap-5 sm:grid-cols-2">
               <label className="block text-xs font-semibold sm:col-span-2">
-                {isBn ? "ফিক্সড ইমেইল (পরিবর্তনযোগ্য নয়)" : "Fixed Email (immutable)"}
+                {isBn ? "ইমেইল (ফিক্সড)" : "Email (fixed)"}
                 <div className="relative mt-1.5">
                   <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[var(--color-text-muted)]" />
                   <input readOnly disabled value={profile.email} className="input-field pl-10 opacity-70" />
@@ -191,10 +191,7 @@ export default function ProfilePage() {
                 <input disabled={demoProtected} value={phoneMasked} onChange={(e) => setPhoneMasked(e.target.value)} className="input-field mt-1.5" />
               </label>
             </div>
-            <div className="flex items-center justify-between border-t border-[var(--color-border)] pt-5">
-              <span className="text-xs text-[var(--color-text-muted)]">
-                {isBn ? "সব পরিবর্তন অ্যাক্টিভিটি লগে রেকর্ড হয়।" : "All profile changes are recorded in the audit trail."}
-              </span>
+            <div className="flex items-center justify-end border-t border-[var(--color-border)] pt-5">
               <button type="submit" disabled={saving || demoProtected} className="btn-primary disabled:opacity-50">
                 {saving ? "…" : isBn ? "সংরক্ষণ করুন" : "Save Changes"}
               </button>
