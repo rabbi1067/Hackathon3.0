@@ -54,7 +54,7 @@ app:
     trust-forwarded-headers: ${APP_TRUST_FORWARDED_HEADERS:false}
   rate-limit:
     enabled: true
-    default-requests-per-minute: 120
+    default-requests-per-minute: 600
     auth-requests-per-minute: 20
     sos-requests-per-minute: 10
   ai:

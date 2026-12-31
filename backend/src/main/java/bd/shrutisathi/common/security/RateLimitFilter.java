@@ -37,7 +37,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     public RateLimitFilter(
             ClientIpResolver clientIpResolver,
             @Value("${app.rate-limit.enabled:true}") boolean enabled,
-            @Value("${app.rate-limit.default-requests-per-minute:120}") int defaultLimit,
+            @Value("${app.rate-limit.default-requests-per-minute:600}") int defaultLimit,
             @Value("${app.rate-limit.auth-requests-per-minute:20}") int authLimit,
             @Value("${app.rate-limit.sos-requests-per-minute:10}") int sosLimit) {
         this.clientIpResolver = clientIpResolver;
@@ -61,9 +61,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
         int limit = defaultLimit;
         String bucketGroup = "default";
-        // /auth/me is polled by the SPA on every navigation: it must not burn
-        // the strict 20/min credential bucket, so it uses the default bucket.
-        if (path.startsWith("/api/v1/auth/") && !"/api/v1/auth/me".equals(path)) {
+        // Only credential-posting auth endpoints use the strict 20/min bucket so
+        // /api/v1/auth/session and /api/v1/auth/me checks on SPA load never throttle judges.
+        if ("POST".equals(request.getMethod()) && (path.equals("/api/v1/auth/login")
+                || path.equals("/api/v1/auth/register")
+                || path.equals("/api/v1/auth/forgot-password"))) {
             limit = authLimit;
             bucketGroup = "auth";
         } else if (path.startsWith("/api/v1/sos/")) {

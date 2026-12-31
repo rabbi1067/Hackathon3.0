@@ -32,6 +32,7 @@ const ENDPOINTS = [
   ["GET", "/api/v1/admin/sos-volunteer-interests", "Admin SOS volunteer interests (synthetic demo)"],
   ["GET", "/api/v1/public/stories", "Published illustrative success stories for homepage (3 + See more)"],
   ["GET/POST/PATCH/DELETE", "/api/v1/admin/stories", "Admin-only CRUD & publish/hide controls for homepage success stories"],
+  ["GET/POST", "/api/v1/public/assistant", "Help Assistant (optional server-side Gemini API; deterministic LOCAL_FAQ fallback)"],
   ["POST", "/api/v1/examination-requests/{id}/practice", "Confirm practice meeting (examinee, primary accepted + consent cleared)"],
   ["GET", "/api/v1/examination-requests/{id}/readiness", "Readiness tasks (also embedded in request detail used by UI)"],
   ["GET/POST", "/api/v1/reports", "Feedback & safety reports (submit in UI; admin resolves)"],
@@ -66,7 +67,7 @@ export default function DocsPage() {
   };
 
   return (
-    <DashboardShell title={isBn ? "ডকুমেন্টেশন" : "Documentation"} subtitle="UN SDG 10 · Target 10.2 · Domain A in official booklet PDF">
+    <DashboardShell title={isBn ? "ডকুমেন্টেশন" : "Documentation"} subtitle="Domain B · UN SDG 10 · Target 10.2">
       <div className="space-y-5">
         {/* Clean Tabs */}
         <div role="tablist" className="flex flex-wrap gap-1.5 border-b border-[var(--color-border)] pb-3">
@@ -260,7 +261,7 @@ export default function DocsPage() {
             <h2 className="text-sm font-bold text-[var(--color-text-primary)]">AI, Libraries &amp; Synthetic Data</h2>
             <p>Register with fictional data. New accounts can edit profiles. Seeded accounts are shared and protected. Profile review is manual. Signed passes use approved request data and expire at the end of the exam. Production signing requires configured Ed25519 keys. The example on the features page is unsigned.</p>
             <p>All accounts, exam requests, SMS/OTP notices, and centre alerts in this build are synthetic demo data. Printed Bengali applications carry a draft watermark and are not official approvals.</p>
-            <p><strong>Team work:</strong> problem definition, policy interpretation, product decisions, review, testing and submission are the registered team&apos;s responsibility. <strong>Tool contributions:</strong> Antigravity / Gemini assisted with scaffolding, documentation drafts and initial artwork; OpenAI Codex assisted with implementation, tests and documentation; OpenAI ImageGen created the illustration at <code>frontend/public/brand/exam.webp</code>; Muse (Meta) assisted with implementation, testing and documentation; Claude assisted with code review and a frontend/docs honesty-hardening pass. Matching and policy decisions are deterministic backend Java rules reviewed by humans — no AI model decides eligibility or approval, and no AI API is called at runtime for voice intake (browser Web Speech API, user confirms).</p>
+            <p><strong>Team work:</strong> problem definition, policy interpretation, product decisions, review, testing and submission are the registered team&apos;s responsibility. <strong>Tool contributions:</strong> Antigravity / Gemini assisted with scaffolding, documentation drafts and initial artwork; OpenAI Codex assisted with implementation, tests and documentation; OpenAI ImageGen created the illustration at <code>frontend/public/brand/exam.webp</code>; Muse (Meta) assisted with implementation, testing and documentation; Claude assisted with code review and a frontend/docs honesty-hardening pass. <strong>Optional runtime AI API:</strong> <code>HelpAssistantController</code> (<code>POST /api/v1/public/assistant</code>) can call Google Gemini (<code>gemini-2.5-flash</code>) server-side when <code>AI_PROVIDER_ENABLED=true</code> and <code>GEMINI_API_KEY</code> are set in backend env vars; otherwise it falls back honestly to a deterministic <code>LOCAL_FAQ</code> responder. Matching, eligibility and authority decisions are deterministic backend Java rules reviewed by humans — no AI model decides eligibility or approval. Voice intake and read-aloud use the browser Web Speech API (user confirms).</p>
             <p><strong>Libraries &amp; assets:</strong> frontend Next.js 15, React 19, TypeScript, Tailwind CSS v4, Lucide React and qrcode; backend Java 21, Spring Boot 3.4.5 (Web, Security, Data JPA, Validation, Actuator), Flyway, PostgreSQL/H2 and springdoc OpenAPI 2.8.6. Fonts are Inter and Noto Sans Bengali from Google Fonts via next/font. The only bundled image is <code>/brand/exam.webp</code>; icons are Lucide. Full lists: <code>docs/AI_DISCLOSURE.md</code> and <code>docs/ASSET_SOURCES.md</code> in the repository.</p>
             <h2 className="text-sm font-bold text-[var(--color-text-primary)]">Feature status — what is real, simulated, or prototype</h2>
             <ul className="list-disc space-y-1.5 pl-4">

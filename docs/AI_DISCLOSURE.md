@@ -19,10 +19,15 @@ responsibility. Every tool output below was reviewed by the team before use.
   features).
 
 No AI model decides eligibility or approval. Matching and policy outcomes are
-deterministic backend rules with human authority decisions. No AI API is
-called at runtime: voice intake and read-aloud use the device/browser Web
-Speech API, and the user confirms any draft before saving. No external
-student dataset is used.
+deterministic backend rules with human authority decisions. An optional
+runtime **Help Assistant** (`POST /api/v1/public/assistant`, implemented in
+`HelpAssistantController`) can call the Google Gemini REST API
+(`gemini-2.5-flash`) server-side when `AI_PROVIDER_ENABLED=true` and
+`GEMINI_API_KEY` are configured in backend environment variables (never
+hardcoded or exposed to the browser); when unset or unavailable, it falls back
+honestly to a deterministic `LOCAL_FAQ` responder. Voice intake and read-aloud
+use the device/browser Web Speech API, and the user confirms any draft before
+saving. No external student dataset is used.
 
 ## Open-source libraries & frameworks
 

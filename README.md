@@ -3,8 +3,16 @@
 **Policy-Aware Accessible Examination Support & Scribe Coordination Platform**
 
 - **Competition:** SEU CS SPARK 2026 Preliminary Round
-- **UN Goal & Target:** **UN SDG 10: Reduced Inequalities — Target 10.2** *(listed as **Domain A** in the official Preliminary Round Problem Booklet PDF; confirm your declared portal domain before the submission freeze)*
+- **Domain:** **Domain B — UN SDG 10: Reduced Inequalities** *(verified directly against page 3 of the official Preliminary Round Problem Booklet PDF: Domain A = SDG 8, **Domain B = SDG 10**, Domain C = SDG 17)*
+- **UN Target:** **Target 10.2**
 - **Repository:** https://github.com/rabbi1067/Hackathon3.0
+
+## Submission Links (verify before portal freeze)
+
+- **Live HTTPS App:** `<ADD_DEPLOYED_HTTPS_URL_BEFORE_SUBMIT>` *(must serve working app + `/docs` without personal signup)*
+- **Demo Video (≤ 3 min, public):** `<ADD_PUBLIC_YOUTUBE_OR_DRIVE_VIDEO_URL_BEFORE_SUBMIT>`
+- **GitHub Visibility:** Confirm `https://github.com/rabbi1067/Hackathon3.0` is set to **Public** before submitting so judges can inspect commit history without login.
+- **Exact Final Commit SHA:** Copy the latest `git rev-parse HEAD` pushed before `31 Dec 2026, 6:00 PM BST` into the submission portal.
 
 Students who cannot write independently need a confirmed scribe, a backup and a clear way to see which approvals are still missing. ShrutiSathi brings these steps into one Bengali and English workflow.
 
@@ -87,7 +95,7 @@ For manual evaluation, sign in as the examinee, create a future SSC exam, nomina
 
 - Frontend dependencies and versions are in frontend/package.json and package-lock.json. They include Next.js, React, TypeScript, Tailwind CSS, PostCSS, Lucide React and qrcode (browser QR rendering for zero-PII passes). Google Fonts supplies Inter and Noto Sans Bengali via next/font. Speech uses the device/browser speech service. The bundled illustration is stored as WebP at frontend/public/brand/exam.webp (the only image in frontend/public; see docs/ASSET_SOURCES.md).
 - Backend versions are in backend/pom.xml and the Spring Boot dependency management it imports. Spring Web, Security, Validation, Data JPA, Actuator, Flyway, PostgreSQL, H2, springdoc and Spring test libraries support the service. Docker Compose and GitHub Actions provide environment and build configuration. The smoke script uses only Python's standard library.
-- Team work vs tool contribution: problem definition, policy interpretation, product decisions, review, testing and submission are the registered team's responsibility. Tools assisted as follows — Antigravity/Gemini: scaffolding, documentation drafts and initial artwork; OpenAI Codex: implementation, tests and documentation; OpenAI ImageGen: created frontend/public/brand/exam.webp for this project; Muse (Meta): implementation, testing and documentation; Claude: code review and a frontend/docs honesty-hardening pass. No external student dataset is used, and no AI model decides eligibility or approval. Full disclosure: docs/AI_DISCLOSURE.md; asset provenance: docs/ASSET_SOURCES.md.
+- Team work vs tool contribution: problem definition, policy interpretation, product decisions, review, testing and submission are the registered team's responsibility. Tools assisted as follows — Antigravity/Gemini: scaffolding, documentation drafts and initial artwork; OpenAI Codex: implementation, tests and documentation; OpenAI ImageGen: created `frontend/public/brand/exam.webp` for this project (the only bundled image); Muse (Meta): implementation, testing and documentation; Claude: code review and a frontend/docs honesty-hardening pass. **Optional runtime AI API:** `HelpAssistantController` (`POST /api/v1/public/assistant`) can call Google Gemini (`gemini-2.5-flash`) server-side when `AI_PROVIDER_ENABLED=true` and `GEMINI_API_KEY` are configured via backend environment variables; otherwise it uses a deterministic `LOCAL_FAQ` fallback. No external student dataset is used, and no AI model decides eligibility or approval. Full disclosure: `docs/AI_DISCLOSURE.md`; asset provenance: `docs/ASSET_SOURCES.md`.
 - The project-specific exam workflow combines eligibility rules, ranking, consent, backup handling, readiness, review and reporting. The app uses deterministic rules and human approval. No AI model decides eligibility. Synthetic counts are not real-world impact measurements.
 
 ## Role-by-Role Sidebar & Feature Guide
@@ -113,7 +121,7 @@ Every signed-in role opens inside a **pinned-viewport `DashboardShell`** (sideba
 | **SCRIBE** | Tools | ECA certificate | `/features#certificate` | Preview of a structured volunteer community-service certificate | Interactive Preview |
 | **SCRIBE** | Tools | AAC messages | `/features#chat` | One-tap preset coordination chips with phone-number PII warning | Interactive Preview |
 | **AUTHORITY** | Menu | Overview | `/authority?view=overview` | Pending review alert, live KPIs, 7-day activity trend chart, quick actions & recent feed | Live API/DB |
-| **AUTHORITY** | Menu | Reviews | `/authority?view=review` | Split-pane review queue with **Blind Review toggle** (hides personal names) & mandatory reason approval/rejection | Live API/DB |
+| **AUTHORITY** | Menu | Reviews | `/authority?view=review` | Split-pane review queue with **display-level blind mode toggle** (masks personal names on screen; API also accepts `?blind=true`) & mandatory reason approval/rejection | Live API/DB |
 | **AUTHORITY** | Menu | Analytics | `/authority?view=analytics` | Approval rate, verified accounts, audit distribution & exportable reports | Live API/DB |
 | **AUTHORITY** | Menu | Audit ledger | `/authority?view=activity` | Scoped immutable log showing only the authority's own actions | Live API/DB |
 | **AUTHORITY** | Tools | Policy simulator | `/features#policy` | Explore versioned policy thresholds and rule diffs interactively | Interactive Preview |
@@ -129,7 +137,7 @@ Every signed-in role opens inside a **pinned-viewport `DashboardShell`** (sideba
 
 ## Feature highlights
 
-Subject/symbol/speed-aware matching, counterfactual no-match advice, exam-day panic-shield check-in with backup promotion, Ed25519-signed zero-PII QR pass, volunteer ECA certificate preview, voice intake draft (browser speech, user confirms), AAC preset chips, pacing practice, accommodation bundle, policy simulator/version diff, hash-chained audit ledger, strict state-machine transitions and server-side blind review. The `/features` page labels synthetic demonstrations as demo.
+Subject/symbol/speed-aware matching, counterfactual no-match advice, exam-day panic-shield check-in with backup promotion, Ed25519-signed zero-PII QR pass, volunteer ECA certificate preview, voice intake draft (browser speech, user confirms), AAC preset chips, pacing practice, accommodation bundle, policy simulator/version diff, hash-chained audit ledger, strict state-machine transitions and display-level blind mode (the dashboard API also supports `?blind=true`). The `/features` page labels synthetic demonstrations as demo.
 
 ## Limits and submission checks
 
