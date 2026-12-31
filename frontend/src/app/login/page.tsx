@@ -505,11 +505,11 @@ export default function LoginPage() {
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
               <button type="button" onClick={() => {
                 setLoading(true);
-                apiRequest("/api/v1/auth/resend-otp", {
+                void apiRequest("/api/v1/auth/resend-otp", {
                   method: "POST", body: JSON.stringify({ email: otpEmail }),
-                }).then(() => { setNotice(t("নতুন কোড পাঠানো হলে ইমেইলে পাবেন।", "If verification is pending, a new code has been sent."); }))
-                  .catch(() => { setError(t("কোড পাঠানো যায়নি।", "Could not resend code."); }))
-                  .finally(() => setLoading(false)));
+                }).then(() => setNotice(t("নতুন কোড পাঠানো হলে ইমেইলে পাবেন।", "If verification is pending, a new code has been sent.")))
+                  .catch(() => setError(t("কোড পাঠানো যায়নি।", "Could not resend code.")))
+                  .finally(() => setLoading(false));
               }} disabled={loading} className="text-xs font-semibold text-[var(--color-brand-primary)] hover:underline">
                 {t("কোড আবার পাঠান", "Resend code")}
               </button>
