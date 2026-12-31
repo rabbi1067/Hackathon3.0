@@ -12,17 +12,20 @@ import {
   LifeBuoy,
   LogIn,
   LogOut,
+  MessageSquareText,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
   ShieldCheck,
+  Sparkles,
   Sun,
   Type,
   UserCircle2,
 } from "lucide-react";
 import { useApp } from "@/shared/components/AppContext";
 import { ListenButton } from "@/components/ListenButton";
+import { openHelpAssistant } from "@/components/HelpAssistantWidget";
 import { ACCOUNT_SIDEBAR, ROLE_SIDEBAR, ROLE_TOOLS, type RoleKey } from "@/components/RoleHome";
 
 interface DashboardShellProps {
@@ -349,40 +352,56 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
           </div>
         </header>
 
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto pb-20 pr-1 lg:pb-6">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto pb-24 pr-1 lg:pb-6">
           {children}
         </div>
       </div>
 
-      {/* Mobile Bottom Nav: same account links as the sidebar, role-correct */}
-      <nav aria-label={isBn ? "মোবাইল মেনু" : "Mobile navigation"} className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-[var(--color-border)] bg-[var(--color-surface)]/95 px-2 py-2 shadow-lg backdrop-blur-md lg:hidden no-print">
+      {/* Native Mobile App Bottom Navigation Bar (safe-area + integrated Help sheet trigger) */}
+      <nav
+        aria-label={isBn ? "মোবাইল মেনু" : "Mobile navigation"}
+        className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-[var(--color-border)] bg-[var(--color-surface)]/95 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_24px_-8px_rgba(0,0,0,0.18)] backdrop-blur-md lg:hidden no-print"
+      >
         {(user
           ? [
-              { href: myDashboard.href, bn: "ড্যাশবোর্ড", en: "Dashboard", Icon: LayoutDashboard, active: pathname === myDashboard.href.split("?")[0] },
+              { href: myDashboard.href, bn: "হোম", en: "Home", Icon: LayoutDashboard, active: pathname === myDashboard.href.split("?")[0] },
+              { href: "/features", bn: "টুলস", en: "Tools", Icon: Sparkles, active: pathname === "/features" },
+              { action: "help" as const, bn: "হেল্প", en: "Help", Icon: MessageSquareText, active: false },
               { href: "/profile", bn: "প্রোফাইল", en: "Profile", Icon: UserCircle2, active: pathname === "/profile" },
-              ...(user.role === "ADMIN" || user.role === "SCRIBE"
-                ? [{ href: "/docs", bn: "ডক্স", en: "Docs", Icon: BookOpen, active: pathname === "/docs" }]
-                : [{ href: "/support", bn: "সহায়তা", en: "Support", Icon: LifeBuoy, active: pathname === "/support" }]),
               { href: "/settings", bn: "সেটিংস", en: "Settings", Icon: Settings, active: pathname === "/settings" },
             ]
           : [
               { href: "/", bn: "হোম", en: "Home", Icon: Home, active: pathname === "/" },
+              { action: "help" as const, bn: "হেল্প", en: "Help", Icon: MessageSquareText, active: false },
               { href: "/login", bn: "লগইন", en: "Sign in", Icon: LogIn, active: pathname === "/login" },
-              { href: "/docs", bn: "ডক্স", en: "Docs", Icon: BookOpen, active: pathname === "/docs" },
               { href: "/settings", bn: "সেটিংস", en: "Settings", Icon: Settings, active: pathname === "/settings" },
             ]
-        ).map(({ href, bn, en, Icon, active }) => (
-          <Link
-            key={href + en}
-            href={href}
-            aria-label={isBn ? bn : en}
-            aria-current={active ? "page" : undefined}
-            className={`flex min-h-12 min-w-14 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[10px] font-semibold ${active ? "text-[var(--color-brand-primary)]" : "text-[var(--color-text-muted)]"}`}
-          >
-            <Icon className="h-5 w-5" aria-hidden="true" />
-            <span>{isBn ? bn : en}</span>
-          </Link>
-        ))}
+        ).map((item) => {
+          const { bn, en, Icon, active } = item;
+          const cls = `flex min-h-12 min-w-14 flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-[10px] font-semibold transition ${
+            active ? "text-[var(--color-brand-primary)]" : "text-[var(--color-text-muted)]"
+          }`;
+          const inner = (
+            <>
+              <span className={`flex h-7 w-11 items-center justify-center rounded-full transition ${active ? "bg-[var(--color-success-bg)]" : ""}`}>
+                <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+              </span>
+              <span>{isBn ? bn : en}</span>
+            </>
+          );
+          if ("action" in item) {
+            return (
+              <button key={en} type="button" onClick={openHelpAssistant} aria-label={isBn ? bn : en} className={cls}>
+                {inner}
+              </button>
+            );
+          }
+          return (
+            <Link key={item.href + en} href={item.href} aria-label={isBn ? bn : en} aria-current={active ? "page" : undefined} className={cls}>
+              {inner}
+            </Link>
+          );
+        })}
       </nav>
     </div>
   );

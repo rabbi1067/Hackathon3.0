@@ -2,8 +2,9 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
-import { BookOpen, Moon, Sun, Accessibility, LogOut, Menu, X, Volume2 } from "lucide-react";
+import { BookOpen, Moon, Sun, Accessibility, LogOut, Menu, MessageSquareText, X, Volume2 } from "lucide-react";
 import { useApp } from "@/shared/components/AppContext";
+import { openHelpAssistant } from "@/components/HelpAssistantWidget";
 
 export function Navbar() {
   const {theme,setTheme,lang,setLang,user,logout,fontScale,setFontScale}=useApp();
@@ -66,6 +67,7 @@ export function Navbar() {
       <div className="flex items-center gap-1 sm:gap-2">
         <button onClick={()=>setLang(bn?"en":"bn")} className="tool font-semibold">{bn?"EN":"বাং"}</button>
         <button className="tool" aria-label={theme==="dark"?t("দিন","Light"):t("রাত","Dark")} onClick={()=>setTheme(theme==="dark"?"light":"dark")}>{theme==="dark"?<Sun/>:<Moon/>}</button>
+        <button className="tool lg:hidden" aria-label={t("হেল্প অ্যাসিস্ট্যান্ট","Help Assistant")} onClick={openHelpAssistant}><MessageSquareText/></button>
         <button className="tool" aria-expanded={panel==="access"} aria-label={t("সহায়ক সেটিংস","Accessibility")} onClick={()=>open(panel==="access"?"":"access")}><Accessibility/></button>
         <Link href={user?dashboard:"/login"} className="btn-primary hidden sm:inline-flex">{user?t("ড্যাশবোর্ড","Dashboard"):t("লগইন","Sign in")}</Link>
         {user&&<button className="tool" aria-label={t("লগআউট","Log out")} onClick={async()=>{await logout();router.push("/")}}><LogOut/></button>}
