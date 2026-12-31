@@ -238,24 +238,26 @@ export const ROLE_SIDEBAR: Record<RoleKey, SidebarItem[]> = {
 
 export const ROLE_TOOLS: Record<RoleKey, SidebarItem[]> = {
   EXAMINEE: [
-    { href: "/features#voice", icon: Mic, bn: "ভয়েস আবেদন", en: "Voice request" },
-    { href: "/features#counterfactual", icon: Sparkles, bn: "কেন ম্যাচ নেই?", en: "Why no match?" },
-    { href: "/features#bundle", icon: Wand2, bn: "সুবিধা প্যাকেজ", en: "Accommodations" },
-    { href: "/features#panic", icon: ShieldAlert, bn: "পরীক্ষার দিন", en: "Exam-day shield" },
+    { href: "/features#policy", icon: SlidersHorizontal, bn: "পলিসি সিমুলেটর", en: "Policy simulator" },
+    { href: "/features#notice", icon: FileSearch, bn: "পরীক্ষার নোটিশ", en: "Notices" },
+    { href: "/features#centres", icon: Building2, bn: "কেন্দ্রের সুবিধা", en: "Centre access" },
     { href: "/features#qr", icon: QrCode, bn: "QR পাস", en: "QR exam pass" },
+    { href: "/features#voice", icon: Mic, bn: "ভয়েস ড্রাফট", en: "Voice draft" },
   ],
   SCRIBE: [
-    { href: "/features#pacing", icon: Volume2, bn: "ডিকটেশন অনুশীলন", en: "Dictation pace" },
+    { href: "/features#notice", icon: FileSearch, bn: "পরীক্ষার নোটিশ", en: "Notices" },
+    { href: "/features#centres", icon: Building2, bn: "কেন্দ্রের সুবিধা", en: "Centre access" },
     { href: "/features#certificate", icon: Award, bn: "ECA সনদ", en: "ECA certificate" },
-    { href: "/features#chat", icon: MessageSquare, bn: "AAC বার্তা", en: "AAC messages" },
+    { href: "/features#pacing", icon: Volume2, bn: "ডিকটেশন গতি", en: "Dictation pace" },
   ],
   AUTHORITY: [
     { href: "/features#policy", icon: SlidersHorizontal, bn: "পলিসি সিমুলেটর", en: "Policy simulator" },
+    { href: "/features#notice", icon: FileSearch, bn: "পরীক্ষার নোটিশ", en: "Notices" },
     { href: "/features#centres", icon: Building2, bn: "কেন্দ্রের সুবিধা", en: "Centre access" },
   ],
   ADMIN: [
     { href: "/features#policy", icon: SlidersHorizontal, bn: "পলিসি সিমুলেটর", en: "Policy simulator" },
-    { href: "/features#notice", icon: FileSearch, bn: "নোটিশ পাঠক", en: "Notice reader" },
+    { href: "/features#notice", icon: FileSearch, bn: "পরীক্ষার নোটিশ", en: "Notices" },
     { href: "/features#centres", icon: Building2, bn: "কেন্দ্রের সুবিধা", en: "Centre access" },
   ],
 };

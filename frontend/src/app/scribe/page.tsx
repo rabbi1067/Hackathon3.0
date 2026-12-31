@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { CalendarClock, CheckCircle2, Search, ShieldAlert, ShieldCheck, Users } from "lucide-react";
+import { Award, CalendarClock, CheckCircle2, FileText, Search, ShieldAlert, ShieldCheck, Users } from "lucide-react";
 import { useApp } from "@/shared/components/AppContext";
 import { useToast } from "@/components/ToastProvider";
 import { DashboardShell } from "@/components/DashboardShell";
@@ -177,6 +177,37 @@ function ScribePortalContent() {
         {/* OVERVIEW TAB */}
         {tab === "overview" && (
           <div className="space-y-6">
+            {/* Quick Scribe Actions */}
+            <section className="grid gap-3 sm:grid-cols-3">
+              <Link href="/support" className="saas-card flex items-center gap-3 p-4 transition hover:border-[var(--color-brand-primary)]">
+                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--color-success-bg)] text-[var(--color-brand-primary)]">
+                  <CalendarClock className="h-5 w-5" />
+                </span>
+                <div>
+                  <div className="text-sm font-bold">{isBn ? "উপলব্ধতা" : "Availability"}</div>
+                  <div className="text-[11px] text-[var(--color-text-muted)]">{isBn ? "সময়সূচি সেট করুন" : "Set free schedule"}</div>
+                </div>
+              </Link>
+              <Link href="/features#certificate" className="saas-card flex items-center gap-3 p-4 transition hover:border-[var(--color-brand-primary)]">
+                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--color-warning-bg)] text-[var(--color-warning)]">
+                  <Award className="h-5 w-5" />
+                </span>
+                <div>
+                  <div className="text-sm font-bold">{isBn ? "ECA সনদ" : "ECA Certificate"}</div>
+                  <div className="text-[11px] text-[var(--color-text-muted)]">{isBn ? "প্রিন্ট / PDF প্রিভিউ" : "Print / PDF preview"}</div>
+                </div>
+              </Link>
+              <Link href="/features#notice" className="saas-card flex items-center gap-3 p-4 transition hover:border-[var(--color-brand-primary)]">
+                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--color-success-bg)] text-[var(--color-brand-primary)]">
+                  <FileText className="h-5 w-5" />
+                </span>
+                <div>
+                  <div className="text-sm font-bold">{isBn ? "পরীক্ষার নোটিশ" : "Exam Notices"}</div>
+                  <div className="text-[11px] text-[var(--color-text-muted)]">{isBn ? "সর্বশেষ নির্দেশনা" : "Latest updates"}</div>
+                </div>
+              </Link>
+            </section>
+
             {data?.profile ? (
               <section className="saas-card flex flex-wrap items-center justify-between gap-4 p-5">
                 <div className="flex flex-wrap items-center gap-6 text-sm">

@@ -19,6 +19,10 @@ import bd.shrutisathi.sos.SosLink;
 import bd.shrutisathi.sos.SosLinkRepository;
 import bd.shrutisathi.sos.SosVolunteerInterest;
 import bd.shrutisathi.sos.SosVolunteerInterestRepository;
+import bd.shrutisathi.directory.ExamCentre;
+import bd.shrutisathi.directory.ExamCentreRepository;
+import bd.shrutisathi.directory.ExamNotice;
+import bd.shrutisathi.directory.ExamNoticeRepository;
 import bd.shrutisathi.stories.SuccessStory;
 import bd.shrutisathi.stories.SuccessStoryRepository;
 import bd.shrutisathi.users.User;
@@ -53,6 +57,8 @@ public class DemoDataSeeder implements CommandLineRunner {
     private final SosLinkRepository sosLinkRepository;
     private final SosVolunteerInterestRepository sosVolunteerInterestRepository;
     private final SuccessStoryRepository successStoryRepository;
+    private final ExamCentreRepository examCentreRepository;
+    private final ExamNoticeRepository examNoticeRepository;
     private final PasswordEncoder passwordEncoder;
 
     public DemoDataSeeder(@Value("${app.demo-mode:true}") boolean demoMode,
@@ -70,6 +76,8 @@ public class DemoDataSeeder implements CommandLineRunner {
                           SosLinkRepository sosLinkRepository,
                           SosVolunteerInterestRepository sosVolunteerInterestRepository,
                           SuccessStoryRepository successStoryRepository,
+                          ExamCentreRepository examCentreRepository,
+                          ExamNoticeRepository examNoticeRepository,
                           PasswordEncoder passwordEncoder) {
         this.demoMode = demoMode;
         this.userRepository = userRepository;
@@ -86,6 +94,8 @@ public class DemoDataSeeder implements CommandLineRunner {
         this.sosLinkRepository = sosLinkRepository;
         this.sosVolunteerInterestRepository = sosVolunteerInterestRepository;
         this.successStoryRepository = successStoryRepository;
+        this.examCentreRepository = examCentreRepository;
+        this.examNoticeRepository = examNoticeRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -286,7 +296,32 @@ public class DemoDataSeeder implements CommandLineRunner {
                     "Centre review workflow • Dhaka Board", "FOREST", true, true, 4));
         }
 
+        // 7. Seed accessible exam centres and published notices (live DB-backed for all roles)
+        if (examCentreRepository.count() == 0) {
+            examCentreRepository.save(new ExamCentre(
+                    "Mirpur Govt High School Centre", "Mirpur, Dhaka", 24, true, false, true, true, true));
+            examCentreRepository.save(new ExamCentre(
+                    "Uttara Model College Centre", "Uttara, Dhaka", 30, true, true, false, true, true));
+            examCentreRepository.save(new ExamCentre(
+                    "Dhanmondi Girls School Centre", "Dhanmondi, Dhaka", 18, false, true, true, false, true));
+        }
+
+        if (examNoticeRepository.count() == 0) {
+            examNoticeRepository.save(new ExamNotice(
+                    "SSC Scribe Reporting & Orientation",
+                    "Primary and backup scribes must report to the assigned exam centre at least 45 minutes before exam start with guardian consent confirmation.",
+                    "SSC", true));
+            examNoticeRepository.save(new ExamNotice(
+                    "Extra Time Calculation Guideline (2025.1-BD)",
+                    "Eligible examinees receive 15 minutes of extra time per exam hour, proportional under 1 hour, with a minimum of 10 minutes.",
+                    "ALL", true));
+            examNoticeRepository.save(new ExamNotice(
+                    "HSC Centre Accessibility Update",
+                    "Large-print question sheets and quiet ground-floor rooms must be requested at least 7 days prior to the examination date.",
+                    "HSC", true));
+        }
+
         auditService.record(admin, "DEMO_DATA_SEEDED", "System", demoReq.getId().toString(),
-                "Seeded synthetic demo users, policy 2025.1-BD, Class 8/9 scribes, showcase SSC request, demo SOS interests, and success stories");
+                "Seeded synthetic demo users, policy 2025.1-BD, Class 8/9 scribes, showcase SSC request, demo SOS interests, stories, centres, and notices");
     }
 }
