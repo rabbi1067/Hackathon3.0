@@ -69,8 +69,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 || path.equals("/api/v1/auth/register")
                 || path.equals("/api/v1/auth/forgot-password")
                 || path.equals("/api/v1/auth/verify-otp")
-                || path.equals("/api/v1/auth/resend-otp")))
-                || ("GET".equals(request.getMethod()) && path.equals("/api/v1/auth/captcha"))) {
+                || path.equals("/api/v1/auth/resend-otp")))) {
             limit = authLimit;
             bucketGroup = "auth";
         } else if ("POST".equals(request.getMethod()) && path.startsWith("/api/v1/sos/")) {
