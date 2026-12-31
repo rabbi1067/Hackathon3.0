@@ -384,7 +384,7 @@ function ExamineePortalContent() {
           </button>
         </div>
 
-        <button type="button" onClick={() => setShowCreate(!showCreate)} className="btn-primary">
+        <button type="button" onClick={() => setShowCreate(!showCreate)} className="btn-primary mr-0.5 shrink-0">
           <Plus className="h-4 w-4" aria-hidden="true" />
           <span>{isBn ? "নতুন আবেদন" : "New Request"}</span>
         </button>
@@ -400,19 +400,52 @@ function ExamineePortalContent() {
       )}
 
       {requests.length === 0 && !showCreate && (
-        <section className="saas-card p-10 text-center">
-          <FileText className="mx-auto h-10 w-10 text-[var(--color-brand-primary)]" aria-hidden="true" />
-          <h2 className="mt-4 text-xl font-bold">{isBn ? "এখনো কোনো পরীক্ষার আবেদন নেই" : "No exam request yet"}</h2>
-          <p className="mx-auto mt-2 max-w-md text-sm text-[var(--color-text-secondary)]">
-            {isBn
-              ? "প্রথম আবেদন তৈরি করলেই এখানে অবস্থা, শ্রুতিলিপিকার ও প্রস্তুতির তালিকা দেখা যাবে।"
-              : "Create your first request to see its status, scribes and readiness checklist here."}
-          </p>
-          <button type="button" onClick={() => setShowCreate(true)} className="btn-primary mt-6">
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>{isBn ? "নতুন আবেদন তৈরি করুন" : "Create a request"}</span>
-          </button>
-        </section>
+        <div className="space-y-6">
+          <section className="grid grid-cols-2 gap-4 lg:grid-cols-4" aria-label={isBn ? "সারসংক্ষেপ" : "Summary"}>
+            <div className="saas-card p-5">
+              <div className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+                {isBn ? "মোট আবেদন" : "Exam Requests"}
+              </div>
+              <div className="mt-2 text-2xl font-bold text-[var(--color-brand-primary)]">0</div>
+              <div className="mt-1 text-xs text-[var(--color-text-muted)]">{isBn ? "শুরু করতে তৈরি করুন" : "Ready to create"}</div>
+            </div>
+            <div className="saas-card p-5">
+              <div className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+                {isBn ? "মূল শ্রুতিলেখক" : "Primary Scribe"}
+              </div>
+              <div className="mt-2 text-2xl font-bold">0 / 1</div>
+              <div className="mt-1 text-xs text-[var(--color-warning)]">{isBn ? "অপেক্ষমাণ" : "Not assigned"}</div>
+            </div>
+            <div className="saas-card p-5">
+              <div className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+                {isBn ? "ব্যাকআপ শ্রুতিলেখক" : "Backup Scribe"}
+              </div>
+              <div className="mt-2 text-2xl font-bold">0 / 1</div>
+              <div className="mt-1 text-xs text-[var(--color-text-muted)]">{isBn ? "সুরক্ষা ব্যাকআপ" : "Swap protection"}</div>
+            </div>
+            <div className="saas-card p-5">
+              <div className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+                {isBn ? "অতিরিক্ত সময়" : "Extra Time"}
+              </div>
+              <div className="mt-2 text-2xl font-bold text-[var(--color-success)]">0m</div>
+              <div className="mt-1 text-xs text-[var(--color-text-muted)]">{isBn ? "নীতিমালা ২০২৫ অনুযায়ী" : "Policy 2025.1-BD"}</div>
+            </div>
+          </section>
+
+          <section className="saas-card p-10 text-center">
+            <FileText className="mx-auto h-10 w-10 text-[var(--color-brand-primary)]" aria-hidden="true" />
+            <h2 className="mt-4 text-xl font-bold">{isBn ? "এখনো কোনো পরীক্ষার আবেদন নেই" : "No exam request yet"}</h2>
+            <p className="mx-auto mt-2 max-w-md text-sm text-[var(--color-text-secondary)]">
+              {isBn
+                ? "প্রথম আবেদন তৈরি করলেই এখানে অবস্থা, শ্রুতিলিপিকার ও প্রস্তুতির তালিকা দেখা যাবে।"
+                : "Create your first request to unlock scribe matching, policy extra time, and readiness tracking."}
+            </p>
+            <button type="button" onClick={() => setShowCreate(true)} className="btn-primary mt-6">
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>{isBn ? "নতুন আবেদন তৈরি করুন" : "Create a request"}</span>
+            </button>
+          </section>
+        </div>
       )}
 
       {/* New Request Popup Modal */}
