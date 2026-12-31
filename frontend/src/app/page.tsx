@@ -130,7 +130,7 @@ export default function HomePage() {
           <h1 className="text-4xl font-extrabold leading-[1.32] tracking-tight text-[var(--color-text-primary)] sm:text-5xl lg:text-[3.4rem]">
             {t("আপনার কথা,", "Your words,")}
             <br />
-            <span className="text-[var(--color-brand-primary)] underline decoration-[var(--color-brand-accent)] decoration-4 underline-offset-8">
+            <span className="text-[var(--color-brand-primary)]">
               {t("সাথীর কলম।", "a helping hand.")}
             </span>
           </h1>
@@ -211,11 +211,26 @@ export default function HomePage() {
             <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-success-bg)] text-[var(--color-brand-primary)]">
               <UsersRound className="h-5 w-5" aria-hidden="true" />
             </span>
-            <div>
-              <div className="text-2xl font-extrabold tracking-tight text-[var(--color-text-primary)]">{t("প্রায় ৫ লাখ", "~500K")}</div>
+            <div className="min-w-0 flex-1">
+              <div className="text-2xl font-extrabold tracking-tight text-[var(--color-text-primary)]">
+                {stats ? stats.demoRequestsTracked + stats.demoScribesAvailable + stats.approved : "—"}
+                <span className="ml-2 align-middle text-xs font-semibold text-[var(--color-brand-primary)]">{t("লাইভ কার্যক্রম", "live activity")}</span>
+              </div>
               <p className="mt-0.5 text-xs font-medium text-[var(--color-text-secondary)]">
-                {t("বাংলাদেশে দৃষ্টিপ্রতিবন্ধী মানুষ (আনুমানিক)", "Visually impaired citizens in Bangladesh (est.)")}
+                {stats
+                  ? t(
+                      `আবেদন ${stats.demoRequestsTracked} · শ্রুতিলেখক ${stats.demoScribesAvailable} · অনুমোদিত ${stats.approved}`,
+                      `Requests ${stats.demoRequestsTracked} · Scribes ${stats.demoScribesAvailable} · Approved ${stats.approved}`
+                    )
+                  : t("লাইভ তথ্য লোড হচ্ছে…", "Loading live counts…")}
               </p>
+              {stats && stats.demoRequestsTracked + stats.demoScribesAvailable + stats.approved > 0 && (
+                <div className="mt-2 flex h-1.5 w-full overflow-hidden rounded-full bg-[var(--color-bg-elevated)]" aria-hidden="true">
+                  <span className="bg-[var(--color-brand-primary)]" style={{ width: `${(stats.demoRequestsTracked / (stats.demoRequestsTracked + stats.demoScribesAvailable + stats.approved)) * 100}%` }} />
+                  <span className="bg-[var(--color-brand-accent)]" style={{ width: `${(stats.demoScribesAvailable / (stats.demoRequestsTracked + stats.demoScribesAvailable + stats.approved)) * 100}%` }} />
+                  <span className="bg-[var(--color-success)]" style={{ width: `${(stats.approved / (stats.demoRequestsTracked + stats.demoScribesAvailable + stats.approved)) * 100}%` }} />
+                </div>
+              )}
             </div>
           </div>
 

@@ -149,7 +149,7 @@ export function Navbar() {
     <Link href="/#steps" onClick={()=>setActiveNav("steps")} className={navCls("steps")}>{t("কীভাবে কাজ করে","How it works")}</Link>
     <Link href="/#policy-simulator" onClick={()=>setActiveNav("eligibility")} className={navCls("eligibility")}>{t("যোগ্যতা যাচাই","Eligibility")}</Link>
     <Link href="/#help" onClick={()=>setActiveNav("help")} className={navCls("help")}>{t("সহায়তা","Help")}</Link>
-    <Link href="/features" className="text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition">{t("টুলস","Tools")}</Link>
+    <Link href="/features" onClick={()=>setActiveNav("tools")} aria-current={pathname.startsWith("/features")?"page":undefined} className={pathname.startsWith("/features")||activeNav==="tools"?"relative text-[var(--color-brand-primary)] after:absolute after:-bottom-1.5 after:left-0 after:right-0 after:h-0.5 after:rounded-full after:bg-[var(--color-brand-primary)]":"text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition"}>{t("টুলস","Tools")}</Link>
 
   </>;
   return <>
