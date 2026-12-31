@@ -70,20 +70,56 @@ function FeaturesContent() {
     [router]
   );
 
-  /* Combined Centre Access + Zero-PII QR Exam Pass */
-  const passId = "SS-2026-PASS-01";
+  /* Combined Centre Access + Zero-PII QR Exam Pass (live DB request when signed in) */
+  type MiniExamReq = {
+    id: string;
+    examLevel: string;
+    status: string;
+    extraTimeMinutes: number;
+    policyVersion: string;
+    centreName: string;
+  };
+  const [myReqs, setMyReqs] = useState<MiniExamReq[]>([]);
+  const [selectedReqId, setSelectedReqId] = useState<string>("");
+  const [verifyInput, setVerifyInput] = useState("");
+  const [verifyOpen, setVerifyOpen] = useState(false);
+  const [verifyResult, setVerifyResult] = useState<{ ok: boolean; msg: string; data?: Record<string, string | number | boolean> } | null>(null);
+  const showCentreQr = activeTool === "centres" || activeTool === "qr";
+
+  useEffect(() => {
+    if (!showCentreQr || !user || user.role === "SCRIBE") {
+      setMyReqs([]);
+      return;
+    }
+    apiRequest<MiniExamReq[]>("/api/v1/examination-requests")
+      .then((list) => {
+        const rows = Array.isArray(list) ? list : [];
+        setMyReqs(rows);
+        if (rows.length > 0 && !selectedReqId) setSelectedReqId(rows[0].id);
+      })
+      .catch(() => setMyReqs([]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showCentreQr, user?.id, user?.role]);
+
+  const activeReq = myReqs.find((r) => r.id === selectedReqId) ?? myReqs[0] ?? null;
+  const passId = activeReq ? `SS-${activeReq.id.slice(0, 8).toUpperCase()}` : "SS-2026-PREVIEW";
+  const passStatus = activeReq ? activeReq.status : "PREVIEW";
+  const passExtra = activeReq ? activeReq.extraTimeMinutes : 45;
+  const passPolicy = activeReq ? activeReq.policyVersion : "2025.1-BD";
+  const passCentre = activeReq ? activeReq.centreName : t("নমুনা পরীক্ষা কেন্দ্র", "Sample Exam Centre");
   const qrPayload = JSON.stringify({
     v: 1,
     passId,
-    status: "PREVIEW",
-    extraMinutes: 45,
-    policy: "2025.1-BD",
+    level: activeReq ? activeReq.examLevel : "SSC",
+    status: passStatus,
+    extraMinutes: passExtra,
+    policy: passPolicy,
+    centre: passCentre,
     pii: false,
   });
   const [qr, setQr] = useState("");
   const [showPayload, setShowPayload] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const showCentreQr = activeTool === "centres" || activeTool === "qr";
 
   useEffect(() => {
     if (!showCentreQr) return;
@@ -91,6 +127,35 @@ function FeaturesContent() {
       .then(setQr)
       .catch(() => setQr(""));
   }, [showCentreQr, qrPayload]);
+
+  const verifyQrPayload = () => {
+    const raw = verifyInput.trim();
+    if (!raw) {
+      setVerifyResult({ ok: false, msg: t("QR পেলোড পেস্ট করুন।", "Paste a QR payload to decode.") });
+      return;
+    }
+    try {
+      const obj = JSON.parse(raw) as Record<string, unknown>;
+      if (!obj.passId || !obj.policy || obj.pii !== false) {
+        setVerifyResult({ ok: false, msg: t("অবৈধ বা PII-যুক্ত পেলোড।", "Invalid or non-Zero-PII pass payload.") });
+        return;
+      }
+      setVerifyResult({
+        ok: true,
+        msg: t("বৈধ জিরো-PII পাস স্ট্রাকচার।", "Valid Zero-PII exam pass structure."),
+        data: {
+          passId: String(obj.passId),
+          level: String(obj.level ?? "—"),
+          status: String(obj.status ?? "—"),
+          extraMinutes: Number(obj.extraMinutes ?? 0),
+          policy: String(obj.policy),
+          centre: String(obj.centre ?? "—"),
+        },
+      });
+    } catch {
+      setVerifyResult({ ok: false, msg: t("JSON ফরম্যাট সঠিক নয়।", "Could not parse QR JSON payload.") });
+    }
+  };
 
   const copyText = async (value: string, key: string, label: string) => {
     try {
@@ -457,23 +522,37 @@ function FeaturesContent() {
               <div className="flex flex-wrap items-start justify-between gap-3 pb-4">
                 <div className="min-w-0">
                   <div className="text-[11px] font-semibold text-[var(--color-text-muted)]">
-                    {t("এক্সাম পাস আইডি (নমুনা)", "Exam Pass ID (Preview)")}
+                    {activeReq ? t("লাইভ এক্সাম পাস আইডি", "Live Exam Pass ID") : t("এক্সাম পাস আইডি (নমুনা)", "Exam Pass ID (Preview)")}
                   </div>
                   <div className="mt-0.5 truncate font-mono text-xl font-extrabold tracking-tight sm:text-2xl">
                     {passId}
                   </div>
+                  {myReqs.length > 1 && (
+                    <select
+                      value={selectedReqId}
+                      onChange={(e) => setSelectedReqId(e.target.value)}
+                      className="input-field mt-2 min-h-8 max-w-xs py-1 text-xs"
+                      aria-label={t("পরীক্ষা নির্বাচন", "Select exam request")}
+                    >
+                      {myReqs.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.examLevel} · {r.centreName} ({r.status})
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
-                <span className="status-badge status-warning text-[10px]">
-                  {t("অনুমোদনে সাইনড QR ইস্যু", "Signed on Approval")}
+                <span className={`status-badge text-[10px] ${passStatus === "APPROVED" ? "status-success" : "status-warning"}`}>
+                  {passStatus}
                 </span>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 py-3.5 text-xs">
                 <span className="font-medium text-[var(--color-text-muted)]">
-                  {t("নীতিমালা ও অতিরিক্ত সময়", "Policy & Extra Time")}
+                  {t("কেন্দ্র ও নীতিমালা", "Centre & Policy")}
                 </span>
                 <span className="rounded-full bg-[var(--color-success-bg)] px-3 py-1 font-bold text-[var(--color-brand-primary)]">
-                  2025.1-BD · +45m
+                  {passPolicy} · +{passExtra}m
                 </span>
               </div>
 
@@ -509,6 +588,9 @@ function FeaturesContent() {
                   {t("নাম, ফোন বা মেডিকেল তথ্য থাকে না", "No name, phone or medical data included")}
                 </span>
                 <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => setVerifyOpen((v) => !v)} className="btn-secondary px-3.5 py-2 text-xs">
+                    {verifyOpen ? t("যাচাই বন্ধ", "Hide Verifier") : t("QR যাচাই করুন", "Verify QR")}
+                  </button>
                   <button type="button" onClick={downloadQr} className="btn-secondary px-3.5 py-2 text-xs">
                     <Download className="h-3.5 w-3.5" /> {t("QR (PNG)", "QR (PNG)")}
                   </button>
@@ -522,6 +604,40 @@ function FeaturesContent() {
                   </button>
                 </div>
               </div>
+
+              {verifyOpen && (
+                <div className="space-y-2.5 pt-4">
+                  <div className="flex flex-wrap gap-2">
+                    <input
+                      value={verifyInput}
+                      onChange={(e) => setVerifyInput(e.target.value)}
+                      placeholder={t("স্ক্যান করা QR JSON পেলোড এখানে পেস্ট করুন...", "Paste scanned QR JSON payload to decode & verify...")}
+                      className="input-field min-h-9 flex-1 font-mono text-xs"
+                    />
+                    <button type="button" onClick={verifyQrPayload} className="btn-primary px-4 py-1.5 text-xs">
+                      {t("ডিকোড করুন", "Decode")}
+                    </button>
+                  </div>
+                  {verifyResult && (
+                    <div className={`rounded-xl border p-3 text-xs ${
+                      verifyResult.ok
+                        ? "border-[var(--color-success-border)] bg-[var(--color-success-bg)]"
+                        : "border-[var(--color-danger-border)] bg-[var(--color-danger-bg)]"
+                    }`}>
+                      <div className="font-bold">{verifyResult.msg}</div>
+                      {verifyResult.data && (
+                        <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px]">
+                          <span>ID: {String(verifyResult.data.passId)}</span>
+                          <span>Level: {String(verifyResult.data.level)}</span>
+                          <span>Status: {String(verifyResult.data.status)}</span>
+                          <span>Extra: +{String(verifyResult.data.extraMinutes)}m</span>
+                          <span>Policy: {String(verifyResult.data.policy)}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </section>
 
