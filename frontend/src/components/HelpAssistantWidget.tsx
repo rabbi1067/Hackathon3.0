@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { MessageSquareText, Send, X } from "lucide-react";
+import { ArrowUp, MessageSquareText, X } from "lucide-react";
 import { useApp } from "@/shared/components/AppContext";
 import { BrandLogo } from "@/components/BrandLogo";
 import { apiRequest } from "@/shared/lib/api";
@@ -98,27 +98,28 @@ export function HelpAssistantWidget() {
 
   const panelBody = (
     <>
-      {/* Mobile drag handle */}
-      <div className="mx-auto mt-2.5 h-1.5 w-10 rounded-full bg-white/30 lg:hidden" aria-hidden="true" />
-      {/* Header */}
-      <div className="flex items-center justify-between gap-2 border-b border-[var(--color-border)] bg-[var(--color-sidebar-bg)] px-4 py-3 text-white">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <BrandLogo size={32} />
-          <div className="min-w-0">
-            <div className="truncate text-sm font-bold">{isBn ? "শ্রুতিসাথী হেল্প" : "ShrutiSathi Help"}</div>
-            <div className="text-[10px] font-medium text-[#86d8a6]">
-              {mode === "GEMINI" ? "Gemini Live API" : isBn ? "পলিসি FAQ মোড" : "Policy FAQ Mode"}
+      {/* Header (drag handle sits seamlessly inside the dark top bar on mobile) */}
+      <div className="bg-[var(--color-sidebar-bg)] px-4 pb-3 pt-2.5 text-white lg:pt-3">
+        <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-white/25 lg:hidden" aria-hidden="true" />
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <BrandLogo size={32} />
+            <div className="min-w-0">
+              <div className="truncate text-sm font-bold">{isBn ? "শ্রুতিসাথী হেল্প" : "ShrutiSathi Help"}</div>
+              <div className="text-[10px] font-medium text-[#86d8a6]">
+                {mode === "GEMINI" ? "Gemini Live API" : isBn ? "পলিসি FAQ মোড" : "Policy FAQ Mode"}
+              </div>
             </div>
           </div>
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            aria-label={isBn ? "বন্ধ করুন" : "Close assistant"}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-300 transition hover:bg-white/15 hover:text-white"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => setOpen(false)}
-          aria-label={isBn ? "বন্ধ করুন" : "Close assistant"}
-          className="rounded-lg p-1.5 text-slate-300 transition hover:bg-white/15 hover:text-white"
-        >
-          <X className="h-4 w-4" />
-        </button>
       </div>
 
       {/* Messages */}
@@ -166,27 +167,29 @@ export function HelpAssistantWidget() {
         <div ref={endRef} />
       </div>
 
-      {/* Input */}
+      {/* Modern Pill Composer with Crisp Circular Send Button */}
       <form
         onSubmit={handleSubmit}
-        className="flex items-center gap-2 border-t border-[var(--color-border)] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+        className="border-t border-[var(--color-border)] bg-[var(--color-surface)] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
       >
-        <input
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          maxLength={500}
-          placeholder={isBn ? "প্রশ্ন লিখুন..." : "Ask a question..."}
-          aria-label={isBn ? "প্রশ্ন লিখুন" : "Ask a question"}
-          className="input-field min-h-10 flex-1 py-2 text-sm"
-        />
-        <button
-          type="submit"
-          disabled={busy || input.trim().length < 2}
-          aria-label={isBn ? "পাঠান" : "Send"}
-          className="btn-primary h-10 w-10 shrink-0 rounded-xl p-0 disabled:opacity-50"
-        >
-          <Send className="h-4 w-4" />
-        </button>
+        <div className="flex items-center gap-2 rounded-full border border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] py-1.5 pl-4 pr-1.5 transition focus-within:border-[var(--color-brand-primary)] focus-within:ring-2 focus-within:ring-[var(--color-brand-primary)]/20">
+          <input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            maxLength={500}
+            placeholder={isBn ? "যেকোনো প্রশ্ন লিখুন..." : "Ask a question..."}
+            aria-label={isBn ? "প্রশ্ন লিখুন" : "Ask a question"}
+            className="min-w-0 flex-1 bg-transparent text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={busy || input.trim().length < 2}
+            aria-label={isBn ? "পাঠান" : "Send message"}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-brand-primary)] text-[var(--color-brand-primary-text)] shadow-sm transition hover:scale-105 hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
+          >
+            <ArrowUp className="h-4 w-4 stroke-[2.5]" aria-hidden="true" />
+          </button>
+        </div>
       </form>
     </>
   );
