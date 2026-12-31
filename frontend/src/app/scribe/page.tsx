@@ -331,7 +331,7 @@ function ScribePortalContent() {
       }
     >
       <div className="space-y-6">
-        {user.role !== "SCRIBE" && user.role !== "ADMIN" && (
+        {user.role !== "SCRIBE" && user.role !== "ADMIN" && user.role !== "SUPER_ADMIN" && (
           <div className="saas-card flex flex-wrap items-center justify-between gap-3 border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] p-4 text-sm">
             <span>{isBn ? "এটি শ্রুতিলিপিকারদের ড্যাশবোর্ড।" : "This is the scribe workspace."}</span>
             <Link href={user.role === "EXAMINEE" ? "/examinee" : "/authority"} className="btn-primary px-4 py-1.5 text-xs">

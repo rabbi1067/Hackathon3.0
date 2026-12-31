@@ -45,7 +45,7 @@ export default function SupportPage() {
       subtitle={
         user.role === "SCRIBE"
           ? isBn ? "সময়সূচি, মতামত ও অভিযোগ" : "Availability, feedback and reports"
-          : user.role === "ADMIN"
+          : user.role === "ADMIN" || user.role === "SUPER_ADMIN"
             ? isBn ? "শ্রুতিলিপিকার তালিকা, মতামত ও অভিযোগ নিষ্পত্তি" : "Scribe roster, feedback and report resolution"
             : isBn ? "মতামত ও অভিযোগ পাঠান" : "Send feedback or a report"
       }

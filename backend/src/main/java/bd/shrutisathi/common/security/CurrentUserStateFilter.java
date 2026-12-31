@@ -63,7 +63,9 @@ public class CurrentUserStateFilter extends OncePerRequestFilter {
         return "POST".equals(method) && ("/api/v1/auth/login".equals(path)
                 || "/api/v1/auth/register".equals(path)
                 || "/api/v1/auth/logout".equals(path)
-                || "/api/v1/auth/forgot-password".equals(path));
+                || "/api/v1/auth/forgot-password".equals(path)
+                || "/api/v1/auth/verify-otp".equals(path)
+                || "/api/v1/auth/resend-otp".equals(path));
     }
 
     @Override

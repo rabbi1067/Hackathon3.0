@@ -94,7 +94,7 @@ export interface AuthUser {
   fullName: string;
   email: string;
   phoneMasked: string;
-  role: "EXAMINEE" | "SCRIBE" | "AUTHORITY" | "ADMIN";
+  role: "EXAMINEE" | "SCRIBE" | "AUTHORITY" | "ADMIN" | "SUPER_ADMIN";
   verified: boolean;
   demoAccount: boolean;
   avatarUrl?: string;

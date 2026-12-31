@@ -39,7 +39,7 @@ import {
  * dashboard view are labelled "Live". /features stays the full overview.
  */
 
-export type RoleKey = "EXAMINEE" | "SCRIBE" | "AUTHORITY" | "ADMIN";
+export type RoleKey = "EXAMINEE" | "SCRIBE" | "AUTHORITY" | "ADMIN" | "SUPER_ADMIN";
 
 export interface RoleFeature {
   href: string;
@@ -83,6 +83,15 @@ export const ROLE_FEATURES: Record<RoleKey, RoleFeature[]> = {
     { href: "/authority?view=activity", icon: Activity, kind: "live", titleBn: "অডিট লগ", titleEn: "Audit log", descBn: "কে কী করেছেন, যাচাইযোগ্য", descEn: "Who did what, verifiable" },
     { href: "/authority?view=sos", icon: LifeBuoy, kind: "live", titleBn: "SOS আগ্রহ", titleEn: "SOS interests", descBn: "সিন্থেটিক ডেমো আগ্রহের তালিকা", descEn: "Synthetic demo interest list" },
   ],
+  SUPER_ADMIN: [
+    { href: "/authority?view=review", icon: ClipboardCheck, kind: "live", titleBn: "রিভিউ ও সিমুলেটেড SMS", titleEn: "Reviews & simulated SMS", descBn: "সম্মতির ডেমো SMS এখানে", descEn: "Guardian consent demo SMS" },
+    { href: "/authority?view=users", icon: Gauge, kind: "live", titleBn: "ইউজার ব্যবস্থাপনা", titleEn: "User management", descBn: "ভূমিকা, ব্লক, যাচাই", descEn: "Roles, blocking, verification" },
+    { href: "/authority?view=requests", icon: ClipboardCheck, kind: "live", titleBn: "সব আবেদন", titleEn: "All requests", descBn: "আবেদন দেখুন ও ঠিক করুন", descEn: "Inspect and fix requests" },
+    { href: "/features#policy", icon: SlidersHorizontal, kind: "demo", titleBn: "নীতিমালা সিমুলেটর", titleEn: "Policy simulator / diff", descBn: "নিয়ম বদলালে প্রভাব দেখুন", descEn: "See impact of rule changes" },
+    { href: "/authority?view=analytics", icon: BarChart3, kind: "live", titleBn: "রিপোর্ট ও অ্যানালিটিক্স", titleEn: "Reports & analytics", descBn: "আসল আবেদনের হিসাব", descEn: "Counts from real requests" },
+    { href: "/authority?view=activity", icon: Activity, kind: "live", titleBn: "অডিট লগ", titleEn: "Audit log", descBn: "কে কী করেছেন, যাচাইযোগ্য", descEn: "Who did what, verifiable" },
+    { href: "/authority?view=sos", icon: LifeBuoy, kind: "live", titleBn: "SOS আগ্রহ", titleEn: "SOS interests", descBn: "সিন্থেটিক ডেমো আগ্রহের তালিকা", descEn: "Synthetic demo interest list" },
+  ],
 };
 
 export const ROLE_LABEL: Record<RoleKey, { bn: string; en: string }> = {
@@ -90,6 +99,7 @@ export const ROLE_LABEL: Record<RoleKey, { bn: string; en: string }> = {
   SCRIBE: { bn: "শ্রুতিলিপিকার", en: "Scribe" },
   AUTHORITY: { bn: "পরীক্ষা কর্তৃপক্ষ", en: "Exam Authority" },
   ADMIN: { bn: "অ্যাডমিন", en: "Admin" },
+  SUPER_ADMIN: { bn: "সুপার অ্যাডমিন", en: "Super Admin" },
 };
 
 export function cleanDisplayName(name: string): string {
@@ -236,6 +246,16 @@ export const ROLE_SIDEBAR: Record<RoleKey, SidebarItem[]> = {
     { href: "/authority?view=sos", icon: HeartHandshake, bn: "SOS আগ্রহ", en: "SOS interests" },
     { href: "/authority?view=stories", icon: MessageSquare, bn: "সফলতার গল্প", en: "Stories" },
   ],
+  SUPER_ADMIN: [
+    { href: "/authority?view=overview", icon: LayoutDashboard, bn: "ওভারভিউ", en: "Overview" },
+    { href: "/authority?view=review", icon: EyeOff, bn: "রিভিউ", en: "Reviews" },
+    { href: "/authority?view=users", icon: Users, bn: "ইউজার", en: "Users" },
+    { href: "/authority?view=requests", icon: ClipboardList, bn: "রিকোয়েস্ট", en: "Requests" },
+    { href: "/authority?view=analytics", icon: BarChart3, bn: "রিপোর্ট ও অ্যানালিটিক্স", en: "Reports & analytics" },
+    { href: "/authority?view=activity", icon: Activity, bn: "অ্যাক্টিভিটি লগ", en: "Activity log" },
+    { href: "/authority?view=sos", icon: HeartHandshake, bn: "SOS আগ্রহ", en: "SOS interests" },
+    { href: "/authority?view=stories", icon: MessageSquare, bn: "সফলতার গল্প", en: "Stories" },
+  ],
 };
 
 export const ROLE_TOOLS: Record<RoleKey, SidebarItem[]> = {
@@ -256,6 +276,11 @@ export const ROLE_TOOLS: Record<RoleKey, SidebarItem[]> = {
     { href: "/features?tool=centres", icon: Building2, bn: "কেন্দ্রের সুবিধা", en: "Centre access" },
   ],
   ADMIN: [
+    { href: "/features?tool=policy", icon: SlidersHorizontal, bn: "পলিসি সিমুলেটর", en: "Policy simulator" },
+    { href: "/features?tool=notice", icon: FileSearch, bn: "পরীক্ষার নোটিশ", en: "Notices" },
+    { href: "/features?tool=centres", icon: Building2, bn: "কেন্দ্রের সুবিধা", en: "Centre access" },
+  ],
+  SUPER_ADMIN: [
     { href: "/features?tool=policy", icon: SlidersHorizontal, bn: "পলিসি সিমুলেটর", en: "Policy simulator" },
     { href: "/features?tool=notice", icon: FileSearch, bn: "পরীক্ষার নোটিশ", en: "Notices" },
     { href: "/features?tool=centres", icon: Building2, bn: "কেন্দ্রের সুবিধা", en: "Centre access" },

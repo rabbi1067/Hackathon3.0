@@ -3,7 +3,7 @@ import NextImage from "next/image";
 
 import Link from "next/link";
 import { ChangeEvent, FormEvent, useEffect, useState } from "react";
-import { Camera, Lock, ShieldAlert, Trash2, UserCircle2 } from "lucide-react";
+import { Camera, Lock, ShieldAlert, Trash2 } from "lucide-react";
 import { useApp } from "@/shared/components/AppContext";
 import { useToast } from "@/components/ToastProvider";
 import { DashboardShell } from "@/components/DashboardShell";
@@ -63,32 +63,48 @@ export default function ProfilePage() {
     }
   };
 
-  const handleAvatarChange = (e: ChangeEvent<HTMLInputElement>) => {
+  const handleAvatarChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
       pushToast("Please select a PNG, JPEG, or WebP image.", "error");
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      pushToast(isBn ? "ছবির আকার ৫ MB-এর কম হতে হবে।" : "Image must be under 5 MB.", "error");
+    if (file.size > 10 * 1024 * 1024) {
+      pushToast(isBn ? "ছবির আকার ১০ MB-এর কম হতে হবে।" : "Image must be under 10 MB.", "error");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = async () => {
-      try {
-        const updated = await apiRequest<ProfileDto>("/api/v1/users/profile/avatar", {
-          method: "POST",
-          body: JSON.stringify({ dataUrl: String(reader.result) }),
-        });
-        setProfile(updated);
-        await refreshUser();
-        pushToast(isBn ? "প্রোফাইল ছবি আপলোড হয়েছে।" : "Profile photo updated.", "success");
-      } catch (err) {
-        pushToast(err instanceof ApiClientError ? err.message : "Upload failed", "error");
+    try {
+      const bitmap = await createImageBitmap(file);
+      let width = Math.min(bitmap.width, 512);
+      let height = Math.max(1, Math.round(bitmap.height * (width / bitmap.width)));
+      let dataUrl = "";
+      for (let attempt = 0; attempt < 8; attempt += 1) {
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("Image processing is unavailable.");
+        context.drawImage(bitmap, 0, 0, width, height);
+        dataUrl = canvas.toDataURL("image/jpeg", Math.max(0.45, 0.84 - attempt * 0.06));
+        if (dataUrl.length <= 280_000) break;
+        width = Math.max(96, Math.round(width * 0.8));
+        height = Math.max(1, Math.round(bitmap.height * (width / bitmap.width)));
       }
-    };
-    reader.readAsDataURL(file);
+      bitmap.close();
+      if (dataUrl.length > 280_000) throw new Error(isBn ? "ছবিটি ২০০ KB-এর কম করা যায়নি।" : "Could not resize image below 200 KB.");
+      const updated = await apiRequest<ProfileDto>("/api/v1/users/me/avatar", {
+        method: "PATCH",
+        body: JSON.stringify({ avatarUrl: dataUrl }),
+      });
+      setProfile(updated);
+      await refreshUser();
+      pushToast(isBn ? "প্রোফাইল ছবি আপলোড হয়েছে।" : "Profile photo updated.", "success");
+    } catch (err) {
+      pushToast(err instanceof ApiClientError ? err.message : err instanceof Error ? err.message : "Upload failed", "error");
+    } finally {
+      e.target.value = "";
+    }
   };
 
   const handleRemoveAvatar = async () => {
@@ -138,13 +154,15 @@ export default function ProfilePage() {
               {profile.avatarUrl ? (
                 <NextImage unoptimized width={144} height={144} src={profile.avatarUrl} alt="Profile photo" className="h-full w-full object-cover" />
               ) : (
-                <UserCircle2 className="h-20 w-20 text-[var(--color-text-muted)]" />
+                <span aria-label={profile.fullName} className="flex h-full w-full items-center justify-center bg-[var(--color-brand-primary)] text-4xl font-bold text-[var(--color-brand-primary-text)]">
+                  {(profile.fullName?.[0] ?? profile.email?.[0] ?? "U").toUpperCase()}
+                </span>
               )}
             </div>
             <h2 className="mt-4 text-xl font-bold">{profile.fullName}</h2>
             <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">{profile.email}</p>
             <div className="mt-2 flex gap-2">
-              <span className="status-badge status-success">{profile.role}</span>
+              <span className="status-badge status-success">{profile.role === "SUPER_ADMIN" ? "Super Admin" : profile.role}</span>
               <span className="status-badge border-[var(--color-border-strong)] text-[var(--color-text-secondary)]">
                 {profile.verified ? "Verified" : "Pending"}
               </span>
@@ -171,7 +189,7 @@ export default function ProfilePage() {
                 <span>{isBn ? "ছবি রিমুভ" : "Remove Photo"}</span>
               </button>
             </div>
-            <p className="mt-3 text-[11px] text-[var(--color-text-muted)]">{isBn ? "PNG / JPG / WebP • ≤ ৫ MB" : "PNG / JPG / WebP • ≤ 5 MB"}</p>
+            <p className="mt-3 text-[11px] text-[var(--color-text-muted)]">{isBn ? "PNG / JPG / WebP • স্বয়ংক্রিয়ভাবে ২০০ KB-তে সংকুচিত" : "PNG / JPG / WebP • resized to 200 KB"}</p>
           </section>
 
           {/* Details Form */}

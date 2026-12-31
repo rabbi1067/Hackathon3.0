@@ -18,7 +18,8 @@ const DEMO_ACCOUNTS = [
   { role: "EXAMINEE", email: "examinee@shrutisathi.demo", titleBn: "পরীক্ষার্থী", titleEn: "Examinee", subBn: "আবেদন ও শ্রুতিলেখক নির্বাচন", subEn: "Requests & scribe matching", dest: "/examinee" },
   { role: "SCRIBE", email: "scribe@shrutisathi.demo", titleBn: "শ্রুতিলেখক (শ্রেণি ৮)", titleEn: "Scribe (Class 8)", subBn: "আমন্ত্রণ গ্রহণ ও সম্মতি", subEn: "Invitations & conflict check", dest: "/scribe" },
   { role: "AUTHORITY", email: "authority@shrutisathi.demo", titleBn: "পরীক্ষা কর্তৃপক্ষ", titleEn: "Exam Authority", subBn: "রিভিউ ও অনুমোদন সিদ্ধান্ত", subEn: "Reviews & own activity log", dest: "/authority" },
-  { role: "ADMIN", email: "admin@shrutisathi.demo", titleBn: "সুপার অ্যাডমিন", titleEn: "Super Admin", subBn: "সব ইউজার, রিপোর্ট ও অডিট লগ", subEn: "Full platform & all audit logs", dest: "/authority" },
+  { role: "ADMIN", email: "admin@shrutisathi.demo", titleBn: "অ্যাডমিন", titleEn: "Admin", subBn: "সব ইউজার, রিপোর্ট ও অডিট লগ", subEn: "Full platform & all audit logs", dest: "/authority" },
+  { role: "SUPER_ADMIN", email: "superadmin@shrutisathi.demo", titleBn: "সুপার অ্যাডমিন", titleEn: "Super Admin", subBn: "সম্পূর্ণ প্রশাসনিক কর্তৃত্ব", subEn: "Full admin & authority access", dest: "/authority" },
 ];
 
 function GoogleIcon() {
@@ -39,7 +40,7 @@ export default function LoginPage() {
   const isBn = lang === "bn";
   const t = (bn: string, en: string) => (isBn ? bn : en);
 
-  const [mode, setMode] = useState<"login" | "signup" | "forgot">("login");
+  const [mode, setMode] = useState<"login" | "signup" | "forgot" | "otp">("login");
   const [scribe, choose] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -47,6 +48,20 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [captcha, setCaptcha] = useState<{ question: string; token: string } | null>(null);
+  const [captchaAnswer, setCaptchaAnswer] = useState("");
+  const [website, setWebsite] = useState("");
+  const [otp, setOtp] = useState("");
+  const [otpEmail, setOtpEmail] = useState("");
+
+  async function loadCaptcha() {
+    try {
+      setCaptcha(await apiRequest<{ question: string; token: string }>("/api/v1/auth/captcha"));
+      setCaptchaAnswer("");
+    } catch {
+      setCaptcha(null);
+    }
+  }
 
   useEffect(() => {
     const join = new URLSearchParams(location.search).get("join");
@@ -54,28 +69,49 @@ export default function LoginPage() {
       setMode("signup");
       choose(join === "scribe");
     }
+    const oauthError = new URLSearchParams(location.search).get("error");
+    if (oauthError === "google_not_configured") {
+      setError(t("Google লগইন এখনো কনফিগার করা হয়নি।", "Google sign-in is not configured yet."));
+    } else if (oauthError) {
+      setError(t("Google দিয়ে লগইন করা যায়নি। আবার চেষ্টা করুন।", "Google sign-in failed. Please try again."));
+    }
+    void loadCaptcha();
   }, []);
 
-  const performLogin = async (loginEmail: string, loginPass: string, redirectTo?: string) => {
+  const performLogin = async (loginEmail: string, loginPass: string, redirectTo?: string, demo = false) => {
     setError(null);
     setNotice(null);
     setLoading(true);
     try {
       const user = await apiRequest<AuthUser>("/api/v1/auth/login", {
         method: "POST",
-        body: JSON.stringify({ email: loginEmail, password: loginPass }),
+        body: JSON.stringify({
+          email: loginEmail,
+          password: loginPass,
+          website,
+          ...(demo ? {} : { captchaToken: captcha?.token, captchaAnswer }),
+        }),
       });
       await refreshUser();
       announce(`Signed in as ${user.role}`);
       pushToast(t("লগইন সফল হয়েছে!", "Login successful!"), "success");
       if (redirectTo) router.push(redirectTo);
-      else if (user.role === "AUTHORITY" || user.role === "ADMIN") router.push("/authority");
+      else if (user.role === "AUTHORITY" || user.role === "ADMIN" || user.role === "SUPER_ADMIN") router.push("/authority");
       else if (user.role === "SCRIBE") router.push("/scribe");
       else router.push("/examinee");
     } catch (e) {
       const msg = e instanceof ApiClientError ? e.message : t("লগইন ব্যর্থ হয়েছে। ইমেইল ও পাসওয়ার্ড যাচাই করুন।", "Invalid credentials or server unavailable.");
+      if (e instanceof ApiClientError && e.code === "EMAIL_NOT_VERIFIED") {
+        setOtpEmail(loginEmail);
+        setOtp("");
+        setMode("otp");
+        setError(null);
+        setNotice(t("আপনার ইমেইলে পাঠানো ৬ সংখ্যার কোডটি লিখুন।", "Enter the 6-digit code sent to your email."));
+        return;
+      }
       setError(msg);
       pushToast(msg, "error");
+      if (!demo) void loadCaptcha();
     } finally {
       setLoading(false);
     }
@@ -85,6 +121,26 @@ export default function LoginPage() {
     e.preventDefault();
     setError(null);
     setNotice(null);
+
+    if (mode === "otp") {
+      setLoading(true);
+      try {
+        await apiRequest("/api/v1/auth/verify-otp", {
+          method: "POST",
+          body: JSON.stringify({ email: otpEmail, otp }),
+        });
+        setMode("login");
+        setEmail(otpEmail);
+        setOtp("");
+        setNotice(t("ইমেইল যাচাই হয়েছে। এখন লগইন করুন।", "Email verified. You can now sign in."));
+      } catch (err) {
+        const msg = err instanceof ApiClientError ? err.message : t("কোড যাচাই করা যায়নি।", "Could not verify code.");
+        setError(msg);
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
 
     if (mode === "forgot") {
       setLoading(true);
@@ -155,7 +211,7 @@ export default function LoginPage() {
 
     setLoading(true);
     try {
-      const created = await apiRequest<{ email: string }>("/api/v1/auth/register", {
+      const created = await apiRequest<{ email: string; requiresOtp: boolean }>("/api/v1/auth/register", {
         method: "POST",
         body: JSON.stringify({
           ...fields,
@@ -163,16 +219,25 @@ export default function LoginPage() {
           password,
           role: scribe ? "SCRIBE" : "EXAMINEE",
           grade: scribe ? Number(fields.grade) : undefined,
+          captchaToken: captcha?.token,
+          captchaAnswer,
+          website,
         }),
       });
-      pushToast(
-        t("অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে! এখন ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।", "Account created successfully! Please sign in with your email and password."),
-        "success",
-      );
       setEmail(created.email);
       setPassword("");
-      setMode("login");
-      setError("");
+      if (created.requiresOtp) {
+        setOtpEmail(created.email);
+        setMode("otp");
+        setNotice(t("আপনার ইমেইলে পাঠানো ৬ সংখ্যার কোড লিখে নিবন্ধন সম্পন্ন করুন।", "Enter the 6-digit email code to finish registration."));
+        pushToast(t("যাচাইকরণ কোড ইমেইলে পাঠানো হয়েছে।", "Verification code sent to your email."), "success");
+      } else {
+        setMode("login");
+        setError("");
+        setNotice(t("অ্যাকাউন্ট তৈরি হয়েছে। এখন ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।", "Account created. Sign in with your email and password."));
+        pushToast(t("অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে!", "Account created successfully!"), "success");
+      }
+      void loadCaptcha();
     } catch (err) {
       const msg = err instanceof Error ? err.message : t("আবার চেষ্টা করুন।", "Could not create account.");
       setError(msg);
@@ -223,22 +288,48 @@ export default function LoginPage() {
           <h1 className="text-2xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-3xl">
             {mode === "signup"
               ? t("নতুন অ্যাকাউন্ট খুলুন", "Create your account")
+              : mode === "otp"
+                ? t("ইমেইল যাচাই", "Verify your email")
               : mode === "forgot"
                 ? t("পাসওয়ার্ড রিসেট", "Reset password")
                 : t("শ্রুতিসাথীতে লগইন", "Sign in to ShrutiSathi")}
           </h1>
           {mode !== "signup" && (
             <p className="mt-1.5 text-sm text-[var(--color-text-muted)]">
-              {mode === "forgot"
+              {mode === "otp"
+                ? t("আপনার ইমেইলে পাঠানো কোডটি লিখুন।", "Enter the code sent to your email.")
+                : mode === "forgot"
                 ? t("আপনার নিবন্ধিত ইমেইল দিন।", "Enter your registered email address.")
                 : t("চালিয়ে যেতে ইমেইল ও পাসওয়ার্ড দিন।", "Enter your email and password to continue.")}
             </p>
           )}
 
           <form className="mt-6 grid gap-4" onSubmit={submit}>
-            {mode === "signup" && (
+            <input
+              name="website"
+              value={website}
+              onChange={(event) => setWebsite(event.target.value)}
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden="true"
+              className="absolute -left-[10000px] h-px w-px opacity-0"
+            />
+            {mode === "otp" && (
               <>
                 <label className="text-xs font-semibold text-[var(--color-text-secondary)]">
+                  {t("ইমেইল", "Email")}
+                  <input className="input-field mt-1.5" type="email" value={otpEmail} readOnly />
+                </label>
+                <label className="text-xs font-semibold text-[var(--color-text-secondary)]">
+                  {t("৬ সংখ্যার কোড", "6-digit code")}
+                  <input className="input-field mt-1.5" inputMode="numeric" autoComplete="one-time-code"
+                    pattern="[0-9]{6}" maxLength={6} required value={otp} onChange={(event) => setOtp(event.target.value)} />
+                </label>
+              </>
+            )}
+            {mode === "signup" && (
+              <>
+                {mode !== "otp" && <label className="text-xs font-semibold text-[var(--color-text-secondary)]">
                   {t("আমি একজন", "Role")}
                   <select className="input-field mt-1.5" value={scribe ? "SCRIBE" : "EXAMINEE"} onChange={(e) => choose(e.target.value === "SCRIBE")}>
                     <option value="EXAMINEE">{t("পরীক্ষার্থী", "Student / Examinee")}</option>
@@ -286,9 +377,9 @@ export default function LoginPage() {
                 className="input-field mt-1.5"
                 onChange={(e) => setEmail(e.target.value)}
               />
-            </label>
+            </label>}
 
-            {mode !== "forgot" && (
+            {mode !== "forgot" && mode !== "otp" && (
               <div>
                 <label htmlFor="pass" className="text-xs font-semibold text-[var(--color-text-secondary)]">
                   {t("পাসওয়ার্ড", "Password")}
@@ -326,6 +417,25 @@ export default function LoginPage() {
                     </button>
                   </div>
                 )}
+
+                {(mode === "login" || mode === "signup") && (
+                  <div className="grid grid-cols-[1fr_auto] items-end gap-2">
+                    <label className="text-xs font-semibold text-[var(--color-text-secondary)]">
+                      {t("নিরাপত্তা যাচাই", "Quick math check")}
+                      <div className="mt-1.5 flex items-center gap-2">
+                        <span className="min-w-24 rounded-lg border border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] px-3 py-2 text-center font-mono text-sm">
+                          {captcha?.question ?? "…"}
+                        </span>
+                        <input className="input-field min-w-0" type="number" min={2} max={18} required
+                          value={captchaAnswer} onChange={(event) => setCaptchaAnswer(event.target.value)}
+                          aria-label={t("গণিতের উত্তর", "Math answer")} />
+                      </div>
+                    </label>
+                    <button type="button" onClick={() => void loadCaptcha()} className="btn-secondary h-10 px-3 text-xs">
+                      {t("রিফ্রেশ", "Refresh")}
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 
@@ -347,6 +457,8 @@ export default function LoginPage() {
                 ? "Please wait…"
                 : mode === "signup"
                   ? t("অ্যাকাউন্ট খুলুন", "Create account")
+                  : mode === "otp"
+                    ? t("কোড যাচাই করুন", "Verify code")
                   : mode === "forgot"
                     ? t("রিসেট লিংক পাঠান", "Send reset link")
                     : t("সাইন ইন করুন", "Sign in")}
@@ -364,22 +476,13 @@ export default function LoginPage() {
                 <div className="flex-grow border-t border-[var(--color-border)]" />
               </div>
 
-              <button
-                type="button"
-                onClick={() =>
-                  pushToast(
-                    t(
-                      "Google OAuth প্রিভিউ — প্রোডাকশনে Client ID যুক্ত করলে সরাসরি চালু হবে। এখন নিচের ডেমো বাটন ব্যবহার করুন।",
-                      "Google OAuth preview — ready for production Client ID. Use the quick demo accounts below."
-                    ),
-                    "info"
-                  )
-                }
+              <a
+                href="/api/v1/auth/google/start"
                 className="btn-secondary w-full py-2.5 text-sm"
               >
                 <GoogleIcon />
                 <span>{t("Google দিয়ে চালিয়ে যান", "Continue with Google")}</span>
-              </button>
+              </a>
 
               {/* New Account Divider */}
               <div className="relative flex items-center pt-1">
@@ -396,6 +499,22 @@ export default function LoginPage() {
                 className="btn-secondary w-full py-2.5 text-sm font-bold"
               >
                 {t("নতুন অ্যাকাউন্ট তৈরি করুন", "Create account")}
+              </button>
+            </div>
+          ) : mode === "otp" ? (
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+              <button type="button" onClick={() => {
+                setLoading(true);
+                void apiRequest("/api/v1/auth/resend-otp", {
+                  method: "POST", body: JSON.stringify({ email: otpEmail }),
+                }).then(() => setNotice(t("নতুন কোড পাঠানো হলে ইমেইলে পাবেন।", "If verification is pending, a new code has been sent."))
+                  .catch(() => setError(t("কোড পাঠানো যায়নি।", "Could not resend code.")))
+                  .finally(() => setLoading(false));
+              }} disabled={loading} className="text-xs font-semibold text-[var(--color-brand-primary)] hover:underline">
+                {t("কোড আবার পাঠান", "Resend code")}
+              </button>
+              <button type="button" onClick={() => { setMode("login"); setError(null); setNotice(null); }} className="text-xs font-semibold text-[var(--color-brand-primary)] hover:underline">
+                {t("← লগইনে ফিরুন", "← Back to sign in")}
               </button>
             </div>
           ) : (
@@ -426,7 +545,7 @@ export default function LoginPage() {
               key={a.email}
               type="button"
               disabled={loading}
-              onClick={() => void performLogin(a.email, "DemoPass@2026", a.dest)}
+              onClick={() => void performLogin(a.email, "DemoPass@2026", a.dest, true)}
               className="rounded-xl border border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] px-3.5 py-2.5 text-left transition hover:border-[var(--color-brand-primary)]"
             >
               <div className="text-xs font-bold text-[var(--color-text-primary)]">

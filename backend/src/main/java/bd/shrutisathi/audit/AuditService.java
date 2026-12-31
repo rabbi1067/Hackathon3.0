@@ -3,6 +3,7 @@ package bd.shrutisathi.audit;
 import bd.shrutisathi.users.User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
@@ -25,6 +26,17 @@ public class AuditService {
 
     @Transactional
     public void record(User actor, String action, String resourceType, String resourceId, String detailsRedacted, String ipAddress) {
+        append(actor, action, resourceType, resourceId, detailsRedacted, ipAddress);
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void recordIndependent(User actor, String action, String resourceType, String resourceId,
+                                  String detailsRedacted, String ipAddress) {
+        append(actor, action, resourceType, resourceId, detailsRedacted, ipAddress);
+    }
+
+    private void append(User actor, String action, String resourceType, String resourceId,
+                       String detailsRedacted, String ipAddress) {
         synchronized (chainLock) {
             String prev = auditLogRepository.findTopByOrderByCreatedAtDesc()
                     .map(AuditLog::getCurrHash).orElse("GENESIS");

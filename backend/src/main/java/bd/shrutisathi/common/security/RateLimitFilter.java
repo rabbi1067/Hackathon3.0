@@ -63,9 +63,12 @@ public class RateLimitFilter extends OncePerRequestFilter {
         String bucketGroup = "default";
         // Only credential-posting auth endpoints use the strict 20/min bucket so
         // /api/v1/auth/session and /api/v1/auth/me checks on SPA load never throttle judges.
-        if ("POST".equals(request.getMethod()) && (path.equals("/api/v1/auth/login")
+        if (("POST".equals(request.getMethod()) && (path.equals("/api/v1/auth/login")
                 || path.equals("/api/v1/auth/register")
-                || path.equals("/api/v1/auth/forgot-password"))) {
+                || path.equals("/api/v1/auth/forgot-password")
+                || path.equals("/api/v1/auth/verify-otp")
+                || path.equals("/api/v1/auth/resend-otp")))
+                || ("GET".equals(request.getMethod()) && path.equals("/api/v1/auth/captcha"))) {
             limit = authLimit;
             bucketGroup = "auth";
         } else if (path.startsWith("/api/v1/sos/")) {
