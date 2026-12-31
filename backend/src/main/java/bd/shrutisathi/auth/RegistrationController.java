@@ -53,7 +53,7 @@ public class RegistrationController {
         if (input.password().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
             throw new ApiException(HttpStatus.BAD_REQUEST,"PASSWORD_LENGTH","Password exceeds 72 bytes.");
         }
-        var user = users.save(new User(input.name().strip(),email,encoder.encode(input.password()),null,role,false,true));
+        var user = users.save(new User(input.name().strip(),email,encoder.encode(input.password()),null,role,false,false));
         if (role == UserRole.SCRIBE) {
             profiles.save(new ScribeProfile(user,"Class "+input.grade(),input.grade(),input.institution().strip(),
                     input.languages().strip(),input.subjects().strip(),input.area().strip(),input.birth(),

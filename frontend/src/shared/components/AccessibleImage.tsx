@@ -1,4 +1,5 @@
 "use client";
+import NextImage from "next/image";
 
 import { ASSET_REGISTRY, AssetKey } from "../assets/assetRegistry";
 
@@ -19,7 +20,7 @@ export function AccessibleImage({
 }: AccessibleImageProps) {
   const asset = ASSET_REGISTRY[assetKey];
   return (
-    <img
+    <NextImage unoptimized
       src={asset.src}
       alt={decorative ? "" : lang === "bn" ? asset.altBn : asset.altEn}
       width={asset.width}

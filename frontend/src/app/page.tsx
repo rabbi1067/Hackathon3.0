@@ -114,10 +114,10 @@ export default function HomePage() {
         <div className="space-y-6 lg:col-span-6">
           <div className="inline-flex items-center gap-2 rounded-full border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-3.5 py-1.5 text-xs font-semibold text-[var(--color-brand-primary)]">
             <GraduationCap className="h-4 w-4" aria-hidden="true" />
-            <span>{t("ডোমেইন বি • UN SDG 10 • Target 10.2", "Domain B • UN SDG 10 • Target 10.2")}</span>
+            <span>{t("পরীক্ষায় সহায়তা", "Exam support")}</span>
           </div>
 
-          <h1 className="text-4xl font-extrabold leading-[1.12] tracking-tight text-[var(--color-text-primary)] sm:text-5xl lg:text-[3.4rem]">
+          <h1 className="text-4xl font-extrabold leading-[1.32] tracking-tight text-[var(--color-text-primary)] sm:text-5xl lg:text-[3.4rem]">
             {t("আপনার কথা,", "Your words,")}
             <br />
             <span className="text-[var(--color-brand-primary)] underline decoration-[var(--color-brand-accent)] decoration-4 underline-offset-8">
@@ -127,25 +127,25 @@ export default function HomePage() {
 
           <p className="max-w-xl text-base leading-relaxed text-[var(--color-text-secondary)] sm:text-lg">
             {t(
-              "দৃষ্টিপ্রতিবন্ধী ও লেখায় সহায়তা প্রয়োজন এমন পরীক্ষার্থীদের জন্য নীতিমালা-সচেতন শ্রুতিলেখক সমন্বয়, ব্যাকআপ সুরক্ষা এবং অনুমোদনের একীভূত প্ল্যাটফর্ম।",
-              "A policy-aware examination support platform uniting eligible scribe matching, backup coordination, safeguarding and transparent approvals."
+              "পরীক্ষার জন্য উপযুক্ত শ্রুতিলেখক খুঁজুন। আবেদন, অনুমোদন আর জরুরি বিকল্পের ব্যবস্থা করুন এক জায়গায়।",
+              "Find a scribe for your exam. Manage your application, approvals and backup in one place."
             )}
           </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <Link className="btn-primary px-6 py-3 text-sm" href={user ? dashboard : "/login"}>
-              <span>{user ? t("ড্যাশবোর্ড খুলুন", "Open dashboard") : t("ডেমো পোর্টাল খুলুন", "Try live demo")}</span>
+              <span>{user ? t("ড্যাশবোর্ড খুলুন", "Open dashboard") : t("শ্রুতিলেখক খুঁজুন", "Find a scribe")}</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
-            <Link href="/docs" className="btn-secondary px-6 py-3 text-sm">
-              {t("ডকুমেন্টেশন (/docs)", "Read /docs")}
+            <Link href={user?"/#policy-simulator":"/login?join=scribe"} className="btn-secondary px-6 py-3 text-sm">
+              {user?t("যোগ্যতা যাচাই","Check eligibility"):t("শ্রুতিলেখক হোন","Become a scribe")}
             </Link>
           </div>
 
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 text-xs font-medium text-[var(--color-text-muted)]">
             <span className="inline-flex items-center gap-1.5">
               <CheckCircle2 className="h-3.5 w-3.5 text-[var(--color-success)]" />
-              {t("রেজিস্ট্রেশন ছাড়াই ডেমো লগইন", "Instant demo login")}
+              {t("বিকল্প শ্রুতিলেখকের সুবিধা", "Backup scribe support")}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <CheckCircle2 className="h-3.5 w-3.5 text-[var(--color-success)]" />
@@ -215,33 +215,6 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* IMPACT WALL */}
-      <section id="stories" className="space-y-6">
-        <div className="max-w-2xl">
-          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{t("সাফল্যের গল্প", "Success stories")}</h2>
-          <p className="mt-1.5 text-sm text-[var(--color-text-secondary)]">
-            {t("[ডেমো গল্প] আসল গল্প সম্মতি নিয়ে পরে যোগ হবে।", "[Demo stories] Real stories will be added later with consent.")}
-          </p>
-        </div>
-        <div className="grid gap-5 md:grid-cols-3">
-          {[
-            [t("SSC পরীক্ষার্থী (ডেমো)", "SSC examinee (demo)"), t("গণিত পরীক্ষায় সিম্বল-জানা শ্রুতিলেখক পেয়ে আত্মবিশ্বাস নিয়ে পরীক্ষা দিয়েছি।", "A symbol-familiar scribe for Maths let me sit the exam with confidence.")],
-            [t("শ্রুতিলেখক স্বেচ্ছাসেবক (ডেমো)", "Volunteer scribe (demo)"), t("তিনটি পরীক্ষায় শ্রুতিলেখক হয়েছি; সনদটা আমার CV-তে আছে।", "I have scribed three exams; the certificate is on my CV.")],
-            [t("ব্যাকআপ সুরক্ষা (ডেমো)", "Backup protection (demo)"), t("পরীক্ষার সকালে মূল শ্রুতিলেখক অসুস্থ হলেও ব্যাকআপ তৈরি ছিল।", "When the primary scribe fell ill on exam morning, the backup was ready.")],
-          ].map(([who, quote]) => (
-            <figure key={who} className="saas-card p-6">
-              <div role="img" aria-label={t("শিক্ষার্থী ও শ্রুতিলেখকের প্রতীকী ছবি", "Symbolic image of a student and scribe")} className="flex h-28 items-center justify-center rounded-xl bg-[var(--color-success-bg)]"><GraduationCap className="h-12 w-12 text-[var(--color-brand-primary)]" aria-hidden="true" /></div>
-              <blockquote className="mt-4 text-sm leading-relaxed">“{quote}”</blockquote>
-              <figcaption className="mt-3 text-xs font-semibold text-[var(--color-text-muted)]">{who}</figcaption>
-            </figure>
-          ))}
-        </div>
-        <Link href="/features" className="btn-primary min-h-12 px-6 py-3 text-sm">
-          {t("নতুন সুবিধাগুলো পরীক্ষা করুন", "Try the new features")}
-          <ArrowRight className="h-4 w-4" aria-hidden="true" />
-        </Link>
-      </section>
-
       {/* HOW IT WORKS */}
       <section id="steps" className="space-y-6">
         <div className="max-w-2xl">
@@ -282,7 +255,7 @@ export default function HomePage() {
       <section className="space-y-6">
         <div className="max-w-2xl">
           <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            {t("সুরক্ষা ও প্রকৌশল মান", "Built for trust & accessibility")}
+            {t("আপনার সহায়তায় যা আছে", "Support you can use")}
           </h2>
         </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -412,7 +385,7 @@ export default function HomePage() {
           {[
             [
               t("কীভাবে শুরু করব?", "How do I get started?"),
-              t("লগইন পেজ থেকে ডেমো অ্যাকাউন্টে ঢুকে নতুন আবেদন খুলুন অথবা বিদ্যমান আবেদন দেখুন।", "Sign in via a one-click demo account on /login, then create or manage an exam request."),
+              t("লগইন করে নতুন আবেদন খুলুন অথবা আগের আবেদন দেখুন।", "Sign in and create or manage an exam request."),
             ],
             [
               t("শ্রুতিলেখক সরে গেলে কী করব?", "What happens if my primary scribe withdraws?"),
@@ -442,7 +415,7 @@ export default function HomePage() {
       <section className="saas-card flex flex-wrap items-center justify-between gap-6 border-[var(--color-brand-primary)]/40 bg-[var(--color-success-bg)] p-8">
         <div>
           <h2 className="text-xl font-bold sm:text-2xl">
-            {t("এখনই শ্রুতিসাথী ডেমো দেখুন", "Explore the full platform now")}
+            {t("শুরু করুন", "Get started")}
           </h2>
           <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
             {t("পরীক্ষার্থী, শ্রুতিলেখক, কর্তৃপক্ষ ও সুপার অ্যাডমিন — সবগুলো ড্যাশবোর্ড সচল।", "Examinee, Scribe, Authority and Super Admin dashboards ready with zero signup.")}
@@ -450,7 +423,7 @@ export default function HomePage() {
         </div>
         <div className="flex flex-wrap gap-3">
           <Link href="/login" className="btn-primary px-5 py-2.5 text-sm">
-            {t("লগইন করুন", "Open Demo Login")}
+            {t("লগইন করুন", "Sign in")}
             <ArrowRight className="h-4 w-4" />
           </Link>
           <Link href="/features" className="btn-secondary px-5 py-2.5 text-sm">

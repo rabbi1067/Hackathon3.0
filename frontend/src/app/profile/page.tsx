@@ -1,4 +1,5 @@
 "use client";
+import NextImage from "next/image";
 
 import Link from "next/link";
 import { ChangeEvent, FormEvent, useEffect, useState } from "react";
@@ -132,7 +133,7 @@ export default function ProfilePage() {
           <section className="saas-card flex flex-col items-center justify-center p-8 text-center lg:col-span-4">
             <div className="flex h-32 w-32 items-center justify-center overflow-hidden rounded-full border-2 border-[var(--color-brand-primary)] bg-[var(--color-bg-elevated)] shadow-md">
               {profile.avatarUrl ? (
-                <img src={profile.avatarUrl} alt="Profile photo" className="h-full w-full object-cover" />
+                <NextImage unoptimized width={144} height={144} src={profile.avatarUrl} alt="Profile photo" className="h-full w-full object-cover" />
               ) : (
                 <UserCircle2 className="h-20 w-20 text-[var(--color-text-muted)]" />
               )}

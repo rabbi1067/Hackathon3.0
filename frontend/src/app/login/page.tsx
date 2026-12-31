@@ -1,4 +1,5 @@
 "use client";
+import NextImage from "next/image";
 
 import { FormEvent, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -139,7 +140,7 @@ export default function LoginPage() {
       <div className="saas-card grid overflow-hidden rounded-3xl lg:grid-cols-12">
         {/* Left Image Panel — wider 50% width so BOTH student & scribe fit with zero side cropping */}
         <aside className="relative min-h-[280px] overflow-hidden bg-[#0c1a17] lg:col-span-6 lg:min-h-[560px]">
-          <img
+          <NextImage unoptimized fill priority
             src="/brand/exam.webp"
             alt={t("পরীক্ষার্থী ও শ্রুতিলেখক", "Examinee and scribe on campus")}
             className="absolute inset-0 h-full w-full object-cover object-center"

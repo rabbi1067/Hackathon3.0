@@ -195,7 +195,11 @@ public class AdminController {
         User admin = CurrentUserResolver.require(userRepository);
         ExaminationRequest req = requestRepository.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "REQUEST_NOT_FOUND", "Request not found."));
+        if (!matchRepository.findByRequestIdOrderBySlotTypeAsc(id).isEmpty()) {
+            throw new ApiException(HttpStatus.CONFLICT,"REQUEST_HAS_MATCHES","Keep requests with scribe history for review.");
+        }
         requestRepository.delete(req);
+        requestRepository.flush();
         auditService.record(admin, "ADMIN_REQUEST_DELETED", "ExaminationRequest", id.toString(),
                 "Deleted examination request " + req.getExamName());
         return Map.of("deleted", true, "id", id);

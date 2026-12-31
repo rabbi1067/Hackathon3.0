@@ -70,7 +70,7 @@ public class ProfileController {
         boolean validMime = url.startsWith("data:image/png;base64,")
                 || url.startsWith("data:image/jpeg;base64,")
                 || url.startsWith("data:image/webp;base64,");
-        if (!validMime || url.length() > MAX_AVATAR_DATA_URL_LENGTH) {
+        if (!validMime || url.length() > MAX_AVATAR_DATA_URL_LENGTH || !validImage(url)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_AVATAR",
                     "Profile photo must be a PNG, JPEG, or WebP image under 250 KB.");
         }
@@ -112,5 +112,20 @@ public class ProfileController {
         m.put("avatarUrl", u.getAvatarUrl() != null ? u.getAvatarUrl() : "");
         m.put("demoAccount", u.isDemoAccount());
         return m;
+    }
+
+    private static boolean validImage(String url) {
+        try {
+            byte[] bytes = java.util.Base64.getDecoder().decode(url.substring(url.indexOf(',')+1));
+            if (bytes.length < 20 || bytes.length > 250 * 1024) return false;
+            var header = java.util.HexFormat.of().formatHex(bytes,0,16);
+            if (url.startsWith("data:image/png;")) return header.startsWith("89504e470d0a1a0a0000000d49484452");
+            if (url.startsWith("data:image/jpeg;")) return header.startsWith("ffd8ff")
+                    && bytes[bytes.length-2]==(byte)0xff && bytes[bytes.length-1]==(byte)0xd9;
+            return header.startsWith("52494646") && header.substring(16).startsWith("57454250565038")
+                    && java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt(4)==bytes.length-8;
+        } catch (IllegalArgumentException malformed) {
+            return false;
+        }
     }
 }

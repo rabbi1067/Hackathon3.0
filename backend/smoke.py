@@ -11,12 +11,12 @@ base = f"http://127.0.0.1:{port}/api/v1"
 clients = {}
 
 
-def call(role, path, payload=None, expected=200):
+def call(role, path, payload=None, expected=200, method=None):
     if role not in clients:
         clients[role] = urllib.request.build_opener(
             urllib.request.ProxyHandler({}),
             urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-    request = urllib.request.Request(base + path, headers={"Content-Type": "application/json"},
+    request = urllib.request.Request(base + path, method=method, headers={"Content-Type": "application/json"},
                                      data=None if payload is None else json.dumps(payload).encode())
     try:
         result = clients[role].open(request, timeout=20)
@@ -60,16 +60,22 @@ for role, slot in [(primary,"PRIMARY"),(backup,"BACKUP")]:
     body = dict(decision="APPROVED",reason="Synthetic verification")
     if match["safeguardingRequired"]:
         call(authority, decision, body, 409)
-        token = call(student,key+"/consent-link",{})["consentUrl"].split("/")[-1]
+        token = call(admin,"/admin/guardian-consents/"+match["id"]+"/simulated-sms-link",{})["token"]
+        status = call(student,key+"/consent-link",{})
+        assert "consentUrl" not in status and "token" not in status
         link = "/guardian-consents/token/"+token
         call("guardian",link)
         call("guardian",link,dict(approved=True))
         call("guardian",link,dict(approved=True),409)
     call(authority,decision,body)
 print("PASS eligibility, score consistency, nominations, acceptance, consent, approval")
+signed = call(authority,"/features/qr-pass",dict(requestId=path.split("/")[-1]))
+assert json.loads(signed["payload"])["requestId"] == path.split("/")[-1]
 call(student,path+"/practice",{})
 call(student,path+"/application-preview")
 call(authority,"/authority/requests/"+path.split("/")[-1]+"/notify-centre",{})
+assert call(authority,"/authority/requests/"+path.split("/")[-1]+"/notify-centre",{})["alreadyNotified"]
+call(admin,"/admin/requests/"+path.split("/")[-1],expected=409,method="DELETE")
 assert call(primary,matches[primary]+"/withdraw",dict(reason="Demo withdrawal"))["backupPromoted"]
 assert any(m["slotType"]=="PRIMARY" and m["status"]=="APPROVED" for m in call(student,path)["matches"])
 call(backup,matches[backup]+"/withdraw",dict(reason="Demo reset"))
@@ -85,8 +91,17 @@ call("visitor","/auth/register",dict(person,role="ADMIN"),400)
 created = call("visitor","/auth/register",person,201)
 call("visitor","/auth/register",person,409)
 call("visitor","/auth/login",dict(email=created["email"], password=person["password"]))
+visitor = call("visitor","/auth/me")
+assert visitor["demoAccount"] is False
+call("visitor","/users/profile",dict(fullName="Updated alias"),method="PATCH")
+call("visitor","/users/preferences",dict(languageCode="xx"),400,"PUT")
+call("visitor","/users/preferences",dict(languageCode="bn",contrastTheme="dark",fontScale=1.5),method="PUT")
 assert not call("visitor",root[:-1])
 call("visitor",path,expected=404)
+account = "/admin/users/"+visitor["id"]
+call(admin,account,dict(verified=True),method="PATCH")
+call(admin,account+"/block",dict(blocked=True),method="PATCH")
+call(admin,account,method="DELETE")
 volunteer = dict(person,handle=handle+"v",role="SCRIBE",birth="2012-05-20",grade=8,
                  institution="Example",area="Dhaka",subjects="Bangla",languages="Bangla")
 created = call("visitor","/auth/register",volunteer,201)

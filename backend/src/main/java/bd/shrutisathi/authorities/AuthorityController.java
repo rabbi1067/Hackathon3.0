@@ -160,11 +160,14 @@ public class AuthorityController {
     @Transactional
     public Map<String, Object> notifyCentre(@PathVariable UUID requestId) {
         User authority = CurrentUserResolver.require(userRepository);
-        ExaminationRequest req = requestRepository.findById(requestId)
+        ExaminationRequest req = requestRepository.lockRequest(requestId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "REQUEST_NOT_FOUND", "Request not found."));
 
         if (!"APPROVED".equals(req.getStatus())) {
             throw new ApiException(HttpStatus.CONFLICT,"NOT_APPROVED","Approve the primary scribe first.");
+        }
+        if (req.isCentreNotified()) {
+            return Map.of("requestId",requestId,"centreNotified",true,"simulatedNotice","Centre previously notified (simulated).","alreadyNotified",true);
         }
         req.setCentreNotified(true);
         req.setCentreNotifiedAt(Instant.now());

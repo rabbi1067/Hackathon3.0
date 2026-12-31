@@ -12,27 +12,14 @@ export function Navbar() {
   const bn=lang==="bn";
   const t=(a:string,b:string)=>bn?a:b;
   const [panel,open]=useState("");
-  const [motion,reduce]=useState(false);
-  const [spacing,space]=useState(false);
+  const {reduceMotion:motion,setReduceMotion:reduce,lineSpacing:spacing,setLineSpacing:space}=useApp();
   const [activeNav,setActiveNav]=useState("home");
   const [message,setMessage]=useState("");
   useEffect(()=>{
-    try {
-      reduce(localStorage.getItem("ss-motion")==="true");
-      space(localStorage.getItem("ss-spacing")==="true");
-    } catch {}
     const close=(e:KeyboardEvent)=>{if(e.key==="Escape") open("")};
     window.addEventListener("keydown",close);
     return ()=>window.removeEventListener("keydown",close);
   },[]);
-  useEffect(()=>{
-    document.documentElement.dataset.motion=String(motion);
-    document.documentElement.dataset.spacing=String(spacing);
-    try {
-      localStorage.setItem("ss-motion",String(motion));
-      localStorage.setItem("ss-spacing",String(spacing));
-    } catch {}
-  },[motion,spacing]);
   useEffect(()=>{
     if(pathname!=="/"){setActiveNav("");return;}
     const onScroll=()=>{
@@ -87,7 +74,7 @@ export function Navbar() {
     </div>
     {panel==="menu"&&<nav className="grid gap-5 p-5 lg:hidden">{links}<Link href={user?dashboard:"/login"} className="btn-primary">{user?t("ড্যাশবোর্ড","Dashboard"):t("লগইন","Sign in")}</Link></nav>}
     {panel==="access"&&<div className="mx-auto flex flex-wrap items-center justify-center gap-4 p-4">
-      <label>{t("লেখার আকার","Text size")} {Math.round(fontScale*100)}% <input type="range" min="1" max="1.6" step=".1" value={fontScale} onChange={e=>setFontScale(+e.target.value)}/></label>
+      <label>{t("লেখার আকার","Text size")} {Math.round(fontScale*100)}% <input type="range" min="0.9" max="1.5" step=".1" value={fontScale} onChange={e=>setFontScale(+e.target.value)}/></label>
       <label><input type="checkbox" checked={theme==="high-contrast"} onChange={e=>setTheme(e.target.checked?"high-contrast":"light")}/> {t("উচ্চ কনট্রাস্ট","High contrast")}</label>
       <label><input type="checkbox" checked={motion} onChange={e=>reduce(e.target.checked)}/> {t("গতি কমান","Reduce motion")}</label>
       <label><input type="checkbox" checked={spacing} onChange={e=>space(e.target.checked)}/> {t("লাইনের ফাঁক","Line spacing")}</label>

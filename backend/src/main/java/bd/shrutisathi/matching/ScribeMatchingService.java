@@ -74,7 +74,7 @@ public class ScribeMatchingService {
             if (!sp.covers(windowStart, windowEnd)) hardFilterFailures.add("Outside scribe availability");
             if (!verified) hardFilterFailures.add("Profile verification pending");
             if ("REJECTED".equals(policyEval.outcome())) hardFilterFailures.add(policyEval.explanationEn());
-            if (hasConflict) hardFilterFailures.add("Schedule conflict with an overlapping confirmed exam");
+            if (hasConflict) hardFilterFailures.add("Schedule conflict with an overlapping invitation or assignment");
 
             boolean eligible = hardFilterFailures.isEmpty() && !"REJECTED".equals(policyEval.outcome());
 
@@ -321,7 +321,7 @@ public class ScribeMatchingService {
         String previousSlot = match.getSlotType();
         match.setStatus(rejected ? "REJECTED" : "WITHDRAWN");
         match.setAuthorityReason(reason != null && !reason.isBlank() ? reason : "Withdrawn before exam");
-        scribeMatchRepository.save(match);
+        scribeMatchRepository.saveAndFlush(match);
 
         auditService.record(actor, rejected ? "NOMINATION_CLOSED" : "SCRIBE_WITHDRAWN", "ScribeMatch", match.getId().toString(),
                 previousSlot + " assignment closed. Reason: " + match.getAuthorityReason());

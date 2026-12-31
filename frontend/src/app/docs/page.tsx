@@ -118,6 +118,8 @@ export default function DocsPage() {
               <h2 className="text-base font-bold">Setup</h2>
               <ol className="list-decimal space-y-1.5 pl-5 text-xs text-[var(--color-text-secondary)]">
                 <li>Backend: <code>cd backend</code>, set <code>JAVA_HOME</code> to a JDK 21, then <code>mvn spring-boot:run -Dspring-boot.run.profiles=local</code> (API on port 8080, local H2 database).</li>
+                <li>Set BACKEND_INTERNAL_URL before building. For local API checks use <code>python backend/smoke.py 8080</code> on a fresh synthetic instance. Use Admin to generate the simulated guardian SMS link.</li>
+                <li>Compose requires POSTGRES_PASSWORD. Set APP_DEMO_MODE=true only for a separate judging database. Use secure cookies on HTTPS.</li>
                 <li>Frontend: <code>cd frontend</code>, <code>npm ci</code>, then <code>npm run dev</code> (app on port 3000). The frontend proxies <code>/api/v1/*</code> to the backend.</li>
                 <li>Sign in with a demo account from the Demo Accounts tab. All data is synthetic; use fictional data only.</li>
               </ol>
@@ -243,7 +245,7 @@ export default function DocsPage() {
               <ul className="list-disc space-y-1.5 pl-4 text-[var(--color-text-secondary)]">
                 <li>Server-side RBAC + ownership checks (BOLA/IDOR protection).</li>
                 <li>Activity logs scoped strictly: `ADMIN` sees all; others see own only.</li>
-                <li>Blocked accounts denied login (`403`); user email is strictly immutable.</li>
+                <li>Blocked accounts denied login (`403`); members cannot edit their own email. Admins can update non-seeded accounts.</li>
                 <li>Public `/sos/[token]` leaks zero PII.</li>
               </ul>
             </section>
@@ -254,6 +256,7 @@ export default function DocsPage() {
         {tab === "disclosures" && (
           <section className="saas-card space-y-3 p-6 text-xs leading-relaxed text-[var(--color-text-secondary)]">
             <h2 className="text-sm font-bold text-[var(--color-text-primary)]">AI, Libraries &amp; Synthetic Data</h2>
+            <p>Register with fictional data. New accounts can edit profiles. Seeded accounts are shared and protected. Profile review is manual. Signed passes use approved request data and expire at the end of the exam. Production signing requires configured Ed25519 keys. The example on the features page is unsigned.</p>
             <p>All accounts, exam requests, SMS/OTP notices, and centre alerts in this build are synthetic demo data. Printed Bengali applications carry a draft watermark and are not official approvals.</p>
             <p><strong>Team work:</strong> problem definition, policy interpretation, product decisions, review, testing and submission are the registered team&apos;s responsibility. <strong>Tool contributions:</strong> Antigravity / Gemini assisted with scaffolding, documentation drafts and initial artwork; OpenAI Codex assisted with implementation, tests and documentation; OpenAI ImageGen created the illustration at <code>frontend/public/brand/exam.webp</code>; Muse (Meta) assisted with implementation, testing and documentation; Claude assisted with code review and a frontend/docs honesty-hardening pass. Matching and policy decisions are deterministic backend Java rules reviewed by humans — no AI model decides eligibility or approval, and no AI API is called at runtime for voice intake (browser Web Speech API, user confirms).</p>
             <p><strong>Libraries &amp; assets:</strong> frontend Next.js 15, React 19, TypeScript, Tailwind CSS v4, Lucide React and qrcode; backend Java 21, Spring Boot 3.4.5 (Web, Security, Data JPA, Validation, Actuator), Flyway, PostgreSQL/H2 and springdoc OpenAPI 2.8.6. Fonts are Inter and Noto Sans Bengali from Google Fonts via next/font. The only bundled image is <code>/brand/exam.webp</code>; icons are Lucide. Full lists: <code>docs/AI_DISCLOSURE.md</code> and <code>docs/ASSET_SOURCES.md</code> in the repository.</p>

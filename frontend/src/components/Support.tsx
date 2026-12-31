@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect,useState } from "react";
+import { useCallback,useEffect,useState } from "react";
 import { useApp } from "@/shared/components/AppContext";
 import { apiRequest } from "@/shared/lib/api";
 
@@ -20,7 +20,7 @@ export function Support(){
   const [category,select]=useState("FEEDBACK");
   const [notice,notify]=useState("");
   const [busy,setBusy]=useState(false);
-  async function load(){
+  const load=useCallback(async()=>{
     // Each section loads independently so one failing endpoint cannot
     // blank the others.
     const jobs: Promise<unknown>[] = [
@@ -32,9 +32,9 @@ export function Support(){
     }));
     const results=await Promise.allSettled(jobs);
     const failed=results.find(r=>r.status==="rejected") as PromiseRejectedResult|undefined;
-    if(failed) notify(failed.reason instanceof Error?failed.reason.message:t("কিছু তথ্য লোড হয়নি","Some data could not load"));
-  }
-  useEffect(()=>{void load().catch(e=>notify(e.message))},[user?.id]);
+    if(failed) notify(failed.reason instanceof Error?failed.reason.message:(lang==="bn"?"কিছু তথ্য লোড হয়নি":"Some data could not load"));
+  },[admin,scribe,lang]);
+  useEffect(()=>{void load().catch(e=>notify(e.message))},[user?.id,load]);
   async function save(path:string,body:unknown){
     setBusy(true);notify("");
     try {

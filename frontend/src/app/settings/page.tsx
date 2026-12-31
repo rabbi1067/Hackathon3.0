@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   AlignLeft,
   Contrast,
@@ -26,46 +26,8 @@ export default function SettingsPage() {
   const { pushToast } = useToast();
   const isBn = lang === "bn";
 
-  const [lineSpacing, setLineSpacing] = useState(false);
-  const [reduceMotion, setReduceMotion] = useState(false);
-  const [wideLetters, setWideLetters] = useState(false);
-  const [boldText, setBoldText] = useState(false);
-  const [strongFocus, setStrongFocus] = useState(false);
-  const [underlineLinks, setUnderlineLinks] = useState(false);
+  const { lineSpacing, setLineSpacing, reduceMotion, setReduceMotion, wideLetters, setWideLetters, boldText, setBoldText, strongFocus, setStrongFocus, underlineLinks, setUnderlineLinks } = useApp();
   const [speaking, setSpeaking] = useState(false);
-
-  useEffect(() => {
-    try {
-      setLineSpacing(localStorage.getItem("ss-spacing") === "true");
-      setReduceMotion(localStorage.getItem("ss-motion") === "true");
-      setWideLetters(localStorage.getItem("ss-letters") === "true");
-      setBoldText(localStorage.getItem("ss-weight") === "true");
-      setStrongFocus(localStorage.getItem("ss-focus") === "true");
-      setUnderlineLinks(localStorage.getItem("ss-links") === "true");
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
-
-  useEffect(() => {
-    const root = document.documentElement;
-    root.dataset.spacing = String(lineSpacing);
-    root.dataset.motion = String(reduceMotion);
-    root.dataset.letters = String(wideLetters);
-    root.dataset.weight = String(boldText);
-    root.dataset.focusStrong = String(strongFocus);
-    root.dataset.links = String(underlineLinks);
-    try {
-      localStorage.setItem("ss-spacing", String(lineSpacing));
-      localStorage.setItem("ss-motion", String(reduceMotion));
-      localStorage.setItem("ss-letters", String(wideLetters));
-      localStorage.setItem("ss-weight", String(boldText));
-      localStorage.setItem("ss-focus", String(strongFocus));
-      localStorage.setItem("ss-links", String(underlineLinks));
-    } catch {
-      // ignore storage errors
-    }
-  }, [lineSpacing, reduceMotion, wideLetters, boldText, strongFocus, underlineLinks]);
 
   const toggleVoiceTest = () => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
@@ -126,6 +88,7 @@ export default function SettingsPage() {
       <button
         type="button"
         role="switch"
+        aria-label={title}
         aria-checked={checked}
         onClick={() => onChange(!checked)}
         className={`relative h-6 w-11 shrink-0 rounded-full border transition ${

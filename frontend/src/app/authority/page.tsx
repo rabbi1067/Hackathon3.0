@@ -248,6 +248,21 @@ function AuthorityContent() {
     }
   };
 
+  const exportPass = async (requestId:string) => {
+    try {
+      const signed=await apiRequest<{payload:string;signatureBase64:string;algorithm:string}>("/api/v1/features/qr-pass",{
+        method:"POST",body:JSON.stringify({requestId})
+      });
+      const {toDataURL}=await import("qrcode");
+      const link=document.createElement("a");
+      link.href=await toDataURL(JSON.stringify({payload:signed.payload,signatureBase64:signed.signatureBase64,algorithm:signed.algorithm}),{width:640,margin:4});
+      link.download="exam-pass-"+requestId+".png";
+      link.click();
+    } catch(error) {
+      pushToast(error instanceof Error?error.message:"Pass unavailable","error");
+    }
+  };
+
   const notifyCentre = async (requestId: string) => {
     try {
       const res = await apiRequest<{ simulatedNotice: string }>(`/api/v1/authority/requests/${requestId}/notify-centre`, { method: "POST" });
@@ -333,7 +348,7 @@ function AuthorityContent() {
     if (!data) return;
     const rows = [
       ["Exam", "Subject", "Centre", "Status", "ExtraTimeMin", "CentreNotified"].join(","),
-      ...data.requests.map((r) => [r.examName, r.subject, r.centreName, r.status, r.extraTimeMinutes, r.centreNotified].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")),
+      ...data.requests.map((r) => [r.examName, r.subject, r.centreName, r.status, r.extraTimeMinutes, r.centreNotified].map((v) => `"${safeCsv(v).replace(/"/g, '""')}"`).join(",")),
     ].join("\n");
     const blob = new Blob([rows], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -422,7 +437,7 @@ function AuthorityContent() {
   const exportUsersCsv = () => {
     const rows = [
       ["FullName", "Email", "Role", "Verified", "Blocked"].join(","),
-      ...users.map((u) => [u.fullName, u.email, u.role, u.verified, u.blocked].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")),
+      ...users.map((u) => [u.fullName, u.email, u.role, u.verified, u.blocked].map((v) => `"${safeCsv(v).replace(/"/g, '""')}"`).join(",")),
     ].join("\n");
     const blob = new Blob([rows], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -475,7 +490,7 @@ function AuthorityContent() {
       ["Time", "Actor", "Action", "ResourceType", "Details"].join(","),
       ...filteredLogs.map((l) =>
         [new Date(l.createdAt).toISOString(), l.actorEmail, l.action, l.resourceType, l.details]
-          .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+          .map((v) => `"${safeCsv(v).replace(/"/g, '""')}"`)
           .join(","),
       ),
     ].join("\n");
@@ -495,11 +510,22 @@ function AuthorityContent() {
     <DashboardShell title={isBn ? currentTitle.bn : currentTitle.en}>
       {data && (
         <div className="space-y-6">
+          {view === "overview" && data.summary.pendingReview > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] px-5 py-3">
+              <div className="flex items-center gap-2.5 text-sm font-medium">
+                <ShieldAlert className="h-4 w-4 shrink-0 text-[var(--color-warning)]" />
+                <span>{data.summary.pendingReview} {isBn ? "টি রিভিউ বাকি" : "pending review"}</span>
+              </div>
+              <Link href="/authority?view=review" className="btn-primary px-4 py-1.5 text-xs">
+                {isBn ? "রিভিউ খুলুন" : "Open Reviews"}
+              </Link>
+            </div>
+          )}
           {view === "overview" && user && (
             <>
               <RoleHero
                 isBn={isBn}
-                name={user.fullName}
+                name={user.fullName.replace(/\s*\(Demo[^)]*\)/i, "")}
                 role={isAdmin ? "ADMIN" : "AUTHORITY"}
                 subtitleBn={isAdmin ? "ইউজার, আবেদন, রিভিউ ও অডিট — সব এক জায়গায়।" : "রিভিউ, সিদ্ধান্ত ও কেন্দ্রে জানানো — সব এক জায়গায়।"}
                 subtitleEn={isAdmin ? "Users, requests, reviews and audit — all in one place." : "Reviews, decisions and centre notices — all in one place."}
@@ -511,18 +537,6 @@ function AuthorityContent() {
               />
               <RoleFeatureGrid isBn={isBn} role={isAdmin ? "ADMIN" : "AUTHORITY"} />
             </>
-          )}
-          {/* Action Banner on Overview */}
-          {view === "overview" && data.summary.pendingReview > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] px-5 py-3">
-              <div className="flex items-center gap-2.5 text-sm font-medium">
-                <ShieldAlert className="h-4 w-4 shrink-0 text-[var(--color-warning)]" />
-                <span>{data.summary.pendingReview} {isBn ? "টি রিভিউ বাকি" : "pending review"}</span>
-              </div>
-              <Link href="/authority?view=review" className="btn-primary px-4 py-1.5 text-xs">
-                {isBn ? "রিভিউ খুলুন" : "Open Reviews"}
-              </Link>
-            </div>
           )}
 
           {/* Global KPI Row */}
@@ -828,7 +842,11 @@ function AuthorityContent() {
                                   {isBn ? "সিমুলেটেড অভিভাবক SMS (ডেমো)" : "Simulated guardian SMS (demo)"}
                                 </button>
                               )}
-                              <button type="button" onClick={() => void notifyCentre(r.id)} title={r.centreNotified ? (isBn ? "জানানো হয়েছে" : "Notified") : isBn ? "কেন্দ্রে জানান" : "Notify centre"} aria-label={r.centreNotified ? (isBn ? "কেন্দ্রে জানানো হয়েছে" : "Centre notified") : isBn ? "কেন্দ্রে জানান" : "Notify centre"} className="btn-secondary px-2 py-1 text-[11px]">
+                              {r.status==="APPROVED" && m.slotType==="PRIMARY" && m.status==="APPROVED" &&
+                                <button type="button" className="btn-secondary" onClick={()=>void exportPass(r.id)}>
+                                  <Download size={16}/>{isBn?"QR পাস":"QR pass"}
+                                </button>}
+                              <button type="button" disabled={r.centreNotified || r.status!=="APPROVED"} onClick={() => void notifyCentre(r.id)} title={r.centreNotified ? (isBn ? "জানানো হয়েছে" : "Notified") : isBn ? "কেন্দ্রে জানান" : "Notify centre"} aria-label={r.centreNotified ? (isBn ? "কেন্দ্রে জানানো হয়েছে" : "Centre notified") : isBn ? "কেন্দ্রে জানান" : "Notify centre"} className="btn-secondary px-2 py-1 text-[11px]">
                                 <Bell className="h-3.5 w-3.5" />
                               </button>
                             </div>
@@ -1046,7 +1064,7 @@ function AuthorityContent() {
                       {item.gradeLevel != null && <p>{isBn ? "শ্রেণি" : "Class"}: {String(item.gradeLevel)}</p>}
                       {item.institution != null && <p>{String(item.institution)}</p>}
                       {item.examLevel != null && <p>{String(item.examLevel)}{item.locationArea != null ? ` • ${String(item.locationArea)}` : ""}</p>}
-                      {item.createdAt != null && <p className="text-[var(--color-text-muted)]">{new Date(String(item.createdAt)).toLocaleString(isBn ? "bn-BD" : "en-GB")}</p>}
+                      {item.createdAt != null && <p className="text-[var(--color-text-muted)]">{new Date(String(item.createdAt)).toLocaleString(isBn ? "bn-BD" : "en-GB",{ timeZone:"Asia/Dhaka" })}</p>}
                     </div>
                   ))}
                 </div>
@@ -1373,4 +1391,9 @@ export default function AuthorityDashboardPage() {
       <AuthorityContent />
     </Suspense>
   );
+}
+
+function safeCsv(value:unknown) {
+  const text=String(value??"");
+  return /^\s*[=+@-]|^[\t\r\n]/.test(text) ? "'"+text : text;
 }

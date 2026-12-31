@@ -1,4 +1,5 @@
 "use client";
+import NextImage from "next/image";
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -22,8 +23,7 @@ import {
 } from "lucide-react";
 import { useApp } from "@/shared/components/AppContext";
 import { ListenButton } from "@/components/ListenButton";
-import { ACCOUNT_SIDEBAR, ROLE_FEATURES, ROLE_SIDEBAR, type RoleKey } from "@/components/RoleHome";
-import { Sparkles } from "lucide-react";
+import { ACCOUNT_SIDEBAR, ROLE_SIDEBAR, type RoleKey } from "@/components/RoleHome";
 
 interface DashboardShellProps {
   title: string;
@@ -42,7 +42,6 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
   const [notifOpen, setNotifOpen] = useState(false);
   const [fontOpen, setFontOpen] = useState(false);
   const [hash, setHash] = useState("");
-  const [search, setSearch] = useState("");
   useEffect(() => {
     const sync = () => setHash(window.location.hash);
     sync();
@@ -56,10 +55,10 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
   const isBn = lang === "bn";
   const isStaff = user?.role === "AUTHORITY" || user?.role === "ADMIN";
   const linkClass = (active: boolean) =>
-    `flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold transition ${
+    `flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${
       active
         ? "bg-[var(--color-brand-primary)] text-[var(--color-brand-primary-text)] shadow-sm"
-        : "text-[var(--color-sidebar-text)] hover:bg-[var(--color-sidebar-surface)] hover:text-white"
+        : "text-[var(--color-sidebar-text)] hover:bg-white/15 hover:text-white"
     }`;
   // Every signed-in role gets one clearly labelled home: its own dashboard.
   const myDashboard =
@@ -125,11 +124,11 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
   const initial = (user?.fullName?.[0] ?? user?.email?.[0] ?? "U").toUpperCase();
 
   return (
-    <div className="flex min-h-[calc(100vh-1rem)] items-start gap-5 pb-20 lg:pb-6">
-      {/* Structured Executive Sidebar (no inner scrollbar) */}
+    <div className="flex h-full min-h-0 items-stretch gap-4 overflow-hidden">
+      {/* Pinned Executive Sidebar (never scrolls away) */}
       <aside
         aria-label={isBn ? "ড্যাশবোর্ড সাইডবার" : "Dashboard sidebar"}
-        className={`hidden min-h-[calc(100vh-2rem)] shrink-0 flex-col rounded-2xl border border-[var(--color-sidebar-border)] bg-[var(--color-sidebar-bg)] text-[var(--color-sidebar-text)] shadow-lg transition-all duration-200 lg:flex no-print ${
+        className={`hidden h-full min-h-0 shrink-0 flex-col overflow-hidden rounded-2xl border border-[var(--color-sidebar-border)] bg-[var(--color-sidebar-bg)] text-[var(--color-sidebar-text)] shadow-lg transition-all duration-200 lg:flex no-print ${
           collapsed ? "w-[72px]" : "w-56"
         }`}
       >
@@ -154,7 +153,7 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
           </button>
         </div>
 
-        <nav aria-label={isBn ? "ড্যাশবোর্ড মেনু" : "Dashboard menu"} className="mt-2 flex-1 space-y-0.5 px-2.5">
+        <nav aria-label={isBn ? "ড্যাশবোর্ড মেনু" : "Dashboard menu"} className="mt-2 min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2.5">
           {user ? (
             <>
               {sectionLabel("মেনু", "Menu", true)}
@@ -166,10 +165,10 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
                   pathname === cleanPath &&
                   (itemHash ? hash === `#${itemHash}` : !hash) &&
                   [...params.entries()].every(([k, v]) => (searchParams?.get(k) ?? (k === "view" ? "overview" : null)) === v) && (params.size > 0 || !searchParams?.get("tab"));
-                return navLink(item.href, `${isBn ? item.bn : item.en}${item.demo ? (isBn ? " (ডেমো)" : " (demo)") : ""}`, item.icon, active);
+                return navLink(item.href, isBn ? item.bn : item.en, item.icon, active);
               })}
               {sectionLabel("অ্যাকাউন্ট", "Account")}
-              {ACCOUNT_SIDEBAR.filter((item) => !(user.role === "SCRIBE" && item.href === "/support")).map((item) =>
+              {ACCOUNT_SIDEBAR.filter((item) => !((user.role === "SCRIBE" || user.role === "ADMIN") && item.href === "/support")).map((item) =>
                 navLink(item.href, isBn ? item.bn : item.en, item.icon, pathname === item.href),
               )}
             </>
@@ -182,14 +181,13 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
           )}
 
           {sectionLabel("আরও", "More")}
-          {navLink("/features", isBn ? "সব সুবিধা" : "All features", Sparkles, pathname === "/features" && !hash)}
           {navLink("/docs", isBn ? "ডক্স" : "Docs", BookOpen, pathname === "/docs")}
         </nav>
 
         {user && !collapsed && (
           <div className="mx-2.5 mt-4 flex items-center gap-2.5 rounded-xl bg-[var(--color-sidebar-surface)] px-3 py-2.5">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--color-brand-primary)] text-xs font-bold text-[var(--color-brand-primary-text)]">
-              {user.avatarUrl ? <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : initial}
+              {user.avatarUrl ? <NextImage unoptimized width={144} height={144} src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : initial}
             </span>
             <span className="min-w-0">
               <span className="block truncate text-xs font-bold text-white">{user.fullName}</span>
@@ -205,45 +203,16 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
         </div>
       </aside>
 
-      {/* Main Content Area */}
-      <div className="min-w-0 flex-1 space-y-5">
-        {/* Clean Non-overlapping Top Bar */}
-        <header className="relative z-30 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-3.5 shadow-sm no-print">
+      {/* Right Column: Pinned Header + Independently Scrollable Content */}
+      <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden">
+        {/* Pinned Top Header */}
+        <header className="relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-3.5 shadow-sm no-print">
           <div className="min-w-0">
             <h1 className="truncate text-lg font-bold text-[var(--color-text-primary)] sm:text-xl">{title}</h1>
             {subtitle && <p className="truncate text-xs text-[var(--color-text-muted)]">{subtitle}</p>}
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            {user && (
-              <form
-                role="search"
-                className="hidden sm:block"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const q = search.trim().toLowerCase();
-                  const hit = ROLE_FEATURES[user.role as RoleKey].find(
-                    (f) => f.titleEn.toLowerCase().includes(q) || f.titleBn.includes(search.trim()),
-                  );
-                  router.push(hit ? hit.href : "/features");
-                }}
-              >
-                <label className="sr-only" htmlFor="dash-search">{isBn ? "টুল খুঁজুন" : "Search tools"}</label>
-                <input
-                  id="dash-search"
-                  list="dash-search-tools"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder={isBn ? "টুল খুঁজুন…" : "Search tools…"}
-                  className="input-field w-40 py-1.5 text-xs"
-                />
-                <datalist id="dash-search-tools">
-                  {ROLE_FEATURES[user.role as RoleKey].map((f) => (
-                    <option key={f.href + f.titleEn} value={isBn ? f.titleBn : f.titleEn} />
-                  ))}
-                </datalist>
-              </form>
-            )}
             {readAloudText && <ListenButton text={readAloudText} />}
             <button type="button" onClick={() => setLang(lang === "bn" ? "en" : "bn")} className="rounded-full border border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] px-3 py-1 text-xs font-semibold hover:border-[var(--color-brand-primary)]">
               {lang === "bn" ? "EN" : "বাংলা"}
@@ -326,7 +295,7 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
                   aria-label="Open account menu"
                   className="inline-flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border-2 border-[var(--color-brand-primary)] bg-[var(--color-brand-primary)] text-xs font-bold text-[var(--color-brand-primary-text)] transition hover:opacity-90"
                 >
-                  {user.avatarUrl ? <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : initial}
+                  {user.avatarUrl ? <NextImage unoptimized width={144} height={144} src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : initial}
                 </button>
 
                 {profileOpen && (
@@ -336,7 +305,7 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
                   >
                     <div className="flex items-center gap-3 border-b border-[var(--color-border)] pb-3">
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--color-brand-primary)] text-sm font-bold text-[var(--color-brand-primary-text)]">
-                        {user.avatarUrl ? <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : initial}
+                        {user.avatarUrl ? <NextImage unoptimized width={144} height={144} src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : initial}
                       </span>
                       <div className="min-w-0">
                         <div className="truncate text-sm font-bold">{user.fullName}</div>
@@ -373,7 +342,9 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
           </div>
         </header>
 
-        {children}
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto pb-20 pr-1 lg:pb-6">
+          {children}
+        </div>
       </div>
 
       {/* Mobile Bottom Nav: same account links as the sidebar, role-correct */}
@@ -381,9 +352,10 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
         {(user
           ? [
               { href: myDashboard.href, bn: "ড্যাশবোর্ড", en: "Dashboard", Icon: LayoutDashboard, active: pathname === myDashboard.href.split("?")[0] },
-              { href: "/features", bn: "টুলস", en: "Tools", Icon: Sparkles, active: pathname === "/features" },
               { href: "/profile", bn: "প্রোফাইল", en: "Profile", Icon: UserCircle2, active: pathname === "/profile" },
-              { href: "/support", bn: "সহায়তা", en: "Support", Icon: LifeBuoy, active: pathname === "/support" },
+              ...(user.role === "ADMIN" || user.role === "SCRIBE"
+                ? [{ href: "/docs", bn: "ডক্স", en: "Docs", Icon: BookOpen, active: pathname === "/docs" }]
+                : [{ href: "/support", bn: "সহায়তা", en: "Support", Icon: LifeBuoy, active: pathname === "/support" }]),
               { href: "/settings", bn: "সেটিংস", en: "Settings", Icon: Settings, active: pathname === "/settings" },
             ]
           : [

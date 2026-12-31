@@ -5,9 +5,9 @@ services:
     environment:
       POSTGRES_DB: shrutisathi
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local_dev_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a database password}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -28,13 +28,15 @@ services:
       SPRING_PROFILES_ACTIVE: prod
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/shrutisathi
       SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-local_dev_password}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set a database password}
       APP_ALLOWED_ORIGINS: ${APP_ALLOWED_ORIGINS:-http://localhost:3000}
       APP_PUBLIC_BASE_URL: ${APP_PUBLIC_BASE_URL:-http://localhost:3000}
-      APP_COOKIE_SECURE: "${APP_COOKIE_SECURE:-false}"
-      APP_DEMO_MODE: "true"
+      APP_COOKIE_SECURE: "${APP_COOKIE_SECURE:-true}"
+      APP_DEMO_MODE: "${APP_DEMO_MODE:-false}"
+      APP_QR_PRIVATE_KEY: ${APP_QR_PRIVATE_KEY:-}
+      APP_QR_PUBLIC_KEY: ${APP_QR_PUBLIC_KEY:-}
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
 
   frontend:
     build:

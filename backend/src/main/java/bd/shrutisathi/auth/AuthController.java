@@ -82,6 +82,12 @@ public class AuthController {
         return Map.of("loggedOut", true);
     }
 
+    @GetMapping("/session")
+    public org.springframework.http.ResponseEntity<Map<String,Object>> session(java.security.Principal principal) {
+        if (principal == null) return org.springframework.http.ResponseEntity.noContent().build();
+        return org.springframework.http.ResponseEntity.ok(me());
+    }
+
     @GetMapping("/me")
     public Map<String, Object> me() {
         User user = CurrentUserResolver.require(userRepository);

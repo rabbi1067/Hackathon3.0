@@ -12,8 +12,13 @@ import bd.shrutisathi.policies.PolicyVersion;
 import bd.shrutisathi.policies.PolicyVersionRepository;
 import bd.shrutisathi.readiness.ReadinessTrackerService;
 import bd.shrutisathi.safeguarding.GuardianConsentService;
+import bd.shrutisathi.common.security.TokenHasher;
 import bd.shrutisathi.scribes.ScribeProfile;
 import bd.shrutisathi.scribes.ScribeProfileRepository;
+import bd.shrutisathi.sos.SosLink;
+import bd.shrutisathi.sos.SosLinkRepository;
+import bd.shrutisathi.sos.SosVolunteerInterest;
+import bd.shrutisathi.sos.SosVolunteerInterestRepository;
 import bd.shrutisathi.users.User;
 import bd.shrutisathi.users.UserPreference;
 import bd.shrutisathi.users.UserPreferenceRepository;
@@ -43,6 +48,8 @@ public class DemoDataSeeder implements CommandLineRunner {
     private final ScribeMatchingService matchingService;
     private final GuardianConsentService guardianConsentService;
     private final AuditService auditService;
+    private final SosLinkRepository sosLinkRepository;
+    private final SosVolunteerInterestRepository sosVolunteerInterestRepository;
     private final PasswordEncoder passwordEncoder;
 
     public DemoDataSeeder(@Value("${app.demo-mode:true}") boolean demoMode,
@@ -57,6 +64,8 @@ public class DemoDataSeeder implements CommandLineRunner {
                           ScribeMatchingService matchingService,
                           GuardianConsentService guardianConsentService,
                           AuditService auditService,
+                          SosLinkRepository sosLinkRepository,
+                          SosVolunteerInterestRepository sosVolunteerInterestRepository,
                           PasswordEncoder passwordEncoder) {
         this.demoMode = demoMode;
         this.userRepository = userRepository;
@@ -70,6 +79,8 @@ public class DemoDataSeeder implements CommandLineRunner {
         this.matchingService = matchingService;
         this.guardianConsentService = guardianConsentService;
         this.auditService = auditService;
+        this.sosLinkRepository = sosLinkRepository;
+        this.sosVolunteerInterestRepository = sosVolunteerInterestRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -234,7 +245,23 @@ public class DemoDataSeeder implements CommandLineRunner {
         readinessTrackerService.markCompleted(demoReq.getId(), "SCRIBE_ACCEPTANCE", "Both primary and backup accepted availability");
         readinessTrackerService.markCompleted(demoReq.getId(), "APPLICATION_DRAFT", "Printable Bangla draft generated (not official approval)");
 
+        // 5. Seed one privacy-safe demo SOS link + 2 synthetic volunteer interest records
+        SosLink demoSos = new SosLink();
+        demoSos.setRequest(demoReq);
+        demoSos.setTokenHash(TokenHasher.sha256Hex("demo-sos-link-2026"));
+        demoSos.setPublicSummary(demoReq.getExamLevel() + " volunteer scribe needed in " + demoReq.getLocationArea()
+                + " (" + demoReq.getPreferredLanguage() + ", " + demoReq.getDurationMinutes() + " min)");
+        demoSos.setExpiresAt(Instant.now().plus(Duration.ofDays(14)));
+        demoSos.incrementUseCount();
+        demoSos.incrementUseCount();
+        demoSos = sosLinkRepository.save(demoSos);
+
+        sosVolunteerInterestRepository.save(new SosVolunteerInterest(
+                demoSos, demoReq, "নুসরাত জাহান (Demo Volunteer)", 8, "Mirpur Girls High School (Demo)"));
+        sosVolunteerInterestRepository.save(new SosVolunteerInterest(
+                demoSos, demoReq, "সাদমান সাকিব (Demo Volunteer)", 8, "Mohammadpur Model School (Demo)"));
+
         auditService.record(admin, "DEMO_DATA_SEEDED", "System", demoReq.getId().toString(),
-                "Seeded synthetic demo users, policy 2025.1-BD, Class 8/9 scribes, and showcase SSC request");
+                "Seeded synthetic demo users, policy 2025.1-BD, Class 8/9 scribes, showcase SSC request, and demo SOS interests");
     }
 }

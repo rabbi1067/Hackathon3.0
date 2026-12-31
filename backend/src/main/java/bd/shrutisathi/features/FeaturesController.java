@@ -30,14 +30,30 @@ public class FeaturesController {
 
     private final ScribeProfileRepository scribes;
     private final AuditService audit;
-    // Ephemeral demo keypair: private key never leaves the server.
-    // Production must load a persistent key from a secret manager / env.
+    private final bd.shrutisathi.examinations.ExaminationRequestRepository requests;
     private final KeyPair qrKeyPair;
 
-    public FeaturesController(ScribeProfileRepository scribes, AuditService audit) throws Exception {
+    public FeaturesController(ScribeProfileRepository scribes, AuditService audit,
+            bd.shrutisathi.examinations.ExaminationRequestRepository requests,
+            org.springframework.core.env.Environment environment) throws Exception {
         this.scribes = scribes;
         this.audit = audit;
-        this.qrKeyPair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        this.requests = requests;
+        String secret = environment.getProperty("APP_QR_PRIVATE_KEY","");
+        String publicKey = environment.getProperty("APP_QR_PUBLIC_KEY","");
+        if (secret.isBlank() && publicKey.isBlank()) {
+            qrKeyPair = environment.matchesProfiles("prod") ? null : KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        } else {
+            var factory = java.security.KeyFactory.getInstance("Ed25519");
+            qrKeyPair = new KeyPair(
+                    factory.generatePublic(new java.security.spec.X509EncodedKeySpec(Base64.getDecoder().decode(publicKey))),
+                    factory.generatePrivate(new java.security.spec.PKCS8EncodedKeySpec(Base64.getDecoder().decode(secret))));
+            var check = Signature.getInstance("Ed25519");
+            check.initSign(qrKeyPair.getPrivate());
+            byte[] proof = check.sign();
+            check.initVerify(qrKeyPair.getPublic());
+            if (!check.verify(proof)) throw new IllegalStateException("QR signing keys must match.");
+        }
     }
 
     private List<ScribeProfile> eligiblePool(int maxGrade) {
@@ -67,18 +83,26 @@ public class FeaturesController {
         return out;
     }
 
-    public record QrPassRequest(
-            @NotNull @Pattern(regexp="APPROVED") String status,
-            @Min(0) @Max(120) int extraMinutes,
-            @NotNull @Pattern(regexp="[A-Za-z0-9.\\-]{1,32}") String policyVersion
-    ) {}
+    /** Only the request identifier comes from the client. */
+    public record QrPassRequest(@NotNull UUID requestId) {}
 
-    /** Zero-PII QR pass payload, Ed25519-signed (NOT HMAC: no secret in the browser). */
     @PostMapping("/qr-pass")
     @PreAuthorize("hasAnyRole('AUTHORITY','ADMIN')")
+    @org.springframework.transaction.annotation.Transactional
     public Map<String, Object> qrPass(@Valid @RequestBody QrPassRequest req) throws Exception {
-        String payload = "{\"status\":\"" + req.status() + "\",\"extraMinutes\":" + req.extraMinutes()
-                + ",\"policy\":\"" + req.policyVersion() + "\",\"exp\":\"exam-day\"}";
+        var exam = requests.lockRequest(req.requestId()).orElseThrow(() ->
+                new bd.shrutisathi.common.exception.ApiException(org.springframework.http.HttpStatus.NOT_FOUND,
+                        "REQUEST_NOT_FOUND","Request not found."));
+        var expires = exam.getExamStartsAt().plusSeconds(60L * (exam.getDurationMinutes()+exam.getExtraTimeMinutes()));
+        if (!"APPROVED".equals(exam.getStatus()) || !expires.isAfter(java.time.Instant.now())) {
+            throw new bd.shrutisathi.common.exception.ApiException(org.springframework.http.HttpStatus.CONFLICT,
+                    "PASS_UNAVAILABLE","An approved, unexpired exam is required.");
+        }
+        if (qrKeyPair == null) throw new bd.shrutisathi.common.exception.ApiException(
+                org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,"KEY_UNAVAILABLE","Signing is not configured.");
+        String payload = new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(Map.of(
+                "requestId",exam.getId(),"status",exam.getStatus(),"extraMinutes",exam.getExtraTimeMinutes(),
+                "policy",exam.getPolicyVersion().getVersionLabel(),"exp",expires.getEpochSecond()));
         Signature sig = Signature.getInstance("Ed25519");
         sig.initSign(qrKeyPair.getPrivate());
         sig.update(payload.getBytes(StandardCharsets.UTF_8));

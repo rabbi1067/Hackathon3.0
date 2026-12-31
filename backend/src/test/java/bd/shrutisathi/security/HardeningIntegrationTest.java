@@ -306,4 +306,34 @@ class HardeningIntegrationTest {
                     && "APPROVED".equals(m.getStatus()))).isTrue();
         }
     }
+
+    @Test
+    void registeredAccountCanEditProfileAndBeModerated() throws Exception {
+        String handle = "test" + UUID.randomUUID().toString().substring(0,12);
+        var payload = Map.of("handle",handle,"name","Example","password","Example#2026","role","EXAMINEE");
+        mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(payload))).andExpect(status().isCreated());
+        var member = loginAs(handle+"@shrutisathi.demo","Example#2026");
+        var json = objectMapper.readTree(mockMvc.perform(get("/api/v1/auth/me").session(member))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(json.required("demoAccount").booleanValue()).isFalse();
+        mockMvc.perform(patch("/api/v1/users/profile").session(member).contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of("fullName","Changed alias")))).andExpect(status().isOk());
+        var admin = loginAs("admin@shrutisathi.demo","DemoPass@2026");
+        var path = "/api/v1/admin/users/"+json.required("id").asText();
+        mockMvc.perform(patch(path).session(admin).contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of("verified",true)))).andExpect(status().isOk());
+        mockMvc.perform(patch(path+"/block").session(admin).contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of("blocked",true)))).andExpect(status().isOk());
+        mockMvc.perform(delete(path).session(admin)).andExpect(status().isOk());
+    }
+
+    @Test
+    void requestWithHistoryAndUnsupportedMediaHaveExplicitErrors() throws Exception {
+        var admin = loginAs("admin@shrutisathi.demo","DemoPass@2026");
+        mockMvc.perform(delete("/api/v1/admin/requests/"+seededRequest().getId()).session(admin))
+                .andExpect(status().isConflict());
+        mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.TEXT_PLAIN).content("text"))
+                .andExpect(status().isUnsupportedMediaType());
+    }
 }

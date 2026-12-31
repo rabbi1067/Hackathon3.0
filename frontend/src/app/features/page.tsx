@@ -1,4 +1,5 @@
 "use client";
+import NextImage from "next/image";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
@@ -257,7 +258,7 @@ export default function FeaturesPage() {
       <div className="grid gap-8 lg:grid-cols-2">
         <Section id="qr" icon={QrCode} title={t("QR পরীক্ষা পাস (ব্যক্তিগত তথ্য ছাড়া)", "QR exam pass (zero PII)")}>
           <div className="flex flex-wrap items-center gap-5">
-            {qr ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={qr} alt={t("QR কোড: অনুমোদিত, অতিরিক্ত ৪৫ মিনিট, নীতিমালা ২০২৫.১", "QR code: approved, +45 minutes, policy 2025.1")} width={180} height={180} className="rounded-xl border border-[var(--color-border)] bg-white p-2" /> : null}
+            {qr ? <NextImage unoptimized src={qr} alt={t("QR কোড: অনুমোদিত, অতিরিক্ত ৪৫ মিনিট, নীতিমালা ২০২৫.১", "QR code: approved, +45 minutes, policy 2025.1")} width={180} height={180} className="rounded-xl border border-[var(--color-border)] bg-white p-2" /> : null}
             <ul className="text-sm leading-relaxed">
               <li>✓ {t("অবস্থা: কর্তৃপক্ষ অনুমোদিত", "Status: Authority approved")}</li>
               <li>✓ {t("অতিরিক্ত সময়: +৪৫ মিনিট", "Extra time: +45 minutes")}</li>
@@ -266,8 +267,8 @@ export default function FeaturesPage() {
             </ul>
           </div>
           <p className="mt-3 text-xs text-[var(--color-text-muted)]">
-            {t("আসল পাস সার্ভার থেকে Ed25519 স্বাক্ষরিত হয়ে অফলাইনে যাচাই হয়। এই ডেমো QR স্বাক্ষরহীন।",
-               "Real passes are Ed25519-signed by the server and verified offline. This demo QR is unsigned.")}
+            {t("অনুমোদিত পরীক্ষার স্বাক্ষরিত পাস কর্তৃপক্ষ ডাউনলোড করতে পারে। এই উদাহরণটি স্বাক্ষরহীন।",
+               "Authorities can download a signed pass for an approved exam. This example is unsigned.")}
           </p>
         </Section>
 
@@ -395,7 +396,7 @@ export default function FeaturesPage() {
           />
         </label>
         {noticeImg && (
-          <img src={noticeImg} /* local object URL preview, never uploaded */ alt={t("আপনার বেছে নেওয়া নোটিশের ছবি", "Your selected notice image")} className="mt-3 max-h-64 rounded-xl border border-[var(--color-border)]" />
+          <NextImage unoptimized width={640} height={360} src={noticeImg} /* local object URL preview, never uploaded */ alt={t("আপনার বেছে নেওয়া নোটিশের ছবি", "Your selected notice image")} className="mt-3 max-h-64 w-auto object-contain rounded-xl border border-[var(--color-border)]" />
         )}
         <label className="mt-4 block text-xs font-semibold">
           {t("নোটিশের লেখা", "Notice text")}

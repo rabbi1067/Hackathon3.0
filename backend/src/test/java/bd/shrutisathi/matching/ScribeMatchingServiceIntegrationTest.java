@@ -85,4 +85,32 @@ class ScribeMatchingServiceIntegrationTest {
                 policyService.evaluateRequestLevel(pv, "UNIVERSITY", 180).outcome());
         assertEquals("ELIGIBLE", policyService.evaluateRequestLevel(pv, "SSC", 180).outcome());
     }
+
+    @Test
+    void concurrentOverlappingInvitationsOnlyReserveOneWindow() throws Exception {
+        User examinee = userRepository.findByEmailIgnoreCase("examinee@shrutisathi.demo").orElseThrow();
+        User scribe = userRepository.findByEmailIgnoreCase("scribe@shrutisathi.demo").orElseThrow();
+        var first = createFreshSscRequest(examinee);
+        var second = createFreshSscRequest(examinee);
+        Instant start = Instant.now().plus(Duration.ofDays(90));
+        first.setExamStartsAt(start);
+        second.setExamStartsAt(start.plusSeconds(60));
+        requestRepository.saveAllAndFlush(java.util.List.of(first,second));
+        var gate = new java.util.concurrent.CyclicBarrier(2);
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var results = java.util.List.of(first,second).stream().map(request -> pool.submit(() -> {
+                gate.await(10,java.util.concurrent.TimeUnit.SECONDS);
+                try {
+                    matchingService.nominate(request.getId(),scribe.getId(),"PRIMARY","Supervisor",examinee);
+                    return "RESERVED";
+                } catch (ApiException ex) {
+                    return ex.getCode();
+                }
+            })).toList();
+            var outcomes = new java.util.ArrayList<String>();
+            for (var result:results) outcomes.add(result.get(20,java.util.concurrent.TimeUnit.SECONDS));
+            assertTrue(outcomes.contains("RESERVED"), outcomes.toString());
+            assertTrue(outcomes.contains("TIME_CONFLICT"), outcomes.toString());
+        }
+    }
 }

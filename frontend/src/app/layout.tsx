@@ -29,7 +29,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="bn" data-theme="dark" className={`${notoBengali.variable} ${inter.variable}`}>
+    <html lang="bn" data-theme="light" className={`${notoBengali.variable} ${inter.variable}`}>
       <body className="min-h-screen antialiased">
         <a href="#main-content" className="skip-link">
           Skip to main content / মূল কনটেন্টে যান

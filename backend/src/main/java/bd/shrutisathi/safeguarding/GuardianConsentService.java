@@ -46,7 +46,7 @@ public class GuardianConsentService {
     }
 
     /**
-     * Issues (or rotates) the guardian consent token WITHOUT revealing it.
+     * Reuse an existing consent without rotating or revealing its token.
      * The raw token / consent URL must never reach the examinee or the scribe:
      * only the guardian may act on it, so participants get status only.
      * In this demo the "SMS" is simulated; an ADMIN can fetch the clearly
@@ -55,7 +55,8 @@ public class GuardianConsentService {
      */
     @Transactional
     public Map<String, Object> createConsentLink(ScribeMatch match) {
-        GuardianConsent consent = issueConsent(match);
+        GuardianConsent consent = consentRepository.findByMatchId(match.getId())
+                .orElseGet(() -> issueConsent(match));
         return Map.of(
                 "consentId", consent.getId(),
                 "status", consent.getStatus(),

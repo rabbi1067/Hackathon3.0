@@ -14,7 +14,7 @@ public interface ScribeMatchRepository extends JpaRepository<ScribeMatch, UUID> 
     Optional<ScribeMatch> findByRequestIdAndScribeId(UUID requestId, UUID scribeId);
 
     @Query("SELECT m FROM ScribeMatch m WHERE m.scribe.id = :scribeId " +
-           "AND m.status IN ('ACCEPTED', 'APPROVED', 'PROMOTED') " +
+           "AND m.status IN ('NOMINATED', 'ACCEPTED', 'APPROVED', 'PROMOTED') " +
            "AND m.examWindowStart < :windowEnd AND m.examWindowEnd > :windowStart")
     List<ScribeMatch> findConflictingAssignments(@Param("scribeId") UUID scribeId,
                                                  @Param("windowStart") Instant windowStart,
