@@ -101,79 +101,39 @@ public class DemoDataSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        if (!demoMode || userRepository.count() > 0) {
+        // Policy seeding is always-on and idempotent: eligibility rules must
+        // exist even when demo accounts are disabled.
+        PolicyVersion pv = seedPolicyIfAbsent();
+        if (!demoMode || pv == null) {
             return;
         }
 
-        // 1. Seed versioned official policy 2025.1
-        PolicyVersion pv = policyVersionRepository.save(new PolicyVersion(
-                "2025.1-BD",
-                "Policy on Scribe Services for Public and Class Examinations — 2025",
-                "https://dhakaeducationboard.gov.bd/data/20251222104111802906.pdf",
-                LocalDate.of(2025, 12, 1),
-                true,
-                false,
-                "Configured from official annex summary (verify locally before production)",
-                "SSC annex row specifies max Class 8. Extra time: 15 min/hour, proportional < 1 hour, minimum 10 min. "
-                        + "Up to two scribe nominations permitted. 7-day preparation tracker is an internal target."
-        ));
-
-        eligibilityRuleRepository.save(new EligibilityRule(
-                pv, "SSC", 8, 15, 10, 2, 7, "VERIFIED_POLICY",
-                "SSC পরীক্ষায় সর্বোচ্চ অনুমোদিত শ্রুতিলিপিকার যোগ্যতা ক্লাস ৮ (Annex-1 অনুযায়ী)। অতিরিক্ত সময়: প্রতি ঘণ্টায় ১৫ মিনিট, সর্বনিম্ন ১০ মিনিট।",
-                "SSC annex specifies maximum scribe qualification as Class 8. Extra time: 15 min/hr, minimum 10 min."
-        ));
-        eligibilityRuleRepository.save(new EligibilityRule(
-                pv, "JSC", 6, 15, 10, 2, 7, "DEMO_POLICY",
-                "JSC/সমমান পরীক্ষার জন্য ডেমো কনফিগারেশন: সর্বোচ্চ ক্লাস ৬ (অফিসিয়াল অনুমোদন সাপেক্ষে)।",
-                "Demo configuration for JSC: max Class 6 pending official board verification."
-        ));
-        eligibilityRuleRepository.save(new EligibilityRule(
-                pv, "HSC", 10, 15, 10, 2, 7, "DEMO_POLICY",
-                "HSC পরীক্ষার জন্য কনফিগারযোগ্য ডেমো নিয়ম: সর্বোচ্চ ক্লাস ১০ (কর্তৃপক্ষের যাচাই সাপেক্ষে)।",
-                "Configurable demo rule for HSC: max Class 10 pending authority verification."
-        ));
-        eligibilityRuleRepository.save(new EligibilityRule(
-                pv, "UNIVERSITY", null, 15, 10, 2, 7, "DEMO_POLICY",
-                "বিশ্ববিদ্যালয় পরীক্ষার জন্য নির্দিষ্ট গ্রেড ম্যাপ নেই — কর্তৃপক্ষের যাচাই প্রয়োজন (NEEDS_AUTHORITY_REVIEW)।",
-                "University exams require institutional authority review instead of a fixed school grade."
-        ));
-
-        // 2. Seed synthetic demo users (NO real PII)
+        // 2. Seed synthetic demo users (NO real PII), idempotent per email so
+        // a restart or a pre-existing real user never blocks demo seeding.
         String demoPw = passwordEncoder.encode("DemoPass@2026");
 
-        User examinee = userRepository.save(new User(
-                "তাসনিয়া রহমান (Demo Examinee)", "examinee@shrutisathi.demo", demoPw,
-                "+8801700-001001", UserRole.EXAMINEE, true, true));
-        User scribe1 = userRepository.save(new User(
-                "রাফি আহমেদ — ক্লাস ৮ (Demo Scribe)", "scribe@shrutisathi.demo", demoPw,
-                "+8801800-002001", UserRole.SCRIBE, true, true));
-        User scribe2 = userRepository.save(new User(
-                "মিম আক্তার — ক্লাস ৮ (Backup Scribe)", "scribe2@shrutisathi.demo", demoPw,
-                "+8801800-002002", UserRole.SCRIBE, true, true));
-        User scribe3 = userRepository.save(new User(
-                "তানভীর হাসান — ক্লাস ৯ (Ineligible for SSC)", "scribe3@shrutisathi.demo", demoPw,
-                "+8801800-002003", UserRole.SCRIBE, true, true));
-        User authority = userRepository.save(new User(
-                "ড. নাসরিন সুলতানা (Exam Authority)", "authority@shrutisathi.demo", demoPw,
-                "+8801900-003001", UserRole.AUTHORITY, true, true));
-        User admin = userRepository.save(new User(
-                "সিস্টেম অ্যাডমিন (Demo Admin)", "admin@shrutisathi.demo", demoPw,
-                "+8801900-004001", UserRole.ADMIN, true, true));
+        User examinee = seedDemoUser("তাসনিয়া রহমান (Demo Examinee)", "examinee@shrutisathi.demo", demoPw,
+                "+8801700-001001", UserRole.EXAMINEE);
+        User scribe1 = seedDemoUser("রাফি আহমেদ — ক্লাস ৮ (Demo Scribe)", "scribe@shrutisathi.demo", demoPw,
+                "+8801800-002001", UserRole.SCRIBE);
+        User scribe2 = seedDemoUser("মিম আক্তার — ক্লাস ৮ (Backup Scribe)", "scribe2@shrutisathi.demo", demoPw,
+                "+8801800-002002", UserRole.SCRIBE);
+        User scribe3 = seedDemoUser("তানভীর হাসান — ক্লাস ৯ (Ineligible for SSC)", "scribe3@shrutisathi.demo", demoPw,
+                "+8801800-002003", UserRole.SCRIBE);
+        User authority = seedDemoUser("ড. নাসরিন সুলতানা (Exam Authority)", "authority@shrutisathi.demo", demoPw,
+                "+8801900-003001", UserRole.AUTHORITY);
+        User admin = seedDemoUser("সিস্টেম অ্যাডমিন (Demo Admin)", "admin@shrutisathi.demo", demoPw,
+                "+8801900-004001", UserRole.ADMIN);
 
-        for (User u : new User[]{examinee, scribe1, scribe2, scribe3, authority, admin}) {
-            preferenceRepository.save(new UserPreference(u.getId()));
-        }
-
-        // 3. Seed scribe profiles (synthetic)
-        scribeProfileRepository.save(new ScribeProfile(
+        // 3. Seed scribe profiles (synthetic), once per scribe user
+        if (scribeProfileRepository.findByUserId(scribe1.getId()).isEmpty()) scribeProfileRepository.save(new ScribeProfile(
                 scribe1, "CLASS_8", 8, "Dhaka Ideal School (Demo)",
                 "Bangla, English", "General Mathematics, Bangla, English, Science",
                 "Mirpur, Dhaka", LocalDate.of(2012, 5, 14),
                 "কামাল আহমেদ (Guardian Demo)", "+8801700-009101",
                 "Available mornings (09:00–14:00)", 94, 4, "VERIFIED"));
 
-        scribeProfileRepository.save(new ScribeProfile(
+        if (scribeProfileRepository.findByUserId(scribe2.getId()).isEmpty()) scribeProfileRepository.save(new ScribeProfile(
                 scribe2, "CLASS_8", 8, "Uttara Model High School (Demo)",
                 "Bangla, English", "General Mathematics, Bangladesh & Global Studies, English",
                 "Mirpur, Dhaka", LocalDate.of(2012, 8, 22),
@@ -181,12 +141,19 @@ public class DemoDataSeeder implements CommandLineRunner {
                 "Available full day on exam dates", 91, 3, "VERIFIED"));
 
         // Deliberately Class 9 so judges can see SSC policy rejection in live UI!
-        scribeProfileRepository.save(new ScribeProfile(
+        if (scribeProfileRepository.findByUserId(scribe3.getId()).isEmpty()) scribeProfileRepository.save(new ScribeProfile(
                 scribe3, "CLASS_9", 9, "Dhanmondi Govt Boys School (Demo)",
                 "Bangla, English", "General Mathematics, Physics, ICT",
                 "Mirpur, Dhaka", LocalDate.of(2010, 3, 10),
                 "জাহাঙ্গীর হাসান (Guardian Demo)", "+8801700-009103",
                 "Available mornings", 88, 2, "VERIFIED"));
+
+        // Showcase request/SOS are seeded once; on restart only the
+        // count-guarded directory content below is topped up.
+        if (requestRepository.count() > 0) {
+            seedDirectoryContent();
+            return;
+        }
 
         // 4. Seed one complete showcase examination request
         Instant examAt = Instant.now().plus(Duration.ofDays(9));
@@ -276,6 +243,69 @@ public class DemoDataSeeder implements CommandLineRunner {
         sosVolunteerInterestRepository.save(new SosVolunteerInterest(
                 demoSos, demoReq, "সাদমান সাকিব (Demo Volunteer)", 8, "Mohammadpur Model School (Demo)"));
 
+        seedDirectoryContent();
+
+        auditService.record(admin, "DEMO_DATA_SEEDED", "System", demoReq.getId().toString(),
+                "Seeded synthetic demo users, policy 2025.1-BD, Class 8/9 scribes, showcase SSC request, demo SOS interests, stories, centres, and notices");
+    }
+
+    /** Always-on, idempotent policy seeding (independent of demo mode). */
+    private PolicyVersion seedPolicyIfAbsent() {
+        var existing = policyVersionRepository.findByVersionLabel("2025.1-BD");
+        if (existing.isPresent()) {
+            return existing.get();
+        }
+        if (policyVersionRepository.count() > 0) {
+            return policyVersionRepository.findFirstByActiveTrueOrderByEffectiveFromDesc().orElse(null);
+        }
+        // 1. Seed versioned official policy 2025.1
+        PolicyVersion pv = policyVersionRepository.save(new PolicyVersion(
+                "2025.1-BD",
+                "Policy on Scribe Services for Public and Class Examinations — 2025",
+                "https://dhakaeducationboard.gov.bd/data/20251222104111802906.pdf",
+                LocalDate.of(2025, 12, 1),
+                true,
+                false,
+                "Configured from official annex summary (verify locally before production)",
+                "SSC annex row specifies max Class 8. Extra time: 15 min/hour, proportional < 1 hour, minimum 10 min. "
+                        + "Up to two scribe nominations permitted. 7-day preparation tracker is an internal target."
+        ));
+
+        eligibilityRuleRepository.save(new EligibilityRule(
+                pv, "SSC", 8, 15, 10, 2, 7, "VERIFIED_POLICY",
+                "SSC পরীক্ষায় সর্বোচ্চ অনুমোদিত শ্রুতিলিপিকার যোগ্যতা ক্লাস ৮ (Annex-1 অনুযায়ী)। অতিরিক্ত সময়: প্রতি ঘণ্টায় ১৫ মিনিট, সর্বনিম্ন ১০ মিনিট।",
+                "SSC annex specifies maximum scribe qualification as Class 8. Extra time: 15 min/hr, minimum 10 min."
+        ));
+        eligibilityRuleRepository.save(new EligibilityRule(
+                pv, "JSC", 6, 15, 10, 2, 7, "DEMO_POLICY",
+                "JSC/সমমান পরীক্ষার জন্য ডেমো কনফিগারেশন: সর্বোচ্চ ক্লাস ৬ (অফিসিয়াল অনুমোদন সাপেক্ষে)।",
+                "Demo configuration for JSC: max Class 6 pending official board verification."
+        ));
+        eligibilityRuleRepository.save(new EligibilityRule(
+                pv, "HSC", 10, 15, 10, 2, 7, "DEMO_POLICY",
+                "HSC পরীক্ষার জন্য কনফিগারযোগ্য ডেমো নিয়ম: সর্বোচ্চ ক্লাস ১০ (কর্তৃপক্ষের যাচাই সাপেক্ষে)।",
+                "Configurable demo rule for HSC: max Class 10 pending authority verification."
+        ));
+        eligibilityRuleRepository.save(new EligibilityRule(
+                pv, "UNIVERSITY", null, 15, 10, 2, 7, "DEMO_POLICY",
+                "বিশ্ববিদ্যালয় পরীক্ষার জন্য নির্দিষ্ট গ্রেড ম্যাপ নেই — কর্তৃপক্ষের যাচাই প্রয়োজন (NEEDS_AUTHORITY_REVIEW)।",
+                "University exams require institutional authority review instead of a fixed school grade."
+        ));
+        return pv;
+    }
+
+    /** Creates a demo user (and preferences) only if that email is absent. */
+    private User seedDemoUser(String fullName, String email, String encodedPassword,
+                              String phone, UserRole role) {
+        return userRepository.findByEmailIgnoreCase(email).orElseGet(() -> {
+            User user = userRepository.save(new User(fullName, email, encodedPassword, phone, role, true, true));
+            preferenceRepository.save(new UserPreference(user.getId()));
+            return user;
+        });
+    }
+
+    /** Count-guarded synthetic stories, centres and notices. */
+    private void seedDirectoryContent() {
         // 6. Seed 4 illustrative synthetic success stories (homepage shows 3 + "See more")
         if (successStoryRepository.count() == 0) {
             successStoryRepository.save(new SuccessStory(
@@ -320,8 +350,5 @@ public class DemoDataSeeder implements CommandLineRunner {
                     "Large-print question sheets and quiet ground-floor rooms must be requested at least 7 days prior to the examination date.",
                     "HSC", true));
         }
-
-        auditService.record(admin, "DEMO_DATA_SEEDED", "System", demoReq.getId().toString(),
-                "Seeded synthetic demo users, policy 2025.1-BD, Class 8/9 scribes, showcase SSC request, demo SOS interests, stories, centres, and notices");
     }
 }
