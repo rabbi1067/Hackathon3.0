@@ -19,6 +19,7 @@ import {
 import { useApp } from "@/shared/components/AppContext";
 import { useToast } from "@/components/ToastProvider";
 import { DashboardShell } from "@/components/DashboardShell";
+import { ExamCountdown } from "@/components/ExamCountdown";
 import { DashboardSkeleton } from "@/components/Skeleton";
 import { DonutRingChart, HorizontalMeterList, StatusBarChart } from "@/components/AnalyticsCharts";
 import { cleanDisplayName } from "@/components/RoleHome";
@@ -598,6 +599,9 @@ function ExamineePortalContent() {
                     {isBn ? "পরীক্ষা: " : "Exam: "}
                     {new Date(detail.examStartsAt).toLocaleString(isBn ? "bn-BD" : "en-GB", { dateStyle: "medium", timeStyle: "short" })}
                     {detail.requiredAccommodations ? ` • ${detail.requiredAccommodations}` : ""}
+                  </p>
+                  <p className="mt-2">
+                    <ExamCountdown startsAt={detail.examStartsAt} isBn={isBn} />
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
