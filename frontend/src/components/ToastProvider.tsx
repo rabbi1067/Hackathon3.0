@@ -17,6 +17,13 @@ interface ToastContextValue {
 
 const ToastContext = createContext<ToastContextValue | undefined>(undefined);
 
+const KIND_STYLE: Record<ToastKind, string> = {
+  success: "border-[var(--color-success-border)] bg-[var(--color-success-bg)] text-[var(--color-success)]",
+  error: "border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] text-[var(--color-danger)]",
+  warning: "border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] text-[var(--color-warning)]",
+  info: "border-[var(--color-border-strong)] bg-[var(--color-surface)] text-[var(--color-text-primary)]",
+};
+
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
 
@@ -30,7 +37,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       setItems((prev) => [...prev.slice(-3), { id, kind, message }]);
       setTimeout(() => remove(id), 4500);
     },
-    [remove]
+    [remove],
   );
 
   return (
@@ -39,13 +46,13 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       <div
         aria-live="polite"
         aria-atomic="false"
-        className="pointer-events-none fixed bottom-20 right-4 z-[90] flex w-full max-w-sm flex-col gap-2 no-print lg:bottom-5"
+        className="pointer-events-none fixed right-4 top-4 z-[120] flex w-[calc(100%-2rem)] max-w-sm flex-col gap-2 no-print"
       >
         {items.map((t) => (
           <div
             key={t.id}
             role="status"
-            className="pointer-events-auto flex items-start gap-2.5 rounded-xl border border-[var(--color-border-strong)] bg-[var(--color-surface)] p-3.5 text-sm text-[var(--color-text-primary)] shadow-[var(--shadow-elevated)]"
+            className={`pointer-events-auto flex items-start gap-2.5 rounded-xl border p-3.5 text-sm font-semibold shadow-[var(--shadow-elevated)] backdrop-blur-md ${KIND_STYLE[t.kind]}`}
           >
             {t.kind === "success" && <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-success)]" />}
             {t.kind === "error" && <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-danger)]" />}
@@ -55,7 +62,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => remove(t.id)}
-              className="rounded p-0.5 text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]"
+              className="rounded p-0.5 opacity-70 transition hover:opacity-100"
               aria-label="Dismiss notification"
             >
               <X className="h-3.5 w-3.5" />

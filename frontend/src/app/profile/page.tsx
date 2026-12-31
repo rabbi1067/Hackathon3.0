@@ -8,6 +8,7 @@ import { useApp } from "@/shared/components/AppContext";
 import { useToast } from "@/components/ToastProvider";
 import { DashboardShell } from "@/components/DashboardShell";
 import { DashboardSkeleton } from "@/components/Skeleton";
+import { ConfirmDeleteModal } from "@/components/ConfirmDeleteModal";
 import { apiRequest, ApiClientError } from "@/shared/lib/api";
 
 interface ProfileDto {
@@ -30,6 +31,7 @@ export default function ProfilePage() {
   const [fullName, setFullName] = useState("");
   const [phoneMasked, setPhoneMasked] = useState("");
   const [saving, setSaving] = useState(false);
+  const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
   const demoProtected = Boolean(user?.demoAccount);
 
   useEffect(() => {
@@ -94,6 +96,7 @@ export default function ProfilePage() {
       const updated = await apiRequest<ProfileDto>("/api/v1/users/profile/avatar", { method: "DELETE" });
       setProfile(updated);
       await refreshUser();
+      setConfirmRemoveOpen(false);
       pushToast(isBn ? "প্রোফাইল ছবি মুছে ফেলা হয়েছে।" : "Profile photo removed.", "warning");
     } catch (err) {
       pushToast(err instanceof ApiClientError ? err.message : "Remove failed", "error");
@@ -161,7 +164,7 @@ export default function ProfilePage() {
               <button
                 type="button"
                 disabled={!profile.avatarUrl || demoProtected}
-                onClick={() => void handleRemoveAvatar()}
+                onClick={() => setConfirmRemoveOpen(true)}
                 className="btn-secondary px-4 py-2 text-xs text-[var(--color-danger)] disabled:opacity-40"
               >
                 <Trash2 className="h-4 w-4" />
@@ -199,6 +202,14 @@ export default function ProfilePage() {
           </form>
         </div>
       )}
+      <ConfirmDeleteModal
+        open={confirmRemoveOpen}
+        isBn={isBn}
+        title={isBn ? "প্রোফাইল ছবি মুছুন" : "Remove profile photo"}
+        itemLabel={profile?.email ?? ""}
+        onCancel={() => setConfirmRemoveOpen(false)}
+        onConfirm={handleRemoveAvatar}
+      />
     </DashboardShell>
   );
 }

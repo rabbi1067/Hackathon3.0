@@ -28,6 +28,7 @@ import {
 import { useApp } from "@/shared/components/AppContext";
 import { ListenButton } from "@/components/ListenButton";
 import { openHelpAssistant } from "@/components/HelpAssistantWidget";
+import { useToast } from "@/components/ToastProvider";
 import { BrandLogo } from "@/components/BrandLogo";
 import { ACCOUNT_SIDEBAR, ROLE_SIDEBAR, ROLE_TOOLS, type RoleKey } from "@/components/RoleHome";
 
@@ -42,6 +43,7 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const router = useRouter();
+  const { pushToast } = useToast();
   const { user, lang, setLang, theme, setTheme, fontScale, setFontScale, logout } = useApp();
   const [collapsed, setCollapsed] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -131,6 +133,7 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
   const handleLogout = async () => {
     setProfileOpen(false);
     await logout();
+    pushToast(isBn ? "লগআউট সফল হয়েছে।" : "Logged out successfully.", "success");
     router.push("/");
   };
 

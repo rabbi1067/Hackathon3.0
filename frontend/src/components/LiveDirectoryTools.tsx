@@ -16,6 +16,7 @@ import { useApp } from "@/shared/components/AppContext";
 import { useToast } from "@/components/ToastProvider";
 import { apiRequest, ApiClientError } from "@/shared/lib/api";
 import { useFocusTrap } from "@/shared/lib/useFocusTrap";
+import { ConfirmDeleteModal } from "@/components/ConfirmDeleteModal";
 
 interface SimResult {
   outcome: string;
@@ -292,6 +293,7 @@ export function LiveNoticeBoard() {
   const [levelFilter, setLevelFilter] = useState("ALL");
   const [modalOpen, setModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deleteNoticeTarget, setDeleteNoticeTarget] = useState<NoticeItem | null>(null);
   const [form, setForm] = useState<{ id?: string; title: string; body: string; examLevel: string; published: boolean }>({
     title: "", body: "", examLevel: "ALL", published: true,
   });
@@ -464,15 +466,7 @@ export function LiveNoticeBoard() {
                     </button>
                     <button
                       type="button"
-                      onClick={async () => {
-                        try {
-                          await apiRequest(`/api/v1/admin/notices/${n.id}`, { method: "DELETE" });
-                          pushToast("Notice deleted.", "warning");
-                          await load();
-                        } catch (err) {
-                          pushToast(err instanceof ApiClientError ? err.message : "Delete failed.", "error");
-                        }
-                      }}
+                      onClick={() => setDeleteNoticeTarget(n)}
                       className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-danger)]"
                     >
                       <Trash2 className="h-3 w-3" />
@@ -523,6 +517,24 @@ export function LiveNoticeBoard() {
           </div>
         </div>
       )}
+      <ConfirmDeleteModal
+        open={Boolean(deleteNoticeTarget)}
+        isBn={isBn}
+        title={t("নোটিশ মুছুন", "Delete notice")}
+        itemLabel={deleteNoticeTarget?.title ?? ""}
+        onCancel={() => setDeleteNoticeTarget(null)}
+        onConfirm={async () => {
+          if (!deleteNoticeTarget) return;
+          try {
+            await apiRequest(`/api/v1/admin/notices/${deleteNoticeTarget.id}`, { method: "DELETE" });
+            pushToast(t("নোটিশ মুছে ফেলা হয়েছে।", "Notice deleted."), "warning");
+            setDeleteNoticeTarget(null);
+            await load();
+          } catch (err) {
+            pushToast(err instanceof ApiClientError ? err.message : "Delete failed.", "error");
+          }
+        }}
+      />
     </section>
   );
 }
@@ -542,6 +554,7 @@ export function LiveCentreDirectory() {
   const [need, setNeed] = useState<"all" | "ramp" | "lift" | "quietRoom" | "largePrint">("all");
   const [modalOpen, setModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deleteCentreTarget, setDeleteCentreTarget] = useState<CentreItem | null>(null);
   const [form, setForm] = useState<{
     id?: string; name: string; area: string; seats: number;
     ramp: boolean; lift: boolean; quietRoom: boolean; largePrint: boolean;
@@ -691,15 +704,7 @@ export function LiveCentreDirectory() {
                   </button>
                   <button
                     type="button"
-                    onClick={async () => {
-                      try {
-                        await apiRequest(`/api/v1/admin/centres/${c.id}`, { method: "DELETE" });
-                        pushToast("Centre deleted.", "warning");
-                        await load();
-                      } catch (err) {
-                        pushToast(err instanceof ApiClientError ? err.message : "Delete failed.", "error");
-                      }
-                    }}
+                    onClick={() => setDeleteCentreTarget(c)}
                     className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-danger)]"
                   >
                     <Trash2 className="h-3 w-3" /> {t("মুছুন", "Delete")}
@@ -749,6 +754,24 @@ export function LiveCentreDirectory() {
           </div>
         </div>
       )}
+      <ConfirmDeleteModal
+        open={Boolean(deleteCentreTarget)}
+        isBn={isBn}
+        title={t("কেন্দ্র মুছুন", "Delete centre")}
+        itemLabel={deleteCentreTarget?.name ?? ""}
+        onCancel={() => setDeleteCentreTarget(null)}
+        onConfirm={async () => {
+          if (!deleteCentreTarget) return;
+          try {
+            await apiRequest(`/api/v1/admin/centres/${deleteCentreTarget.id}`, { method: "DELETE" });
+            pushToast(t("কেন্দ্র মুছে ফেলা হয়েছে।", "Centre deleted."), "warning");
+            setDeleteCentreTarget(null);
+            await load();
+          } catch (err) {
+            pushToast(err instanceof ApiClientError ? err.message : "Delete failed.", "error");
+          }
+        }}
+      />
     </section>
   );
 }

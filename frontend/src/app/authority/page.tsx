@@ -26,6 +26,7 @@ import { useApp } from "@/shared/components/AppContext";
 import { useToast } from "@/components/ToastProvider";
 import { DashboardShell } from "@/components/DashboardShell";
 import { DashboardSkeleton } from "@/components/Skeleton";
+import { ConfirmDeleteModal } from "@/components/ConfirmDeleteModal";
 import { DonutRingChart, HorizontalMeterList, StatusBarChart, TrendAreaChart } from "@/components/AnalyticsCharts";
 import { apiRequest, ApiClientError } from "@/shared/lib/api";
 import { useFocusTrap } from "@/shared/lib/useFocusTrap";
@@ -201,6 +202,11 @@ function AuthorityContent() {
   const [reason, setReason] = useState("Policy 2025 Class 8 qualification verified; safeguarding noted.");
   const [editingUser, setEditingUser] = useState<AdminUserDto | null>(null);
   const [editingReq, setEditingReq] = useState<{ id: string; examName: string; examLevel: string; subject: string; status: string; centreName: string; extraTimeMinutes: number } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    kind: "USER" | "REQUEST" | "STORY";
+    id: string;
+    label: string;
+  } | null>(null);
 
   const decisionTrap = useFocusTrap<HTMLDivElement>(!!decisionModal, () => setDecisionModal(null));
   const userTrap = useFocusTrap<HTMLDivElement>(!!editingUser, () => setEditingUser(null));
@@ -428,21 +434,8 @@ function AuthorityContent() {
     }
   };
 
-  const deleteUser = async (id: string, email: string) => {
-    if (!confirm(`Delete account ${email}?`)) return;
-    try {
-      await apiRequest(`/api/v1/admin/users/${id}`, { method: "DELETE" });
-      pushToast(`Deleted ${email}`, "warning");
-      await load();
-    } catch (e) {
-      const apiErr = e instanceof ApiClientError ? e : null;
-      if (user?.demoAccount && apiErr && (apiErr.code === "DEMO_ACCOUNT_PROTECTED" || apiErr.status === 403)) {
-        setUsers((prev) => prev.filter((item) => item.id !== id));
-        pushToast(isBn ? `ডেমো প্রিভিউ: ${email} মুছে ফেলা হয়েছে (রিফ্রেশে রিসেট হবে)।` : `Demo preview: removed ${email} (resets on refresh).`, "info");
-        return;
-      }
-      pushToast(apiErr ? apiErr.message : "Delete failed", "error");
-    }
+  const deleteUser = (id: string, email: string) => {
+    setDeleteTarget({ kind: "USER", id, label: email });
   };
 
   const saveReq = async () => {
@@ -475,31 +468,72 @@ function AuthorityContent() {
     }
   };
 
-  const deleteReq = async (id: string) => {
-    if (!confirm("Delete this examination request?")) return;
-    try {
-      await apiRequest(`/api/v1/admin/requests/${id}`, { method: "DELETE" });
-      pushToast("Request deleted.", "warning");
-      await load();
-    } catch (e) {
-      const apiErr = e instanceof ApiClientError ? e : null;
-      if (user?.demoAccount && apiErr && (apiErr.code === "REQUEST_HAS_MATCHES" || apiErr.status === 403 || apiErr.status === 409)) {
-        setData((prev) => {
-          if (!prev) return prev;
-          const nextRequests = prev.requests.filter((r) => r.id !== id);
-          const approved = nextRequests.filter((r) => r.status === "APPROVED").length;
-          const pendingReview = nextRequests.filter((r) => r.status !== "APPROVED" && r.status !== "REJECTED").length;
-          const centresNotified = nextRequests.filter((r) => r.centreNotified).length;
-          return {
-            ...prev,
-            summary: { totalRequests: nextRequests.length, approved, pendingReview, centresNotified },
-            requests: nextRequests,
-          };
-        });
-        pushToast(isBn ? "ডেমো প্রিভিউ: আবেদন মুছে ফেলা হয়েছে (রিফ্রেশে রিসেট হবে)।" : "Demo preview: request removed (resets on refresh).", "info");
-        return;
+  const deleteReq = (id: string, label?: string) => {
+    setDeleteTarget({ kind: "REQUEST", id, label: label ?? id });
+  };
+
+  const executeConfirmedDelete = async () => {
+    if (!deleteTarget) return;
+    const { kind, id, label } = deleteTarget;
+    if (kind === "USER") {
+      try {
+        await apiRequest(`/api/v1/admin/users/${id}`, { method: "DELETE" });
+        pushToast(`Deleted ${label}`, "warning");
+        setDeleteTarget(null);
+        await load();
+      } catch (e) {
+        const apiErr = e instanceof ApiClientError ? e : null;
+        if (user?.demoAccount && apiErr && (apiErr.code === "DEMO_ACCOUNT_PROTECTED" || apiErr.status === 403)) {
+          setUsers((prev) => prev.filter((item) => item.id !== id));
+          setDeleteTarget(null);
+          pushToast(isBn ? `ডেমো প্রিভিউ: ${label} মুছে ফেলা হয়েছে (রিফ্রেশে রিসেট হবে)।` : `Demo preview: removed ${label} (resets on refresh).`, "info");
+          return;
+        }
+        pushToast(apiErr ? apiErr.message : "Delete failed", "error");
       }
-      pushToast(apiErr ? apiErr.message : "Delete failed", "error");
+    } else if (kind === "REQUEST") {
+      try {
+        await apiRequest(`/api/v1/admin/requests/${id}`, { method: "DELETE" });
+        pushToast("Request deleted.", "warning");
+        setDeleteTarget(null);
+        await load();
+      } catch (e) {
+        const apiErr = e instanceof ApiClientError ? e : null;
+        if (user?.demoAccount && apiErr && (apiErr.code === "REQUEST_HAS_MATCHES" || apiErr.status === 403 || apiErr.status === 409)) {
+          setData((prev) => {
+            if (!prev) return prev;
+            const nextRequests = prev.requests.filter((r) => r.id !== id);
+            const approved = nextRequests.filter((r) => r.status === "APPROVED").length;
+            const pendingReview = nextRequests.filter((r) => r.status !== "APPROVED" && r.status !== "REJECTED").length;
+            const centresNotified = nextRequests.filter((r) => r.centreNotified).length;
+            return {
+              ...prev,
+              summary: { totalRequests: nextRequests.length, approved, pendingReview, centresNotified },
+              requests: nextRequests,
+            };
+          });
+          setDeleteTarget(null);
+          pushToast(isBn ? "ডেমো প্রিভিউ: আবেদন মুছে ফেলা হয়েছে (রিফ্রেশে রিসেট হবে)।" : "Demo preview: request removed (resets on refresh).", "info");
+          return;
+        }
+        pushToast(apiErr ? apiErr.message : "Delete failed", "error");
+      }
+    } else {
+      try {
+        await apiRequest(`/api/v1/admin/stories/${id}`, { method: "DELETE" });
+        pushToast("Story deleted.", "warning");
+        setDeleteTarget(null);
+        await load();
+      } catch (err) {
+        const apiErr = err instanceof ApiClientError ? err : null;
+        if (user?.demoAccount && apiErr && apiErr.status === 403) {
+          setStories((prev) => prev.filter((item) => item.id !== id));
+          setDeleteTarget(null);
+          pushToast(isBn ? "ডেমো প্রিভিউ: গল্প মুছে ফেলা হয়েছে (রিফ্রেশে রিসেট হবে)।" : "Demo preview: story removed (resets on refresh).", "info");
+          return;
+        }
+        pushToast(apiErr ? apiErr.message : "Delete failed.", "error");
+      }
     }
   };
 
@@ -554,7 +588,21 @@ function AuthorityContent() {
             <Link href="/login" className="btn-primary mt-6">{isBn ? "লগইন করুন" : "Sign in"}</Link>
           )}
         </div>
-      </DashboardShell>
+        <ConfirmDeleteModal
+        open={Boolean(deleteTarget)}
+        isBn={isBn}
+        title={
+          deleteTarget?.kind === "USER"
+            ? isBn ? "ইউজার মুছুন" : "Delete user account"
+            : deleteTarget?.kind === "REQUEST"
+              ? isBn ? "আবেদন মুছুন" : "Delete examination request"
+              : isBn ? "গল্প মুছুন" : "Delete story"
+        }
+        itemLabel={deleteTarget?.label ?? ""}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={executeConfirmedDelete}
+      />
+    </DashboardShell>
     );
   }
 
@@ -1203,7 +1251,7 @@ function AuthorityContent() {
                             >
                               <Edit3 className="h-3.5 w-3.5" />
                             </button>
-                            <button type="button" onClick={() => void deleteReq(r.id)} className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-danger)]">
+                            <button type="button" onClick={() => deleteReq(r.id, `${r.examLevel} • ${r.subject}`)} className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-danger)]">
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
                           </td>
@@ -1431,15 +1479,7 @@ function AuthorityContent() {
                       </button>
                       <button
                         type="button"
-                        onClick={async () => {
-                          try {
-                            await apiRequest(`/api/v1/admin/stories/${s.id}`, { method: "DELETE" });
-                            pushToast("Story deleted.", "success");
-                            await load();
-                          } catch (err) {
-                            pushToast(err instanceof ApiClientError ? err.message : "Delete failed.", "error");
-                          }
-                        }}
+                        onClick={() => setDeleteTarget({ kind: "STORY", id: s.id, label: s.badge || s.authorMeta })}
                         className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-3 py-1 text-xs font-semibold text-[var(--color-danger)]"
                       >
                         <Trash2 className="h-3.5 w-3.5" /> {isBn ? "মুছুন" : "Delete"}
@@ -1831,6 +1871,20 @@ function AuthorityContent() {
           </div>
         </div>
       )}
+      <ConfirmDeleteModal
+        open={Boolean(deleteTarget)}
+        isBn={isBn}
+        title={
+          deleteTarget?.kind === "USER"
+            ? isBn ? "ইউজার মুছুন" : "Delete user account"
+            : deleteTarget?.kind === "REQUEST"
+              ? isBn ? "আবেদন মুছুন" : "Delete examination request"
+              : isBn ? "গল্প মুছুন" : "Delete story"
+        }
+        itemLabel={deleteTarget?.label ?? ""}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={executeConfirmedDelete}
+      />
     </DashboardShell>
   );
 }

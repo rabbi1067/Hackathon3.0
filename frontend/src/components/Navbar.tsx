@@ -6,9 +6,11 @@ import { Home as HomeIcon, LayoutDashboard, LogIn, Moon, Sun, Accessibility, Log
 import { useApp } from "@/shared/components/AppContext";
 import { openHelpAssistant } from "@/components/HelpAssistantWidget";
 import { BrandLogo } from "@/components/BrandLogo";
+import { useToast } from "@/components/ToastProvider";
 
 export function Navbar() {
   const {theme,setTheme,lang,setLang,user,logout,fontScale,setFontScale}=useApp();
+  const {pushToast}=useToast();
   const pathname=usePathname();
   const router=useRouter();
   const bn=lang==="bn";
@@ -160,7 +162,7 @@ export function Navbar() {
         <button className="tool" aria-label={theme==="dark"?t("দিন","Light"):t("রাত","Dark")} onClick={()=>setTheme(theme==="dark"?"light":"dark")}>{theme==="dark"?<Sun/>:<Moon/>}</button>
         <button className="tool hidden sm:inline-flex" aria-expanded={panel==="access"} aria-label={t("সহায়ক সেটিংস","Accessibility")} onClick={()=>open(panel==="access"?"":"access")}><Accessibility/></button>
         <Link href={user?dashboard:"/login"} className="btn-primary hidden sm:inline-flex">{user?t("ড্যাশবোর্ড","Dashboard"):t("লগইন","Sign in")}</Link>
-        {user&&<button className="tool hidden sm:inline-flex" aria-label={t("লগআউট","Log out")} onClick={async()=>{await logout();router.push("/")}}><LogOut/></button>}
+        {user&&<button className="tool hidden sm:inline-flex" aria-label={t("লগআউট","Log out")} onClick={async()=>{await logout();pushToast(t("লগআউট সফল হয়েছে।","Logged out successfully."),"success");router.push("/")}}><LogOut/></button>}
       </div>
     </div>
     {panel==="access"&&<div className="mx-auto flex flex-wrap items-center justify-center gap-4 p-4">

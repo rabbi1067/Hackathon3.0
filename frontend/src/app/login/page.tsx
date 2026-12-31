@@ -67,7 +67,7 @@ export default function LoginPage() {
       });
       await refreshUser();
       announce(`Signed in as ${user.role}`);
-      pushToast(t(`স্বাগতম, ${user.fullName}`, `Signed in as ${user.role}`), "success");
+      pushToast(t("লগইন সফল হয়েছে!", "Login successful!"), "success");
       if (redirectTo) router.push(redirectTo);
       else if (user.role === "AUTHORITY" || user.role === "ADMIN") router.push("/authority");
       else if (user.role === "SCRIBE") router.push("/scribe");
