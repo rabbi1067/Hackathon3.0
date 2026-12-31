@@ -16,6 +16,7 @@ import {
   Mic,
   MicOff,
   Printer,
+  Sparkles,
   Square,
   Trash2,
   Volume2,
@@ -24,6 +25,7 @@ import { useApp } from "@/shared/components/AppContext";
 import { useToast } from "@/components/ToastProvider";
 import { DashboardShell } from "@/components/DashboardShell";
 import { BrandLogo } from "@/components/BrandLogo";
+import { apiRequest } from "@/shared/lib/api";
 import {
   LiveCentreDirectory,
   LiveNoticeBoard,
@@ -115,7 +117,35 @@ function FeaturesContent() {
   const [voiceLang, setVoiceLang] = useState<"bn-BD" | "en-US">(isBn ? "bn-BD" : "en-US");
   const [listening, setListening] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState("");
+  const [parsingVoice, setParsingVoice] = useState(false);
+  const [parsedDraft, setParsedDraft] = useState<{
+    provider: string;
+    examLevel: string | null;
+    subject: string | null;
+    durationMinutes: number | null;
+    preferredLanguage: string | null;
+    accommodations: string[];
+    normalizedSummary: string | null;
+    disclaimer: string;
+  } | null>(null);
   const recRef = useRef<{ stop: () => void } | null>(null);
+
+  const parseVoiceDraft = async (textOverride?: string) => {
+    const raw = (textOverride ?? voiceText).trim();
+    if (raw.length < 2) return;
+    setParsingVoice(true);
+    try {
+      const res = await apiRequest<NonNullable<typeof parsedDraft>>("/api/v1/public/voice-parse", {
+        method: "POST",
+        body: JSON.stringify({ transcript: raw, lang: voiceLang }),
+      });
+      setParsedDraft(res);
+    } catch {
+      pushToast(t("ড্রাফট বিশ্লেষণ করা যায়নি।", "Could not analyze draft."), "error");
+    } finally {
+      setParsingVoice(false);
+    }
+  };
 
   useEffect(() => {
     setVoiceLang(isBn ? "bn-BD" : "en-US");
@@ -770,6 +800,15 @@ function FeaturesContent() {
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
+                  disabled={parsingVoice || voiceText.trim().length < 2}
+                  onClick={() => void parseVoiceDraft()}
+                  className="btn-secondary px-3.5 py-2 text-xs disabled:opacity-50"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-[var(--color-brand-primary)]" />
+                  <span>{parsingVoice ? t("বিশ্লেষণ হচ্ছে…", "Analyzing…") : t("স্মার্ট বিশ্লেষণ", "Smart Parse")}</span>
+                </button>
+                <button
+                  type="button"
                   disabled={!voiceText.trim()}
                   onClick={readBackDraft}
                   className="btn-secondary px-3.5 py-2 text-xs disabled:opacity-50"
@@ -788,7 +827,7 @@ function FeaturesContent() {
                 <button
                   type="button"
                   disabled={!voiceText}
-                  onClick={() => { setVoiceText(""); setInterimText(""); setVoiceStatus(""); }}
+                  onClick={() => { setVoiceText(""); setInterimText(""); setVoiceStatus(""); setParsedDraft(null); }}
                   className="btn-secondary px-3.5 py-2 text-xs disabled:opacity-50"
                 >
                   <Trash2 className="h-3.5 w-3.5" /> {t("মুছুন", "Clear")}
@@ -799,6 +838,47 @@ function FeaturesContent() {
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
+
+            {parsedDraft && (
+              <div className="space-y-3 rounded-2xl border border-[var(--color-brand-primary)]/35 bg-[var(--color-success-bg)]/60 p-4 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold text-[var(--color-text-primary)]">
+                    {t("শনাক্তকৃত আবেদনের তথ্য", "Extracted Request Fields")}
+                  </span>
+                  <span className={`status-badge text-[10px] ${parsedDraft.provider === "GEMINI" ? "status-success" : "status-warning"}`}>
+                    {parsedDraft.provider === "GEMINI" ? "Gemini AI" : "Local Parser"}
+                  </span>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="rounded-xl bg-[var(--color-surface)] p-2.5 border border-[var(--color-border)]">
+                    <div className="text-[10px] text-[var(--color-text-muted)]">{t("পরীক্ষার স্তর", "Level")}</div>
+                    <div className="font-bold">{parsedDraft.examLevel ?? "—"}</div>
+                  </div>
+                  <div className="rounded-xl bg-[var(--color-surface)] p-2.5 border border-[var(--color-border)]">
+                    <div className="text-[10px] text-[var(--color-text-muted)]">{t("বিষয়", "Subject")}</div>
+                    <div className="font-bold">{parsedDraft.subject ?? "—"}</div>
+                  </div>
+                  <div className="rounded-xl bg-[var(--color-surface)] p-2.5 border border-[var(--color-border)]">
+                    <div className="text-[10px] text-[var(--color-text-muted)]">{t("সময়কাল", "Duration")}</div>
+                    <div className="font-bold">{parsedDraft.durationMinutes ? `${parsedDraft.durationMinutes} min` : "—"}</div>
+                  </div>
+                  <div className="rounded-xl bg-[var(--color-surface)] p-2.5 border border-[var(--color-border)]">
+                    <div className="text-[10px] text-[var(--color-text-muted)]">{t("ভাষা", "Language")}</div>
+                    <div className="font-bold">{parsedDraft.preferredLanguage ?? "—"}</div>
+                  </div>
+                </div>
+                {parsedDraft.accommodations.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {parsedDraft.accommodations.map((a) => (
+                      <span key={a} className="rounded-full bg-[var(--color-surface)] px-2.5 py-0.5 text-[11px] font-medium border border-[var(--color-border)]">
+                        ✓ {a}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <p className="text-[10.5px] text-[var(--color-text-muted)]">{parsedDraft.disclaimer}</p>
+              </div>
+            )}
           </div>
         </section>
       )}
