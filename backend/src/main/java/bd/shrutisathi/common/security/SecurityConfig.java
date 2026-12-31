@@ -45,8 +45,8 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-            // Session cookies are protected with HttpOnly + SameSite=Lax + exact CORS allowlist + Origin checks.
-            // REST API clients (including automated tests & Next.js same-origin proxy) send JSON with X-Requested-With.
+            // Session cookies are protected with HttpOnly + SameSite=Lax + exact CORS allowlist
+            // + explicit OriginValidationFilter on unsafe state-changing browser requests.
             .csrf(csrf -> csrf.disable())
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
             .exceptionHandling(eh -> eh.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
@@ -58,6 +58,7 @@ public class SecurityConfig {
                 .frameOptions(frame -> frame.deny())
                 .referrerPolicy(ref -> ref.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
             )
+            .addFilterBefore(new OriginValidationFilter(allowedOrigins), SecurityContextHolderFilter.class)
             .addFilterAfter(new CurrentUserStateFilter(userRepository), SecurityContextHolderFilter.class)
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/actuator/health/**", "/actuator/health", "/actuator/info").permitAll()

@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import {
+  AlertTriangle,
   ArrowRight,
   CheckCircle2,
   ChevronDown,
@@ -23,7 +24,9 @@ import { apiRequest } from "@/shared/lib/api";
 
 type Result = {
   outcome: string;
+  ruleStatus?: string;
   extraTimeMinutes: number;
+  extraTimeStatus?: string;
   explanationBn: string;
   explanationEn: string;
 };
@@ -75,7 +78,7 @@ export default function HomePage() {
       title: t("শ্রুতিলেখক বাছুন", "Choose primary & backup"),
       copy: t(
         "নীতিমালা অনুযায়ী যোগ্য তালিকা দেখে মূল ও বিকল্প শ্রুতিলেখক নির্বাচন করুন।",
-        "Compare policy-verified candidates and nominate both primary and backup scribes."
+        "Compare policy-checked candidates and nominate both primary and backup scribes."
       ),
     },
     {
@@ -93,7 +96,7 @@ export default function HomePage() {
     {
       Icon: ShieldCheck,
       title: t("২০২৫ নীতিমালা ইঞ্জিন", "Policy 2025 Engine"),
-      copy: t("স্তরভিত্তিক যোগ্যতা যাচাই (SSC → সর্বোচ্চ শ্রেণি ৮) ও অতিরিক্ত সময় হিসাব।", "Level-specific eligibility rules (SSC max Class 8) and verified extra-time math."),
+      copy: t("স্তরভিত্তিক যোগ্যতা যাচাই (SSC → সর্বোচ্চ শ্রেণি ৮) ও অতিরিক্ত সময় হিসাব।", "Level-specific eligibility rules (SSC max Class 8) and policy-based extra-time math."),
     },
     {
       Icon: RefreshCw,
@@ -102,8 +105,8 @@ export default function HomePage() {
     },
     {
       Icon: Lock,
-      title: t("RBAC ও অডিট লগ", "RBAC & Audit Trail"),
-      copy: t("সুপার অ্যাডমিন সবার লগ দেখেন; অন্যরা শুধু নিজের অ্যাক্টিভিটি দেখতে পান।", "Super Admin sees all system events; non-admin roles see strictly their own activity."),
+      title: t("গোপনীয়তা ও নিরাপদ লগ", "Privacy & Audit Log"),
+      copy: t("রোল-ভিত্তিক প্রবেশাধিকার ও অডিটযোগ্য ইতিহাস — প্রত্যেকে শুধু নিজের প্রয়োজনীয় তথ্য দেখেন।", "Role-scoped access with an auditable activity trail protecting sensitive records."),
     },
     {
       Icon: Clock,
@@ -189,7 +192,7 @@ export default function HomePage() {
               {t("সবার জন্য সমান পরীক্ষার সুযোগ", "Equal exam access, built on policy")}
             </h2>
           </div>
-          {stats && (
+          {stats && (stats.demoRequestsTracked > 0 || stats.demoScribesAvailable > 0) && (
             <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-3.5 py-1.5 text-[11px] font-semibold text-[var(--color-text-secondary)]">
               <span className="h-2 w-2 rounded-full bg-[var(--color-success)]" aria-hidden="true" />
               <span>{t("সক্রিয় আবেদন", "Tracked")}: <strong className="text-[var(--color-text-primary)]">{stats.demoRequestsTracked}</strong></span>
@@ -379,24 +382,37 @@ export default function HomePage() {
                 className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 text-sm ${
                   result.outcome === "REJECTED"
                     ? "border-[var(--color-danger-border)] bg-[var(--color-danger-bg)]"
-                    : "border-[var(--color-success-border)] bg-[var(--color-success-bg)]"
+                    : result.outcome === "ELIGIBLE"
+                      ? "border-[var(--color-success-border)] bg-[var(--color-success-bg)]"
+                      : "border-[var(--color-warning-border)] bg-[var(--color-warning-bg)]"
                 }`}
               >
                 <div className="flex items-start gap-2.5">
                   {result.outcome === "REJECTED" ? (
                     <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-[var(--color-danger)]" />
-                  ) : (
+                  ) : result.outcome === "ELIGIBLE" ? (
                     <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[var(--color-success)]" />
+                  ) : (
+                    <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[var(--color-warning)]" />
                   )}
                   <div>
                     <div className="font-bold">{t(result.explanationBn, result.explanationEn)}</div>
                     <div className="mt-0.5 text-xs text-[var(--color-text-secondary)]">
                       {t("ফলাফল", "Outcome")}: {result.outcome}
+                      {result.extraTimeStatus ? ` · ${result.extraTimeStatus.replaceAll("_", " ")}` : ""}
                     </div>
                   </div>
                 </div>
-                <span className="status-badge status-warning font-mono text-xs">
-                  +{result.extraTimeMinutes} {t("মিনিট", "min")}
+                <span className={`status-badge font-mono text-xs ${
+                  result.outcome === "ELIGIBLE"
+                    ? "status-success"
+                    : result.outcome === "REJECTED"
+                      ? "status-danger"
+                      : "status-warning"
+                }`}>
+                  {result.extraTimeStatus === "PENDING_AUTHORITY_REVIEW"
+                    ? t("যাচাই সাপেক্ষ", "Pending review")
+                    : `+${result.extraTimeMinutes} ${t("মিনিট", "min")}`}
                 </span>
               </div>
             )}
@@ -446,7 +462,7 @@ export default function HomePage() {
             {t("শুরু করুন", "Get started")}
           </h2>
           <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-            {t("পরীক্ষার্থী, শ্রুতিলেখক, কর্তৃপক্ষ ও সুপার অ্যাডমিন — সবগুলো ড্যাশবোর্ড সচল।", "Examinee, Scribe, Authority and Super Admin dashboards ready with zero signup.")}
+            {t("পরীক্ষার্থী, শ্রুতিলেখক, কর্তৃপক্ষ ও সুপার অ্যাডমিন — ডেমো অ্যাকাউন্ট দিয়ে সরাসরি ট্রাই করুন।", "Try Examinee, Scribe, Authority and Super Admin dashboards with demo accounts.")}
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
@@ -455,7 +471,7 @@ export default function HomePage() {
             <ArrowRight className="h-4 w-4" />
           </Link>
           <Link href="/features" className="btn-secondary px-5 py-2.5 text-sm">
-            {t("সুবিধাগুলো দেখুন", "View features")}
+            {t("টুলস দেখুন", "Explore tools")}
           </Link>
         </div>
       </section>

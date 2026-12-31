@@ -71,7 +71,11 @@ export function Support(){
       <summary className="text-lg font-semibold">{t("মতামত ও অভিযোগ","Feedback and reports")} ({reports.filter(r=>r.status==="OPEN").length})</summary>
       <form className="my-4 grid gap-3" onSubmit={e=>{e.preventDefault();void save("reports",{category,description})}}>
         <label>{t("ধরন","Category")}<select value={category} onChange={e=>select(e.target.value)} className="input-field">
-          <option value="FEEDBACK">{t("মতামত","Feedback")}</option><option value="SAFETY">{t("নিরাপত্তা","Safety")}</option><option value="ACCESS">{t("ব্যবহারে বাধা","Accessibility")}</option>
+          <option value="ACCESS">{t("ব্যবহারে বাধা / অ্যাক্সেসিবিলিটি","Accessibility / Accommodation")}</option>
+          <option value="SCRIBE_SUPPORT">{t("শ্রুতিলেখকের সহায়তা ও গতি","Scribe support & pacing")}</option>
+          <option value="ATTENDANCE">{t("উপস্থিতি / দেরি","Scribe attendance / late arrival")}</option>
+          <option value="SAFETY">{t("নিরাপত্তা ও আচরণ","Safety & conduct")}</option>
+          <option value="FEEDBACK">{t("সাধারণ মতামত","General feedback")}</option>
         </select></label>
         <label>{t("বিস্তারিত লিখুন। ব্যক্তিগত তথ্য দেবেন না।","Describe the issue without personal information.")}
           <textarea className="input-field" required maxLength={1200} value={description} onChange={e=>describe(e.target.value)}/>

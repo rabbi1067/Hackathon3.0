@@ -208,9 +208,10 @@ export interface SidebarItem {
 export const ROLE_SIDEBAR: Record<RoleKey, SidebarItem[]> = {
   EXAMINEE: [
     { href: "/examinee?tab=overview", icon: LayoutDashboard, bn: "ওভারভিউ", en: "Overview" },
+    { href: "/examinee?tab=scribes", icon: Search, bn: "শ্রুতিলেখক ও আস্থা", en: "Scribe & Trust" },
+    { href: "/examinee?tab=checklist", icon: ListChecks, bn: "প্রস্তুতি ও চেক-ইন", en: "Readiness & Check-in" },
     { href: "/examinee?tab=analytics", icon: BarChart3, bn: "অ্যানালিটিক্স", en: "Analytics" },
-    { href: "/examinee?tab=scribes", icon: Search, bn: "শ্রুতিলেখক খুঁজুন", en: "Find scribes" },
-    { href: "/examinee?tab=checklist", icon: ListChecks, bn: "প্রস্তুতি ও প্র্যাকটিস", en: "Readiness & practice" },
+    { href: "/support", icon: LifeBuoyIcon, bn: "সহায়তা ও রিপোর্ট", en: "Support & Reports" },
   ],
   SCRIBE: [
     { href: "/scribe?tab=overview", icon: LayoutDashboard, bn: "ওভারভিউ", en: "Overview" },

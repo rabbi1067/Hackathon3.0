@@ -68,7 +68,9 @@ public class ScribeMatchingService {
             boolean languageFit = languageMatches(sp.getLanguages(), request.getPreferredLanguage());
             boolean areaFit = isSameArea(sp.getServiceArea(), request.getLocationArea());
             boolean nearbyFit = !areaFit && isNearbyArea(sp.getServiceArea(), request.getLocationArea());
-            boolean subjectFit = sp.getSubjects().toLowerCase().contains(request.getSubject().toLowerCase());
+            String subjectSafe = request.getSubject() != null ? request.getSubject().toLowerCase(Locale.ROOT) : "";
+            String scribeSubjectsSafe = sp.getSubjects() != null ? sp.getSubjects().toLowerCase(Locale.ROOT) : "";
+            boolean subjectFit = !subjectSafe.isBlank() && scribeSubjectsSafe.contains(subjectSafe);
 
             List<String> hardFilterFailures = new ArrayList<>();
             if (!sp.covers(windowStart, windowEnd)) hardFilterFailures.add("Outside scribe availability");
@@ -78,14 +80,18 @@ public class ScribeMatchingService {
 
             boolean eligible = hardFilterFailures.isEmpty() && !"REJECTED".equals(policyEval.outcome());
 
+            // Normalized 0–100 deterministic soft-ranking point budget (max = 100):
+            // Schedule clear (25) + Area (20) + Language (15) + Subject (10) + Symbols (5)
+            // + Writing speed (verified max 10, self-declared max 5) + Urgency (5) + Reliability (10).
+            // Hard policy/conflict filters above are never bypassed by soft points.
             int score = 0;
             List<String> scoreReasons = new ArrayList<>();
             if (eligible) {
-                score += 35; // Available & no schedule conflict
-                scoreReasons.add("Schedule clear (+35)");
+                score += 25;
+                scoreReasons.add("Schedule clear (+25)");
                 if (areaFit) {
-                    score += 25;
-                    scoreReasons.add("Same service area: " + sp.getServiceArea() + " (+25)");
+                    score += 20;
+                    scoreReasons.add("Same service area: " + sp.getServiceArea() + " (+20)");
                 } else if (nearbyFit) {
                     score += 10;
                     scoreReasons.add("Nearby area: " + sp.getServiceArea() + " (+10)");
@@ -105,19 +111,19 @@ public class ScribeMatchingService {
                     score += 10;
                     scoreReasons.add("Subject familiarity (+10)");
                 }
-                // Subject-symbol familiarity + dictation speed compatibility.
-                // Hard policy/conflict filters above are never bypassed by these points.
-                String subjectLower = request.getSubject().toLowerCase();
-                boolean symbolSubject = subjectLower.contains("math") || subjectLower.contains("physics")
-                        || subjectLower.contains("chemistry") || subjectLower.contains("arabic")
-                        || subjectLower.contains("গণিত") || subjectLower.contains("পদার্থ");
-                if (symbolSubject && sp.getSymbolFamiliarity() != null
-                        && sp.getSymbolFamiliarity().toLowerCase().contains(subjectLower)) {
-                    score += 10;
-                    scoreReasons.add("Subject-symbol familiarity (+10)");
+                // Subject-symbol familiarity + dictation speed compatibility (verified outweighs self-declared).
+                boolean symbolSubject = subjectSafe.contains("math") || subjectSafe.contains("physics")
+                        || subjectSafe.contains("chemistry") || subjectSafe.contains("arabic")
+                        || subjectSafe.contains("গণিত") || subjectSafe.contains("পদার্থ");
+                if (symbolSubject && !subjectSafe.isBlank() && sp.getSymbolFamiliarity() != null
+                        && sp.getSymbolFamiliarity().toLowerCase(Locale.ROOT).contains(subjectSafe)) {
+                    score += 5;
+                    scoreReasons.add("Subject-symbol familiarity (+5)");
                 }
-                if (sp.getWritingSpeedWpm() != null) {
-                    int speedPts = sp.getWritingSpeedWpm() >= 30 ? 10 : sp.getWritingSpeedWpm() >= 24 ? 6 : 3;
+                if (sp.getWritingSpeedWpm() != null && sp.getWritingSpeedWpm() > 0) {
+                    int speedPts = sp.isSpeedVerified()
+                            ? (sp.getWritingSpeedWpm() >= 30 ? 10 : sp.getWritingSpeedWpm() >= 24 ? 6 : 3)
+                            : (sp.getWritingSpeedWpm() >= 30 ? 5 : sp.getWritingSpeedWpm() >= 24 ? 3 : 2);
                     score += speedPts;
                     scoreReasons.add("Writing speed " + sp.getWritingSpeedWpm() + " WPM ("
                             + (sp.isSpeedVerified() ? "practice-verified" : "self-declared") + ") (+" + speedPts + ")");
@@ -128,7 +134,7 @@ public class ScribeMatchingService {
                     score += 5;
                     scoreReasons.add("Urgency equity boost, exam within 3 days (+5)");
                 }
-                int reliabilityPts = Math.min(15, (int) Math.round(sp.getReliabilityScore() * 0.15));
+                int reliabilityPts = Math.min(10, Math.max(0, (int) Math.round(sp.getReliabilityScore() * 0.10)));
                 score += reliabilityPts;
                 scoreReasons.add("Platform reliability history (+" + reliabilityPts + ")");
             }
@@ -158,13 +164,17 @@ public class ScribeMatchingService {
             item.put("policyExplanationEn", policyEval.explanationEn());
             item.put("hardFilterFailures", hardFilterFailures);
             item.put("matchScore", score);
+            item.put("maxPossibleScore", 100);
+            item.put("scoreUnit", "POINTS_OUT_OF_100");
             item.put("scoreExplanation", eligible ? String.join(" • ", scoreReasons) : String.join(" • ", hardFilterFailures));
             results.add(item);
         }
 
         results.sort(Comparator
                 .comparing((Map<String, Object> m) -> !(Boolean) m.get("eligible"))
-                .thenComparing((Map<String, Object> m) -> -(Integer) m.get("matchScore")));
+                .thenComparing((Map<String, Object> m) -> -(Integer) m.get("matchScore"))
+                .thenComparing((Map<String, Object> m) -> -(Integer) m.get("reliabilityScore"))
+                .thenComparing(m -> String.valueOf(m.get("scribeUserId"))));
         return results;
     }
 
@@ -241,8 +251,10 @@ public class ScribeMatchingService {
 
         if (under18) {
             guardianConsentService.createConsentLink(match);
-        } else {
-            readinessTrackerService.markCompleted(requestId, "GUARDIAN_CONSENT", "Not required (adult scribe)");
+        } else if ("PRIMARY".equals(normalizedSlot)) {
+            // Only an adult PRIMARY scribe satisfies the request-level GUARDIAN_CONSENT step.
+            // Nominating an adult BACKUP must NEVER clear a pending minor PRIMARY's consent.
+            readinessTrackerService.markCompleted(requestId, "GUARDIAN_CONSENT", "Not required (adult primary scribe)");
         }
 
         readinessTrackerService.markCompleted(requestId, "PRIMARY".equals(normalizedSlot) ? "PRIMARY_MATCH" : "BACKUP_MATCH",

@@ -62,8 +62,18 @@ public class AuthorityController {
         long pending = all.stream().filter(r -> !"APPROVED".equals(r.getStatus()) && !"REJECTED".equals(r.getStatus())).count();
         long notified = all.stream().filter(ExaminationRequest::isCentreNotified).count();
 
+        // Single batched query to avoid N+1 lookup per examination request.
+        Map<UUID, List<ScribeMatch>> matchesByRequest = all.isEmpty()
+                ? Map.of()
+                : matchRepository.findByRequestIdInOrderBySlotTypeAsc(all.stream().map(ExaminationRequest::getId).toList())
+                        .stream()
+                        .collect(java.util.stream.Collectors.groupingBy(
+                                sm -> sm.getRequest().getId(),
+                                LinkedHashMap::new,
+                                java.util.stream.Collectors.toList()));
+
         List<Map<String, Object>> queue = all.stream().map(r -> {
-            List<ScribeMatch> matches = matchRepository.findByRequestIdOrderBySlotTypeAsc(r.getId());
+            List<ScribeMatch> matches = matchesByRequest.getOrDefault(r.getId(), List.of());
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("id", r.getId());
             m.put("examName", r.getExamName());

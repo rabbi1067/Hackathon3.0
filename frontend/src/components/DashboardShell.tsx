@@ -17,6 +17,7 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  Search,
   Settings,
   Sparkles,
   Sun,
@@ -47,6 +48,9 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
   const [notifOpen, setNotifOpen] = useState(false);
   const [fontOpen, setFontOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [quickQuery, setQuickQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchRef = useRef<HTMLDivElement>(null);
   const [hash, setHash] = useState("");
   useEffect(() => {
     const sync = () => setHash(window.location.hash);
@@ -193,7 +197,7 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
                 </>
               )}
               {sectionLabel("অ্যাকাউন্ট", "Account")}
-              {ACCOUNT_SIDEBAR.filter((item) => !((user.role === "SCRIBE" || user.role === "ADMIN") && item.href === "/support")).map((item) =>
+              {ACCOUNT_SIDEBAR.filter((item) => !((user.role === "EXAMINEE" || user.role === "SCRIBE" || user.role === "ADMIN") && item.href === "/support")).map((item) =>
                 navLink(item.href, isBn ? item.bn : item.en, item.icon, pathname === item.href),
               )}
             </>
@@ -225,6 +229,55 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
             <h1 className="truncate text-lg font-bold text-[var(--color-text-primary)] sm:text-xl">{title}</h1>
             {subtitle && <p className="truncate text-xs text-[var(--color-text-muted)]">{subtitle}</p>}
           </div>
+
+          {user && isStaff && (() => {
+            const items = [
+              ...(ROLE_SIDEBAR[user.role as RoleKey] ?? []),
+              ...(ROLE_TOOLS[user.role as RoleKey] ?? []),
+              ...ACCOUNT_SIDEBAR,
+              { href: "/docs", bn: "ডক্স", en: "Docs", icon: BookOpen },
+            ];
+            const q = quickQuery.trim().toLowerCase();
+            const hits = q
+              ? items.filter((it) => it.en.toLowerCase().includes(q) || it.bn.toLowerCase().includes(q))
+              : items.slice(0, 6);
+            return (
+              <div ref={searchRef} className="relative hidden min-w-[220px] max-w-xs flex-1 lg:block">
+                <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[var(--color-text-muted)]" aria-hidden="true" />
+                <input
+                  type="search"
+                  value={quickQuery}
+                  onFocus={() => setSearchOpen(true)}
+                  onBlur={() => window.setTimeout(() => setSearchOpen(false), 160)}
+                  onChange={(e) => { setQuickQuery(e.target.value); setSearchOpen(true); }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") { setSearchOpen(false); setQuickQuery(""); }
+                    if (e.key === "Enter" && hits[0]) { router.push(hits[0].href); setSearchOpen(false); setQuickQuery(""); }
+                  }}
+                  placeholder={isBn ? "ড্যাশবোর্ডে খুঁজুন..." : "Quick search pages..."}
+                  aria-label={isBn ? "ড্যাশবোর্ড কুইক সার্চ" : "Quick search dashboard"}
+                  className="input-field h-8 rounded-full py-1 pl-8 pr-3 text-xs"
+                />
+                {searchOpen && (
+                  <div className="absolute left-0 right-0 top-10 z-50 overflow-hidden rounded-2xl border border-[var(--color-border-strong)] bg-[var(--color-surface)] p-1.5 shadow-[var(--shadow-elevated)]">
+                    {hits.length > 0 ? hits.slice(0, 7).map((it) => (
+                      <Link
+                        key={it.href + it.en}
+                        href={it.href}
+                        onMouseDown={(e) => { e.preventDefault(); router.push(it.href); setSearchOpen(false); setQuickQuery(""); }}
+                        className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-bg-elevated)]"
+                      >
+                        <it.icon className="h-3.5 w-3.5 text-[var(--color-brand-primary)]" aria-hidden="true" />
+                        <span>{isBn ? it.bn : it.en}</span>
+                      </Link>
+                    )) : (
+                      <div className="px-3 py-2 text-xs text-[var(--color-text-muted)]">{isBn ? "কিছু পাওয়া যায়নি" : "No matching view"}</div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           <div className="flex flex-wrap items-center gap-1.5">
             {readAloudText && <ListenButton text={readAloudText} />}

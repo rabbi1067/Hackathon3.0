@@ -121,10 +121,17 @@ public class ExaminationController {
         req.setNotes(dto.notes());
         req.setStatus("SUBMITTED");
         req.setPolicyOutcome(policyEval.outcome());
-        req.setPolicyReasonBn(policyEval.explanationBn()
-                + " পলিসি ভার্সন " + pv.getVersionLabel() + " অনুযায়ী অতিরিক্ত সময়: " + extraMinutes + " মিনিট।");
-        req.setPolicyReasonEn(policyEval.explanationEn()
-                + " Calculated " + extraMinutes + " extra minutes under policy " + pv.getVersionLabel() + ".");
+        String extraNoteBn = "PENDING_AUTHORITY_REVIEW".equals(policyEval.extraTimeStatus())
+                ? " অতিরিক্ত সময় কর্তৃপক্ষের যাচাই সাপেক্ষে নির্ধারিত হবে।"
+                : " পলিসি ভার্সন " + pv.getVersionLabel() + " অনুযায়ী অতিরিক্ত সময়: " + extraMinutes + " মিনিট"
+                  + ("PROVISIONAL_ESTIMATE".equals(policyEval.extraTimeStatus()) ? " (আনুমানিক)।" : "।");
+        String extraNoteEn = "PENDING_AUTHORITY_REVIEW".equals(policyEval.extraTimeStatus())
+                ? " Extra time is pending authority review."
+                : " Calculated " + extraMinutes + " extra minutes"
+                  + ("PROVISIONAL_ESTIMATE".equals(policyEval.extraTimeStatus()) ? " (provisional estimate)" : "")
+                  + " under policy " + pv.getVersionLabel() + ".";
+        req.setPolicyReasonBn(policyEval.explanationBn() + extraNoteBn);
+        req.setPolicyReasonEn(policyEval.explanationEn() + extraNoteEn);
         req = requestRepository.save(req);
 
         readinessTrackerService.initializeTasks(req);
@@ -145,7 +152,20 @@ public class ExaminationController {
     public List<Map<String, Object>> eligibleScribes(@PathVariable UUID id) {
         User actor = CurrentUserResolver.require(userRepository);
         ExaminationRequest req = findAuthorized(id, actor);
-        return matchingService.findCandidates(req);
+        List<Map<String, Object>> candidates = matchingService.findCandidates(req);
+        if (actor.getRole() == UserRole.EXAMINEE) {
+            // Data minimization & child safeguarding: before nomination/consent, hide minor names, schools, and age flags.
+            return candidates.stream().map(raw -> {
+                Map<String, Object> safe = new LinkedHashMap<>(raw);
+                String uid = String.valueOf(raw.get("scribeUserId"));
+                String code = uid.length() >= 4 ? uid.substring(0, 4).toUpperCase() : uid.toUpperCase();
+                safe.put("fullName", "Verified Scribe #" + code);
+                safe.put("institution", "Hidden until nomination");
+                safe.remove("under18");
+                return safe;
+            }).toList();
+        }
+        return candidates;
     }
 
     @PostMapping("/{id}/matches")

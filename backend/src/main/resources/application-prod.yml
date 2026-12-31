@@ -20,7 +20,11 @@ server:
       cookie:
         secure: ${APP_COOKIE_SECURE:true}
         http-only: true
-        same-site: lax
+        same-site: ${APP_COOKIE_SAMESITE:lax}
+
+app:
+  # Never auto-seed synthetic demo accounts or demo policies in production unless explicitly opted in.
+  demo-mode: ${APP_DEMO_MODE:false}
 
 logging:
   level:

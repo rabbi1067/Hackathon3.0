@@ -155,7 +155,8 @@ public class GuardianConsentService {
                 "centreName", consent.getMatch().getRequest().getCentreName(),
                 "chaperoneName", consent.getMatch().getChaperoneName() != null ? consent.getMatch().getChaperoneName() : "Named Adult Supervisor (Pending)",
                 "expiresAt", consent.getExpiresAt().toString(),
-                "simulatedNotice", "Demo safeguarding acknowledgement workflow (no real SMS or statutory signature)."
+                "identityVerificationStatus", "TOKEN_POSSESSION_ONLY_UNVERIFIED",
+                "simulatedNotice", "Demo safeguarding acknowledgement workflow (link possession does not independently verify guardian identity; no real SMS or statutory signature)."
         );
     }
 
@@ -170,6 +171,18 @@ public class GuardianConsentService {
             consentRepository.save(consent);
             throw new ApiException(HttpStatus.GONE, "CONSENT_EXPIRED", "This consent link has expired.");
         }
+
+        // Idempotent replay handling: repeating the exact same decision returns the recorded outcome.
+        String desiredStatus = approved ? "APPROVED" : "REJECTED";
+        if (desiredStatus.equals(consent.getStatus()) && consent.getSignedAt() != null) {
+            return Map.of(
+                    "status", consent.getStatus(),
+                    "safeguardingCleared", consent.getMatch().isSafeguardingCleared(),
+                    "signedAt", consent.getSignedAt().toString(),
+                    "idempotentReplay", true
+            );
+        }
+
         if (consent.getAttempts() >= consent.getMaxAttempts()) {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "ATTEMPTS_EXCEEDED", "Maximum consent verification attempts exceeded.");
         }
@@ -179,7 +192,7 @@ public class GuardianConsentService {
                 !java.util.Set.of("NOMINATED","ACCEPTED").contains(consent.getMatch().getStatus())) {
             throw new ApiException(HttpStatus.CONFLICT, "CONSENT_CLOSED", "This consent request is closed.");
         }
-        consent.setStatus(approved ? "APPROVED" : "REJECTED");
+        consent.setStatus(desiredStatus);
         consent.setSignedAt(Instant.now());
         consent.setSignatureNote(signatureNote != null ? signatureNote.trim() : (approved ? "Acknowledged" : "Declined"));
         consentRepository.save(consent);

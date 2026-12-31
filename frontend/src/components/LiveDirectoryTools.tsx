@@ -19,7 +19,9 @@ import { useFocusTrap } from "@/shared/lib/useFocusTrap";
 
 interface SimResult {
   outcome: string;
+  ruleStatus?: string;
   extraTimeMinutes: number;
+  extraTimeStatus?: string;
   explanationBn: string;
   explanationEn: string;
   policyVersion?: string;
@@ -174,8 +176,17 @@ export function LivePolicySimulator() {
             <div>
               <div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">{t("অতিরিক্ত সময়", "Extra Time")}</div>
               <div className="mt-1 text-2xl font-extrabold text-[var(--color-brand-primary)]">
-                {result ? `+${result.extraTimeMinutes}m` : "—"}
+                {result ? (result.extraTimeStatus === "PENDING_AUTHORITY_REVIEW" ? "—" : `+${result.extraTimeMinutes}m`) : "—"}
               </div>
+              {result?.extraTimeStatus && (
+                <div className="mt-0.5 text-[10px] font-medium text-[var(--color-text-muted)]">
+                  {result.extraTimeStatus === "VERIFIED_VALUE"
+                    ? t("যাচাইকৃত", "Verified")
+                    : result.extraTimeStatus === "PROVISIONAL_ESTIMATE"
+                      ? t("আনুমানিক", "Provisional")
+                      : t("যাচাই বাকি", "Pending")}
+                </div>
+              )}
             </div>
             <div>
               <div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">{t("মোট সময়", "Total Exam")}</div>

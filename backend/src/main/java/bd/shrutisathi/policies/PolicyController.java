@@ -37,7 +37,8 @@ public class PolicyController {
             m.put("minimumExtraTimeMinutes", r.getMinimumExtraTimeMinutes());
             m.put("maxNominations", r.getMaxNominations());
             m.put("readinessDaysBefore", r.getReadinessDaysBefore());
-            m.put("ruleStatus", r.getRuleStatus());
+            m.put("ruleStatus", EligibilityPolicyService.resolveRuleStatus(pv, r));
+            m.put("declaredRuleStatus", r.getRuleStatus());
             m.put("explanationBn", r.getExplanationBn());
             m.put("explanationEn", r.getExplanationEn());
             return m;
@@ -48,6 +49,8 @@ public class PolicyController {
         resp.put("title", pv.getTitle());
         resp.put("sourceUrl", pv.getSourceUrl());
         resp.put("effectiveFrom", pv.getEffectiveFrom().toString());
+        resp.put("effectiveTo", pv.getEffectiveTo() != null ? pv.getEffectiveTo().toString() : null);
+        resp.put("approvedBy", pv.getApprovedBy());
         resp.put("demoPolicy", pv.isDemoPolicy());
         resp.put("notes", pv.getNotes());
         resp.put("rules", rules);

@@ -26,7 +26,7 @@ public class SupportController {
         this.profiles = profiles;
     }
 
-    public record Feedback(@NotNull @Pattern(regexp="SAFETY|ACCESS|FEEDBACK") String category,
+    public record Feedback(@NotNull @Pattern(regexp="SAFETY|ACCESS|FEEDBACK|SCRIBE_SUPPORT|ATTENDANCE") String category,
                            @NotBlank @Size(max=1200) String description) {}
     public record Window(Instant from, Instant until) {}
     public record Review(@NotNull Boolean active, @NotNull Boolean verified) {}
