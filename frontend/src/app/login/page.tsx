@@ -123,8 +123,14 @@ export default function LoginPage() {
           grade: scribe ? Number(fields.grade) : undefined,
         }),
       });
-      pushToast(t("অ্যাকাউন্ট তৈরি হয়েছে!", "Account created! Signing you in…"), "success");
-      await performLogin(created.email, password);
+      pushToast(
+        t("অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে! এখন ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।", "Account created successfully! Please sign in with your email and password."),
+        "success",
+      );
+      setEmail(created.email);
+      setPassword("");
+      setMode("login");
+      setError("");
     } catch (err) {
       const msg = err instanceof Error ? err.message : t("আবার চেষ্টা করুন।", "Could not create account.");
       setError(msg);
