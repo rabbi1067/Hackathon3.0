@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
 import {
   ArrowUp,
   ExternalLink,
@@ -14,24 +13,8 @@ import { useApp } from "@/shared/components/AppContext";
 
 export function Footer() {
   const pathname = usePathname();
-  const { lang } = useApp();
+  const { lang, user } = useApp();
   const isBn = lang === "bn";
-  const [apiUp, setApiUp] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    fetch("/actuator/health", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json: { status?: string } | null) => {
-        if (active) setApiUp(json?.status === "UP");
-      })
-      .catch(() => {
-        if (active) setApiUp(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   // Keep dashboard routes distraction-free (sidebar handles navigation).
   if (
@@ -40,7 +23,9 @@ export function Footer() {
     pathname.startsWith("/authority") ||
     pathname.startsWith("/profile") ||
     pathname.startsWith("/settings") ||
-    pathname.startsWith("/docs")
+    pathname.startsWith("/support") ||
+    pathname.startsWith("/docs") ||
+    (pathname.startsWith("/features") && !!user)
   ) {
     return null;
   }
@@ -54,51 +39,6 @@ export function Footer() {
       aria-label={isBn ? "সাইট ফুটার" : "Site footer"}
       className="mt-20 border-t border-[var(--color-sidebar-border)] bg-[var(--color-sidebar-bg)] text-[var(--color-sidebar-text)] no-print"
     >
-      {/* Top CTA / Trust strip */}
-      <div className="border-b border-[var(--color-sidebar-border)]">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-6 sm:px-6">
-          <div className="max-w-xl">
-            <p className="text-base font-bold text-white">
-              {isBn
-                ? "পরীক্ষায় সমান সুযোগ — নীতিমালা, নিরাপত্তা ও মানবিক যাচাইয়ের ভিত্তিতে।"
-                : "Equal access in examinations — backed by policy rules, safeguarding & human oversight."}
-            </p>
-            <p className="mt-0.5 text-xs text-slate-400">
-              {isBn
-                ? "AI কখনো চূড়ান্ত অনুমোদন দেয় না; প্রতিটি সিদ্ধান্ত অডিটযোগ্য এবং মানুষের মাধ্যমে নেওয়া হয়।"
-                : "AI assists only; every eligibility rule is deterministic and every approval is human-audited."}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span
-              className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-slate-200"
-              role="status"
-            >
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  apiUp === true
-                    ? "bg-emerald-400"
-                    : apiUp === false
-                      ? "bg-amber-400"
-                      : "bg-slate-400"
-                }`}
-              />
-              <span>
-                {apiUp === true
-                  ? isBn ? "API সচল (UP)" : "API Operational"
-                  : apiUp === false
-                    ? isBn ? "API অফলাইন" : "API Offline"
-                    : isBn ? "স্ট্যাটাস যাচাই..." : "Checking API"}
-              </span>
-            </span>
-            <Link href="/login" className="btn-primary rounded-full px-4 py-1.5 text-xs">
-              {isBn ? "ডেমো পোর্টাল খুলুন" : "Try Live Demo"}
-            </Link>
-          </div>
-        </div>
-      </div>
-
       {/* Main 4-column structured footer */}
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-2 lg:grid-cols-12">
         {/* Brand column */}

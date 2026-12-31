@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useApp } from "@/shared/components/AppContext";
+import { DashboardShell } from "@/components/DashboardShell";
 import { useFocusTrap } from "@/shared/lib/useFocusTrap";
 
 /**
@@ -40,8 +41,23 @@ function Section({ id, icon: Icon, title, children }: { id: string; icon: typeof
 }
 
 export default function FeaturesPage() {
-  const { lang } = useApp();
+  const { lang, user } = useApp();
   const t = (bn: string, en: string) => (lang === "bn" ? bn : en);
+
+  useEffect(() => {
+    const scrollToHash = () => {
+      const id = window.location.hash.replace(/^#/, "");
+      if (!id) return;
+      const el = document.getElementById(id);
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+    const timer = window.setTimeout(scrollToHash, 80);
+    window.addEventListener("hashchange", scrollToHash);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("hashchange", scrollToHash);
+    };
+  }, []);
 
   /* Subject / speed compatibility */
   const [subject, setSubject] = useState("Math");
@@ -167,12 +183,12 @@ export default function FeaturesPage() {
     ["centres", t("কেন্দ্রের সুবিধা", "Centre accessibility")],
   ] as const;
 
-  return (
-    <div className="space-y-8 py-6 sm:py-10">
+  const content = (
+    <div className="space-y-8 py-2 sm:py-4">
       <header className="space-y-3">
-        <span className="status-badge status-warning">{t("[ডেমো] সিন্থেটিক তথ্যে চলছে", "[Demo] Running on synthetic data")}</span>
-        <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">{t("নতুন সুবিধাগুলো দেখুন", "Explore the new features")}</h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-[var(--color-text-secondary)] sm:text-base">
+        <span className="status-badge status-warning">{t("ইন্টারেক্টিভ সিন্থেটিক প্রিভিউ", "Interactive synthetic preview")}</span>
+        {!user && <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">{t("নতুন সুবিধাগুলো দেখুন", "Explore the new features")}</h1>}
+        <p className="max-w-2xl text-sm leading-relaxed text-[var(--color-text-secondary)]">
           {t("প্রতিটি সুবিধা এখানে হাতে-কলমে পরীক্ষা করা যাবে। চূড়ান্ত সিদ্ধান্ত সবসময় নীতিমালা ইঞ্জিন ও পরীক্ষা কর্তৃপক্ষের — AI কখনো যোগ্যতা ঠিক করে না।",
              "Try every feature hands-on. Final decisions always come from the policy engine and the exam authority — AI never decides eligibility.")}
         </p>
@@ -464,4 +480,16 @@ export default function FeaturesPage() {
       </Section>
     </div>
   );
+
+  if (user) {
+    return (
+      <DashboardShell
+        title={t("টুলস ও সুবিধা", "Tools & Features")}
+        subtitle={t("নীতিমালা সিমুলেটর, ভয়েস, QR পাস ও সহায়ক টুলস", "Policy simulator, voice, QR pass & assistive tools")}
+      >
+        {content}
+      </DashboardShell>
+    );
+  }
+  return content;
 }

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { FormEvent, Suspense, useCallback, useEffect, useState } from "react";
 import {
   CalendarClock,
   CheckCircle2,
@@ -20,7 +21,7 @@ import { useToast } from "@/components/ToastProvider";
 import { DashboardShell } from "@/components/DashboardShell";
 import { DashboardSkeleton } from "@/components/Skeleton";
 import { DonutRingChart, HorizontalMeterList, StatusBarChart } from "@/components/AnalyticsCharts";
-import { RoleFeatureGrid, RoleHero } from "@/components/RoleHome";
+import { cleanDisplayName } from "@/components/RoleHome";
 import { apiRequest, ApiClientError } from "@/shared/lib/api";
 
 interface ScribeMatchDto {
@@ -103,21 +104,24 @@ interface CandidateDto {
 
 type TabKey = "overview" | "analytics" | "scribes" | "checklist";
 
-export default function ExamineePortalPage() {
+function ExamineePortalContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const { lang, user, authLoading } = useApp();
   const { pushToast } = useToast();
   const isBn = lang === "bn";
 
-  const [tab, setTab] = useState<TabKey>("overview");
-  useEffect(() => {
-    const syncTab = () => {
-      const t = new URLSearchParams(window.location.search).get("tab");
-      if (t === "scribes" || t === "checklist" || t === "overview" || t === "analytics") setTab(t);
-    };
-    syncTab();
-    window.addEventListener("popstate", syncTab);
-    return () => window.removeEventListener("popstate", syncTab);
-  }, []);
+  const rawTab = searchParams?.get("tab");
+  const tab: TabKey =
+    rawTab === "scribes" || rawTab === "checklist" || rawTab === "analytics" || rawTab === "overview"
+      ? rawTab
+      : "overview";
+  const setTab = useCallback(
+    (next: TabKey) => {
+      router.replace(`/examinee?tab=${next}`, { scroll: false });
+    },
+    [router],
+  );
   const [requests, setRequests] = useState<ExamRequestDto[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<ExamRequestDto | null>(null);
@@ -327,10 +331,17 @@ export default function ExamineePortalPage() {
   const totalTasks = (detail?.readiness ?? []).length || 1;
   const readinessPct = Math.round((completedTasks / totalTasks) * 100);
 
+  const tabTitles: Record<TabKey, { bn: string; en: string }> = {
+    overview: { bn: "ওভারভিউ", en: "Overview" },
+    analytics: { bn: "অ্যানালিটিক্স", en: "Analytics" },
+    scribes: { bn: "শ্রুতিলিপিকার খুঁজুন", en: "Find Scribes" },
+    checklist: { bn: "প্রস্তুতি ও প্র্যাকটিস", en: "Readiness & Practice" },
+  };
+
   return (
     <DashboardShell
-      title={isBn ? "পরীক্ষার্থী ড্যাশবোর্ড" : "Examinee Dashboard"}
-      subtitle={detail ? `${detail.examName} • ${detail.subject}` : undefined}
+      title={isBn ? tabTitles[tab].bn : tabTitles[tab].en}
+      subtitle={detail ? `${detail.examLevel} • ${detail.subject}` : undefined}
       readAloudText={
         detail
           ? `${detail.examName}. Status ${detail.status}. Extra time ${detail.extraTimeMinutes} minutes. Readiness ${readinessPct} percent.`
@@ -338,13 +349,6 @@ export default function ExamineePortalPage() {
       }
     >
       <div className="space-y-6">
-      <RoleHero
-        isBn={isBn}
-        name={user.fullName}
-        role="EXAMINEE"
-        subtitleBn="আবেদন, শ্রুতিলিপিকার ও প্রস্তুতি — সব এক জায়গায়।"
-        subtitleEn="Your request, scribes and readiness — all in one place."
-      />
       {/* Calm Control Bar: Request Selector + New Request */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
@@ -640,7 +644,7 @@ export default function ExamineePortalPage() {
                             </span>
                             <span className="text-xs font-semibold text-[var(--color-text-muted)]">{m.status}</span>
                           </div>
-                          <div className="mt-3 text-base font-bold">{m.scribeName}</div>
+                          <div className="mt-3 text-base font-bold">{cleanDisplayName(m.scribeName)}</div>
                           <div className="mt-1 text-xs text-[var(--color-text-muted)]">
                             Authority: {m.authorityDecision} • {m.safeguardingCleared ? "Safeguarding cleared" : "Consent pending"}
                           </div>
@@ -736,7 +740,7 @@ export default function ExamineePortalPage() {
                             ) : (
                               <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--color-success)]" />
                             )}
-                            <span className="font-bold">{c.fullName}</span>
+                            <span className="font-bold">{cleanDisplayName(c.fullName)}</span>
                           </div>
                           <p className="mt-1 text-xs text-[var(--color-text-muted)]">
                             Class {c.gradeLevel} • {c.institution} • {c.serviceArea}
@@ -887,9 +891,15 @@ export default function ExamineePortalPage() {
           )}
         </div>
       )}
-
-      <RoleFeatureGrid isBn={isBn} role="EXAMINEE" />
       </div>
     </DashboardShell>
+  );
+}
+
+export default function ExamineePortalPage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-center text-sm">Loading examinee workspace…</div>}>
+      <ExamineePortalContent />
+    </Suspense>
   );
 }

@@ -33,6 +33,22 @@ type OverviewStats = {
   approved: number;
 };
 
+type StoryItem = {
+  id: string;
+  initials: string;
+  badge: string;
+  quote: string;
+  authorMeta: string;
+  accent: string;
+  synthetic: boolean;
+};
+
+const STORY_ACCENT: Record<string, string> = {
+  FOREST: "bg-[#0e5c45] text-[#f5b82e]",
+  MINT: "bg-[#1a4035] text-[#86d8a6]",
+  MARIGOLD: "bg-[#f5b82e] text-[#0c1a17]",
+};
+
 export default function HomePage() {
   const { lang, user } = useApp();
   const t = (bn: string, en: string) => (lang === "bn" ? bn : en);
@@ -40,11 +56,16 @@ export default function HomePage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const [stats, setStats] = useState<OverviewStats | null>(null);
+  const [stories, setStories] = useState<StoryItem[]>([]);
+  const [showAllStories, setShowAllStories] = useState(false);
 
   useEffect(() => {
     apiRequest<OverviewStats>("/api/v1/public/overview")
       .then(setStats)
       .catch(() => setStats(null));
+    apiRequest<StoryItem[]>("/api/v1/public/stories")
+      .then((list) => setStories(Array.isArray(list) ? list : []))
+      .catch(() => setStories([]));
   }, []);
 
   const dashboard =
@@ -214,6 +235,60 @@ export default function HomePage() {
           ))}
         </div>
       </section>
+
+      {/* SUCCESS STORIES (DB-backed, Admin-managed — shows 3 + See more) */}
+      {stories.length > 0 && (
+        <section id="stories" className="space-y-6">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="max-w-2xl">
+              <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{t("সাফল্যের গল্প", "Success stories")}</h2>
+              <p className="mt-1.5 text-sm text-[var(--color-text-secondary)]">
+                {t("উদাহরণস্বরূপ দৃশ্যকল্প — সম্মতিসাপেক্ষে বাস্তব অভিজ্ঞতা যুক্ত হবে।", "Illustrative scenarios — real stories will be added with consent.")}
+              </p>
+            </div>
+            <Link href="/features" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--color-brand-primary)] hover:underline">
+              {t("সব টুলস দেখুন", "Explore all tools")}
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </div>
+          <div className="grid gap-5 md:grid-cols-3">
+            {(showAllStories ? stories : stories.slice(0, 3)).map((story) => (
+              <figure key={story.id} className="saas-card flex flex-col justify-between p-6 transition hover:border-[var(--color-brand-primary)]">
+                <div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span aria-hidden="true" className={`inline-flex h-11 w-11 items-center justify-center rounded-2xl text-sm font-extrabold tracking-wide ${STORY_ACCENT[story.accent] ?? STORY_ACCENT.FOREST}`}>
+                      {story.initials}
+                    </span>
+                    <span className="rounded-full border border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-text-secondary)]">
+                      {story.badge}
+                    </span>
+                  </div>
+                  <blockquote className="mt-5 text-sm leading-relaxed text-[var(--color-text-primary)]">
+                    “{story.quote}”
+                  </blockquote>
+                </div>
+                <figcaption className="mt-5 flex items-center justify-between gap-2 border-t border-[var(--color-border)] pt-3 text-xs font-medium text-[var(--color-text-muted)]">
+                  <span>{story.authorMeta}</span>
+                  {story.synthetic && <span className="text-[10px] uppercase tracking-wide">{t("নমুনা", "Sample")}</span>}
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+          {stories.length > 3 && (
+            <div className="flex justify-center pt-1">
+              <button
+                type="button"
+                onClick={() => setShowAllStories((prev) => !prev)}
+                className="btn-secondary rounded-full px-6 py-2 text-xs font-semibold"
+              >
+                {showAllStories
+                  ? t("কম দেখুন", "Show less")
+                  : t(`আরও দেখুন (+${stories.length - 3})`, `See more stories (+${stories.length - 3})`)}
+              </button>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* HOW IT WORKS */}
       <section id="steps" className="space-y-6">

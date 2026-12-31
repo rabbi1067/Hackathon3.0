@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { useApp } from "@/shared/components/AppContext";
 import { ListenButton } from "@/components/ListenButton";
-import { ACCOUNT_SIDEBAR, ROLE_SIDEBAR, type RoleKey } from "@/components/RoleHome";
+import { ACCOUNT_SIDEBAR, ROLE_SIDEBAR, ROLE_TOOLS, type RoleKey } from "@/components/RoleHome";
 
 interface DashboardShellProps {
   title: string;
@@ -46,8 +46,12 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
     const sync = () => setHash(window.location.hash);
     sync();
     window.addEventListener("hashchange", sync);
-    return () => window.removeEventListener("hashchange", sync);
-  }, [pathname]);
+    window.addEventListener("popstate", sync);
+    return () => {
+      window.removeEventListener("hashchange", sync);
+      window.removeEventListener("popstate", sync);
+    };
+  }, [pathname, searchParams]);
   const menuRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
   const fontRef = useRef<HTMLDivElement>(null);
@@ -164,9 +168,23 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
                 const active =
                   pathname === cleanPath &&
                   (itemHash ? hash === `#${itemHash}` : !hash) &&
-                  [...params.entries()].every(([k, v]) => (searchParams?.get(k) ?? (k === "view" ? "overview" : null)) === v) && (params.size > 0 || !searchParams?.get("tab"));
+                  [...params.entries()].every(([k, v]) => {
+                    const current = searchParams?.get(k);
+                    if (k === "view" || k === "tab") return (current ?? "overview") === v;
+                    return current === v;
+                  });
                 return navLink(item.href, isBn ? item.bn : item.en, item.icon, active);
               })}
+              {ROLE_TOOLS[user.role as RoleKey]?.length > 0 && (
+                <>
+                  {sectionLabel("টুলস", "Tools")}
+                  {ROLE_TOOLS[user.role as RoleKey].map((item) => {
+                    const [cleanPath, itemHash] = item.href.split("#");
+                    const active = pathname === cleanPath && !!itemHash && hash === `#${itemHash}`;
+                    return navLink(item.href, isBn ? item.bn : item.en, item.icon, active);
+                  })}
+                </>
+              )}
               {sectionLabel("অ্যাকাউন্ট", "Account")}
               {ACCOUNT_SIDEBAR.filter((item) => !((user.role === "SCRIBE" || user.role === "ADMIN") && item.href === "/support")).map((item) =>
                 navLink(item.href, isBn ? item.bn : item.en, item.icon, pathname === item.href),
@@ -184,19 +202,8 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
           {navLink("/docs", isBn ? "ডক্স" : "Docs", BookOpen, pathname === "/docs")}
         </nav>
 
-        {user && !collapsed && (
-          <div className="mx-2.5 mt-4 flex items-center gap-2.5 rounded-xl bg-[var(--color-sidebar-surface)] px-3 py-2.5">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--color-brand-primary)] text-xs font-bold text-[var(--color-brand-primary-text)]">
-              {user.avatarUrl ? <NextImage unoptimized width={144} height={144} src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : initial}
-            </span>
-            <span className="min-w-0">
-              <span className="block truncate text-xs font-bold text-white">{user.fullName}</span>
-              <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-400">{user.role}</span>
-            </span>
-          </div>
-        )}
-        <div className="mt-4 border-t border-[var(--color-sidebar-border)] p-3">
-          <Link href="/" aria-label={isBn ? "হোম পেজ" : "Public site"} title={collapsed ? (isBn ? "হোম পেজ" : "Public site") : undefined} className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-300 hover:bg-white/10 hover:text-white">
+        <div className="mt-auto border-t border-[var(--color-sidebar-border)] p-3">
+          <Link href="/" aria-label={isBn ? "হোম পেজ" : "Public site"} title={collapsed ? (isBn ? "হোম পেজ" : "Public site") : undefined} className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-300 transition hover:bg-white/15 hover:text-white">
             <Home className="h-4 w-4 shrink-0" />
             {!collapsed && <span>{isBn ? "হোম পেজ" : "Public Site"}</span>}
           </Link>

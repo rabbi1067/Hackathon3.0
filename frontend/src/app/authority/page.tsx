@@ -29,7 +29,6 @@ import { DashboardSkeleton } from "@/components/Skeleton";
 import { DonutRingChart, HorizontalMeterList, StatusBarChart, TrendAreaChart } from "@/components/AnalyticsCharts";
 import { apiRequest, ApiClientError } from "@/shared/lib/api";
 import { useFocusTrap } from "@/shared/lib/useFocusTrap";
-import { RoleFeatureGrid, RoleHero } from "@/components/RoleHome";
 
 interface AuditEntry {
   id: string;
@@ -143,6 +142,38 @@ function AuthorityContent() {
   // Examinees/scribes never receive or see these.
   const [consentSms, setConsentSms] = useState<Record<string, { consentUrl?: string; simulatedSmsNotice?: string }>>({});
   const [sosInterests, setSosInterests] = useState<Array<Record<string, unknown>> | null>(null);
+  const [stories, setStories] = useState<Array<{
+    id: string;
+    initials: string;
+    badge: string;
+    quote: string;
+    authorMeta: string;
+    accent: string;
+    published: boolean;
+    synthetic: boolean;
+    sortOrder: number;
+  }>>([]);
+  const [storyForm, setStoryForm] = useState<{
+    id?: string;
+    initials: string;
+    badge: string;
+    quote: string;
+    authorMeta: string;
+    accent: "FOREST" | "MINT" | "MARIGOLD";
+    published: boolean;
+    synthetic: boolean;
+    sortOrder: number;
+  }>({
+    initials: "SS",
+    badge: "",
+    quote: "",
+    authorMeta: "",
+    accent: "FOREST",
+    published: true,
+    synthetic: true,
+    sortOrder: 0,
+  });
+  const [storyBusy, setStoryBusy] = useState(false);
 
   const [logQuery, setLogQuery] = useState("");
   const [logFilter, setLogFilter] = useState<"ALL" | "ADMIN" | "AUTH" | "REQUEST" | "DESTRUCTIVE">("ALL");
@@ -184,6 +215,15 @@ function AuthorityContent() {
           setSosInterests(Array.isArray(interests) ? interests : []);
         } catch {
           setSosInterests([]);
+        }
+        try {
+          const storyList = await apiRequest<Array<{
+            id: string; initials: string; badge: string; quote: string; authorMeta: string;
+            accent: string; published: boolean; synthetic: boolean; sortOrder: number;
+          }>>("/api/v1/admin/stories");
+          setStories(Array.isArray(storyList) ? storyList : []);
+        } catch {
+          setStories([]);
         }
       }
     } catch (e) {
@@ -368,6 +408,7 @@ function AuthorityContent() {
     requests: { bn: "রিকোয়েস্ট", en: "Requests" },
     activity: { bn: "অ্যাক্টিভিটি লগ", en: "Activity Log" },
     sos: { bn: "SOS আগ্রহ", en: "SOS Interests" },
+    stories: { bn: "সফলতার গল্প", en: "Success Stories" },
   };
   const currentTitle = titles[view] ?? titles.overview;
 
@@ -512,7 +553,7 @@ function AuthorityContent() {
         <div className="space-y-6">
           {view === "overview" && data.summary.pendingReview > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] px-5 py-3">
-              <div className="flex items-center gap-2.5 text-sm font-medium">
+              <div className="flex items-center gap-2.5 text-sm font-semibold">
                 <ShieldAlert className="h-4 w-4 shrink-0 text-[var(--color-warning)]" />
                 <span>{data.summary.pendingReview} {isBn ? "টি রিভিউ বাকি" : "pending review"}</span>
               </div>
@@ -520,23 +561,6 @@ function AuthorityContent() {
                 {isBn ? "রিভিউ খুলুন" : "Open Reviews"}
               </Link>
             </div>
-          )}
-          {view === "overview" && user && (
-            <>
-              <RoleHero
-                isBn={isBn}
-                name={user.fullName.replace(/\s*\(Demo[^)]*\)/i, "")}
-                role={isAdmin ? "ADMIN" : "AUTHORITY"}
-                subtitleBn={isAdmin ? "ইউজার, আবেদন, রিভিউ ও অডিট — সব এক জায়গায়।" : "রিভিউ, সিদ্ধান্ত ও কেন্দ্রে জানানো — সব এক জায়গায়।"}
-                subtitleEn={isAdmin ? "Users, requests, reviews and audit — all in one place." : "Reviews, decisions and centre notices — all in one place."}
-                actions={
-                  <Link href="/authority?view=review" className="btn-primary px-4 py-2 text-xs">
-                    {isBn ? "রিভিউ খুলুন" : "Open reviews"}
-                  </Link>
-                }
-              />
-              <RoleFeatureGrid isBn={isBn} role={isAdmin ? "ADMIN" : "AUTHORITY"} />
-            </>
           )}
 
           {/* Global KPI Row */}
@@ -1038,6 +1062,183 @@ function AuthorityContent() {
                 </table>
               </div>
             </div>
+          )}
+
+          {/* VIEW: ADMIN-MANAGED SUCCESS STORIES */}
+          {view === "stories" && isAdmin && (
+            <section className="space-y-6">
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setStoryBusy(true);
+                  try {
+                    const url = storyForm.id
+                      ? `/api/v1/admin/stories/${storyForm.id}`
+                      : "/api/v1/admin/stories";
+                    await apiRequest(url, {
+                      method: storyForm.id ? "PATCH" : "POST",
+                      body: JSON.stringify({
+                        initials: storyForm.initials,
+                        badge: storyForm.badge,
+                        quote: storyForm.quote,
+                        authorMeta: storyForm.authorMeta,
+                        accent: storyForm.accent,
+                        published: storyForm.published,
+                        synthetic: storyForm.synthetic,
+                        sortOrder: Number(storyForm.sortOrder) || 0,
+                      }),
+                    });
+                    pushToast(storyForm.id ? "Story updated." : "Story published.", "success");
+                    setStoryForm({
+                      initials: "SS", badge: "", quote: "", authorMeta: "",
+                      accent: "FOREST", published: true, synthetic: true, sortOrder: 0,
+                    });
+                    await load();
+                  } catch (err) {
+                    pushToast(err instanceof ApiClientError ? err.message : "Could not save story.", "error");
+                  } finally {
+                    setStoryBusy(false);
+                  }
+                }}
+                className="saas-card grid gap-4 p-6 sm:grid-cols-2 lg:grid-cols-4"
+              >
+                <div className="sm:col-span-2 lg:col-span-4 flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-base font-bold">
+                    {storyForm.id
+                      ? (isBn ? "গল্প সম্পাদনা করুন" : "Edit story")
+                      : (isBn ? "নতুন গল্প যোগ করুন" : "Add story")}
+                  </h2>
+                  {storyForm.id && (
+                    <button
+                      type="button"
+                      onClick={() => setStoryForm({
+                        initials: "SS", badge: "", quote: "", authorMeta: "",
+                        accent: "FOREST", published: true, synthetic: true, sortOrder: 0,
+                      })}
+                      className="btn-secondary px-3 py-1 text-xs"
+                    >
+                      {isBn ? "বাতিল" : "Cancel edit"}
+                    </button>
+                  )}
+                </div>
+                <label className="text-xs font-semibold">
+                  {isBn ? "মনোগ্রাম (২ অক্ষর)" : "Initials"}
+                  <input required maxLength={4} value={storyForm.initials} onChange={(e) => setStoryForm({ ...storyForm, initials: e.target.value })} className="input-field mt-1" />
+                </label>
+                <label className="text-xs font-semibold">
+                  {isBn ? "ব্যাজ" : "Badge"}
+                  <input required maxLength={64} placeholder="SSC Examinee" value={storyForm.badge} onChange={(e) => setStoryForm({ ...storyForm, badge: e.target.value })} className="input-field mt-1" />
+                </label>
+                <label className="text-xs font-semibold">
+                  {isBn ? "পরিচিতি" : "Author / Meta"}
+                  <input required maxLength={160} placeholder="Examinee • Mirpur" value={storyForm.authorMeta} onChange={(e) => setStoryForm({ ...storyForm, authorMeta: e.target.value })} className="input-field mt-1" />
+                </label>
+                <label className="text-xs font-semibold">
+                  {isBn ? "রং" : "Accent"}
+                  <select value={storyForm.accent} onChange={(e) => setStoryForm({ ...storyForm, accent: e.target.value as "FOREST" | "MINT" | "MARIGOLD" })} className="input-field mt-1">
+                    <option value="FOREST">Forest</option>
+                    <option value="MINT">Mint</option>
+                    <option value="MARIGOLD">Marigold</option>
+                  </select>
+                </label>
+                <label className="text-xs font-semibold sm:col-span-2 lg:col-span-3">
+                  {isBn ? "উক্তি" : "Quote"}
+                  <textarea required minLength={10} maxLength={500} rows={2} value={storyForm.quote} onChange={(e) => setStoryForm({ ...storyForm, quote: e.target.value })} className="input-field mt-1" />
+                </label>
+                <label className="text-xs font-semibold">
+                  {isBn ? "ক্রম" : "Order"}
+                  <input type="number" min={0} max={999} value={storyForm.sortOrder} onChange={(e) => setStoryForm({ ...storyForm, sortOrder: Number(e.target.value) })} className="input-field mt-1" />
+                </label>
+                <div className="sm:col-span-2 lg:col-span-4 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap gap-4 text-xs">
+                    <label className="inline-flex items-center gap-2 font-semibold">
+                      <input type="checkbox" checked={storyForm.published} onChange={(e) => setStoryForm({ ...storyForm, published: e.target.checked })} />
+                      {isBn ? "পাবলিক পেজে দেখান" : "Published on homepage"}
+                    </label>
+                    <label className="inline-flex items-center gap-2 font-semibold">
+                      <input type="checkbox" checked={storyForm.synthetic} onChange={(e) => setStoryForm({ ...storyForm, synthetic: e.target.checked })} />
+                      {isBn ? "নমুনা/সিন্থেটিক চিহ্ন" : "Mark as sample/synthetic"}
+                    </label>
+                  </div>
+                  <button type="submit" disabled={storyBusy} className="btn-primary px-5 py-2 text-xs disabled:opacity-50">
+                    {storyBusy ? "Saving..." : storyForm.id ? (isBn ? "আপডেট করুন" : "Update Story") : (isBn ? "সংরক্ষণ করুন" : "Save Story")}
+                  </button>
+                </div>
+              </form>
+
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {stories.map((s) => (
+                  <div key={s.id} className="saas-card flex flex-col justify-between gap-4 p-5">
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={`inline-flex h-10 w-10 items-center justify-center rounded-xl text-xs font-extrabold ${
+                          s.accent === "MARIGOLD"
+                            ? "bg-[#f5b82e] text-[#0c1a17]"
+                            : s.accent === "MINT"
+                              ? "bg-[#1a4035] text-[#86d8a6]"
+                              : "bg-[#0e5c45] text-[#f5b82e]"
+                        }`}>
+                          {s.initials}
+                        </span>
+                        <span className={`status-badge text-[10px] ${s.published ? "status-success" : "status-warning"}`}>
+                          {s.published ? "Published" : "Draft"}
+                        </span>
+                      </div>
+                      <div className="mt-3 text-xs font-semibold text-[var(--color-brand-primary)]">{s.badge}</div>
+                      <p className="mt-1.5 text-sm leading-relaxed">“{s.quote}”</p>
+                      <div className="mt-2 text-xs text-[var(--color-text-muted)]">{s.authorMeta} • #{s.sortOrder}</div>
+                    </div>
+                    <div className="flex flex-wrap gap-2 border-t border-[var(--color-border)] pt-3">
+                      <button
+                        type="button"
+                        onClick={() => setStoryForm({
+                          id: s.id, initials: s.initials, badge: s.badge, quote: s.quote,
+                          authorMeta: s.authorMeta,
+                          accent: (s.accent === "MINT" || s.accent === "MARIGOLD" ? s.accent : "FOREST"),
+                          published: s.published, synthetic: s.synthetic, sortOrder: s.sortOrder,
+                        })}
+                        className="btn-secondary px-3 py-1 text-xs"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" /> {isBn ? "এডিট" : "Edit"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await apiRequest(`/api/v1/admin/stories/${s.id}`, {
+                              method: "PATCH",
+                              body: JSON.stringify({ published: !s.published }),
+                            });
+                            pushToast(s.published ? "Moved to draft." : "Published on homepage.", "success");
+                            await load();
+                          } catch (err) {
+                            pushToast(err instanceof ApiClientError ? err.message : "Update failed.", "error");
+                          }
+                        }}
+                        className="btn-secondary px-3 py-1 text-xs"
+                      >
+                        {s.published ? (isBn ? "লুকান" : "Hide") : (isBn ? "প্রকাশ করুন" : "Publish")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await apiRequest(`/api/v1/admin/stories/${s.id}`, { method: "DELETE" });
+                            pushToast("Story deleted.", "success");
+                            await load();
+                          } catch (err) {
+                            pushToast(err instanceof ApiClientError ? err.message : "Delete failed.", "error");
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-3 py-1 text-xs font-semibold text-[var(--color-danger)]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> {isBn ? "মুছুন" : "Delete"}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
           )}
 
           {/* VIEW: SOS VOLUNTEER INTERESTS (admin, synthetic demo data) */}

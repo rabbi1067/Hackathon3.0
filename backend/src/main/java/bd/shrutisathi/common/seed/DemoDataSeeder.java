@@ -19,6 +19,8 @@ import bd.shrutisathi.sos.SosLink;
 import bd.shrutisathi.sos.SosLinkRepository;
 import bd.shrutisathi.sos.SosVolunteerInterest;
 import bd.shrutisathi.sos.SosVolunteerInterestRepository;
+import bd.shrutisathi.stories.SuccessStory;
+import bd.shrutisathi.stories.SuccessStoryRepository;
 import bd.shrutisathi.users.User;
 import bd.shrutisathi.users.UserPreference;
 import bd.shrutisathi.users.UserPreferenceRepository;
@@ -50,6 +52,7 @@ public class DemoDataSeeder implements CommandLineRunner {
     private final AuditService auditService;
     private final SosLinkRepository sosLinkRepository;
     private final SosVolunteerInterestRepository sosVolunteerInterestRepository;
+    private final SuccessStoryRepository successStoryRepository;
     private final PasswordEncoder passwordEncoder;
 
     public DemoDataSeeder(@Value("${app.demo-mode:true}") boolean demoMode,
@@ -66,6 +69,7 @@ public class DemoDataSeeder implements CommandLineRunner {
                           AuditService auditService,
                           SosLinkRepository sosLinkRepository,
                           SosVolunteerInterestRepository sosVolunteerInterestRepository,
+                          SuccessStoryRepository successStoryRepository,
                           PasswordEncoder passwordEncoder) {
         this.demoMode = demoMode;
         this.userRepository = userRepository;
@@ -81,6 +85,7 @@ public class DemoDataSeeder implements CommandLineRunner {
         this.auditService = auditService;
         this.sosLinkRepository = sosLinkRepository;
         this.sosVolunteerInterestRepository = sosVolunteerInterestRepository;
+        this.successStoryRepository = successStoryRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -261,7 +266,27 @@ public class DemoDataSeeder implements CommandLineRunner {
         sosVolunteerInterestRepository.save(new SosVolunteerInterest(
                 demoSos, demoReq, "সাদমান সাকিব (Demo Volunteer)", 8, "Mohammadpur Model School (Demo)"));
 
+        // 6. Seed 4 illustrative synthetic success stories (homepage shows 3 + "See more")
+        if (successStoryRepository.count() == 0) {
+            successStoryRepository.save(new SuccessStory(
+                    "SS", "SSC Examinee",
+                    "Working with a symbol-familiar scribe for Mathematics let me finish the exam with calm confidence.",
+                    "Visually impaired examinee • Mirpur", "FOREST", true, true, 1));
+            successStoryRepository.save(new SuccessStory(
+                    "VS", "Volunteer Scribe",
+                    "I volunteered across three exams; the structured certificate adds verified community service proof to my profile.",
+                    "Class 8 volunteer • Uttara", "MINT", true, true, 2));
+            successStoryRepository.save(new SuccessStory(
+                    "BP", "Backup Shield",
+                    "When the primary scribe fell ill on exam morning, the pre-approved backup stepped in seamlessly.",
+                    "Continuity workflow • Dhaka", "MARIGOLD", true, true, 3));
+            successStoryRepository.save(new SuccessStory(
+                    "EA", "Exam Authority",
+                    "Blind review and deterministic extra-time math cut manual paperwork and kept every approval auditable.",
+                    "Centre review workflow • Dhaka Board", "FOREST", true, true, 4));
+        }
+
         auditService.record(admin, "DEMO_DATA_SEEDED", "System", demoReq.getId().toString(),
-                "Seeded synthetic demo users, policy 2025.1-BD, Class 8/9 scribes, showcase SSC request, and demo SOS interests");
+                "Seeded synthetic demo users, policy 2025.1-BD, Class 8/9 scribes, showcase SSC request, demo SOS interests, and success stories");
     }
 }

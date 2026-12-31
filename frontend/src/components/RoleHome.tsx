@@ -6,9 +6,11 @@ import {
   Activity,
   Award,
   BarChart3,
+  Building2,
   CalendarClock,
   ClipboardCheck,
   EyeOff,
+  FileSearch,
   Gauge,
   LifeBuoy,
   MessageSquare,
@@ -89,6 +91,13 @@ export const ROLE_LABEL: Record<RoleKey, { bn: string; en: string }> = {
   AUTHORITY: { bn: "পরীক্ষা কর্তৃপক্ষ", en: "Exam Authority" },
   ADMIN: { bn: "অ্যাডমিন", en: "Admin" },
 };
+
+export function cleanDisplayName(name: string): string {
+  return name
+    .replace(/\s*\([^)]*(demo|ineligible|backup|exam authority)[^)]*\)/gi, "")
+    .replace(/\s*—\s*ক্লাস\s*[০-৯0-9]+/gi, "")
+    .trim();
+}
 
 export function RoleHero({
   isBn,
@@ -204,9 +213,9 @@ export const ROLE_SIDEBAR: Record<RoleKey, SidebarItem[]> = {
     { href: "/examinee?tab=checklist", icon: ListChecks, bn: "প্রস্তুতি ও প্র্যাকটিস", en: "Readiness & practice" },
   ],
   SCRIBE: [
-    { href: "/scribe#overview", icon: LayoutDashboard, bn: "ওভারভিউ", en: "Overview" },
-    { href: "/scribe#analytics", icon: BarChart3, bn: "অ্যানালিটিক্স", en: "Analytics" },
-    { href: "/scribe#invitations", icon: ClipboardList, bn: "আমন্ত্রণ", en: "Invitations" },
+    { href: "/scribe?tab=overview", icon: LayoutDashboard, bn: "ওভারভিউ", en: "Overview" },
+    { href: "/scribe?tab=analytics", icon: BarChart3, bn: "অ্যানালিটিক্স", en: "Analytics" },
+    { href: "/scribe?tab=invitations", icon: ClipboardList, bn: "আমন্ত্রণ", en: "Invitations" },
     { href: "/support", icon: CalendarClock, bn: "উপলব্ধতা", en: "Availability" },
   ],
   AUTHORITY: [
@@ -223,6 +232,31 @@ export const ROLE_SIDEBAR: Record<RoleKey, SidebarItem[]> = {
     { href: "/authority?view=analytics", icon: BarChart3, bn: "রিপোর্ট ও অ্যানালিটিক্স", en: "Reports & analytics" },
     { href: "/authority?view=activity", icon: Activity, bn: "অ্যাক্টিভিটি লগ", en: "Activity log" },
     { href: "/authority?view=sos", icon: HeartHandshake, bn: "SOS আগ্রহ", en: "SOS interests" },
+    { href: "/authority?view=stories", icon: MessageSquare, bn: "সফলতার গল্প", en: "Stories" },
+  ],
+};
+
+export const ROLE_TOOLS: Record<RoleKey, SidebarItem[]> = {
+  EXAMINEE: [
+    { href: "/features#voice", icon: Mic, bn: "ভয়েস আবেদন", en: "Voice request" },
+    { href: "/features#counterfactual", icon: Sparkles, bn: "কেন ম্যাচ নেই?", en: "Why no match?" },
+    { href: "/features#bundle", icon: Wand2, bn: "সুবিধা প্যাকেজ", en: "Accommodations" },
+    { href: "/features#panic", icon: ShieldAlert, bn: "পরীক্ষার দিন", en: "Exam-day shield" },
+    { href: "/features#qr", icon: QrCode, bn: "QR পাস", en: "QR exam pass" },
+  ],
+  SCRIBE: [
+    { href: "/features#pacing", icon: Volume2, bn: "ডিকটেশন অনুশীলন", en: "Dictation pace" },
+    { href: "/features#certificate", icon: Award, bn: "ECA সনদ", en: "ECA certificate" },
+    { href: "/features#chat", icon: MessageSquare, bn: "AAC বার্তা", en: "AAC messages" },
+  ],
+  AUTHORITY: [
+    { href: "/features#policy", icon: SlidersHorizontal, bn: "পলিসি সিমুলেটর", en: "Policy simulator" },
+    { href: "/features#centres", icon: Building2, bn: "কেন্দ্রের সুবিধা", en: "Centre access" },
+  ],
+  ADMIN: [
+    { href: "/features#policy", icon: SlidersHorizontal, bn: "পলিসি সিমুলেটর", en: "Policy simulator" },
+    { href: "/features#notice", icon: FileSearch, bn: "নোটিশ পাঠক", en: "Notice reader" },
+    { href: "/features#centres", icon: Building2, bn: "কেন্দ্রের সুবিধা", en: "Centre access" },
   ],
 };
 

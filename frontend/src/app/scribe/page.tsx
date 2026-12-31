@@ -1,15 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Search, ShieldAlert, ShieldCheck, Users } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useState } from "react";
+import { CalendarClock, CheckCircle2, Search, ShieldAlert, ShieldCheck, Users } from "lucide-react";
 import { useApp } from "@/shared/components/AppContext";
 import { useToast } from "@/components/ToastProvider";
 import { DashboardShell } from "@/components/DashboardShell";
 import { DashboardSkeleton } from "@/components/Skeleton";
 import { DonutRingChart, StatusBarChart } from "@/components/AnalyticsCharts";
-import { RoleFeatureGrid, RoleHero, StatCards } from "@/components/RoleHome";
 import { apiRequest, ApiClientError } from "@/shared/lib/api";
+
+type ScribeTab = "overview" | "analytics" | "invitations";
 
 interface ScribeDashboardDto {
   profile?: {
@@ -40,10 +42,23 @@ interface ScribeDashboardDto {
   }>;
 }
 
-export default function ScribePortalPage() {
+function ScribePortalContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const { lang, user, authLoading } = useApp();
   const { pushToast } = useToast();
   const isBn = lang === "bn";
+  const rawTab = searchParams?.get("tab");
+  const tab: ScribeTab =
+    rawTab === "analytics" || rawTab === "invitations" || rawTab === "overview"
+      ? rawTab
+      : "overview";
+  const setTab = useCallback(
+    (next: ScribeTab) => {
+      router.replace(`/scribe?tab=${next}`, { scroll: false });
+    },
+    [router],
+  );
   const [data, setData] = useState<ScribeDashboardDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
@@ -95,190 +110,269 @@ export default function ScribePortalPage() {
     );
   }
 
+  const assignments = data?.assignments ?? [];
+  const pendingCount = assignments.filter((a) => a.status === "NOMINATED").length;
+  const acceptedCount = assignments.filter((a) => a.status === "ACCEPTED" || a.status === "APPROVED").length;
+  const withdrawnCount = assignments.filter((a) => a.status === "WITHDRAWN").length;
+
+  const filteredAssignments = assignments.filter((a) => {
+    const q = query.trim().toLowerCase();
+    const okQ =
+      !q ||
+      a.examName.toLowerCase().includes(q) ||
+      a.subject.toLowerCase().includes(q) ||
+      a.centreName.toLowerCase().includes(q);
+    return okQ && (statusFilter === "ALL" || a.status === statusFilter);
+  });
+
+  const tabTitles: Record<ScribeTab, { bn: string; en: string }> = {
+    overview: { bn: "ওভারভিউ", en: "Overview" },
+    analytics: { bn: "অ্যানালিটিক্স", en: "Analytics" },
+    invitations: { bn: "আমন্ত্রণ", en: "Invitations" },
+  };
+
   return (
     <DashboardShell
-      title={isBn ? "শ্রুতিলিপিকার ড্যাশবোর্ড" : "Scribe Dashboard"}
-      subtitle={isBn ? "আমন্ত্রণ গ্রহণ/প্রত্যাহার ও সেফগার্ডিং অবস্থা" : "Invitations, conflict checks & safeguarding status"}
+      title={isBn ? tabTitles[tab].bn : tabTitles[tab].en}
+      subtitle={
+        data?.profile
+          ? `Class ${data.profile.gradeLevel} • ${data.profile.serviceArea}`
+          : undefined
+      }
     >
-      <div id="overview" className="scroll-mt-24 space-y-6">
-      <RoleHero
-        isBn={isBn}
-        name={user.fullName}
-        role="SCRIBE"
-        subtitleBn="আমন্ত্রণ গ্রহণ করুন, সময়সূচি জানান, পরীক্ষার দিন প্রস্তুত থাকুন।"
-        subtitleEn="Accept invitations, set availability, be ready on exam day."
-        actions={
-          <Link href="/support" className="btn-primary px-4 py-2 text-xs">
-            {isBn ? "সময়সূচি ঠিক করুন" : "Set availability"}
-          </Link>
-        }
-      />
-      <StatCards
-        isBn={isBn}
-        stats={[
-          { labelBn: "মোট আমন্ত্রণ", labelEn: "Invitations", value: String((data?.assignments ?? []).length) },
-          { labelBn: "অপেক্ষমাণ", labelEn: "Pending", value: String((data?.assignments ?? []).filter((a) => a.status === "NOMINATED").length) },
-          { labelBn: "গৃহীত", labelEn: "Accepted", value: String((data?.assignments ?? []).filter((a) => a.status === "ACCEPTED" || a.status === "APPROVED").length) },
-          { labelBn: "সম্পন্ন পরীক্ষা", labelEn: "Completed exams", value: data?.profile ? String(data.profile.completedExams) : "—", hintBn: data?.profile ? `যাচাই: ${data.profile.verificationStatus}` : undefined, hintEn: data?.profile ? `Verification: ${data.profile.verificationStatus}` : undefined },
-        ]}
-      />
-      {user.role !== "SCRIBE" && user.role !== "ADMIN" && (
-        <div className="saas-card flex flex-wrap items-center justify-between gap-3 border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] p-4 text-sm">
-          <span>{isBn ? "এটি শ্রুতিলিপিকারদের ড্যাশবোর্ড। আপনার নিজের ড্যাশবোর্ড আলাদা।" : "This is the scribe dashboard. Your own dashboard is separate."}</span>
-          <Link href={user.role === "EXAMINEE" ? "/examinee" : "/authority"} className="btn-primary px-4 py-1.5 text-xs">
-            {isBn ? "আমার ড্যাশবোর্ড খুলুন" : "Open My Dashboard"}
-          </Link>
-        </div>
-      )}
-      {!data?.profile && (
-        <section className="saas-card p-8 text-center">
-          <Users className="mx-auto h-9 w-9 text-[var(--color-brand-primary)]" aria-hidden="true" />
-          <h2 className="mt-3 text-lg font-bold">{isBn ? "শ্রুতিলিপিকার প্রোফাইল পাওয়া যায়নি" : "No scribe profile found"}</h2>
-          <p className="mx-auto mt-1 max-w-md text-sm text-[var(--color-text-secondary)]">
-            {isBn ? "আমন্ত্রণ এলে এখানেই দেখা যাবে। সময়সূচি ঠিক করতে সহায়তা পেজে যান।" : "Invitations will appear here. Set your availability on the support page."}
-          </p>
-          <Link href="/support" className="btn-primary mt-5">{isBn ? "সময়সূচি ও সহায়তা" : "Availability & support"}</Link>
-        </section>
-      )}
-      {data?.profile && (
-        <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <div className="saas-card p-5">
-            <div className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">{isBn ? "যোগ্যতা" : "Qualification"}</div>
-            <div className="mt-1.5 text-2xl font-bold text-[var(--color-brand-primary)]">Class {data.profile.gradeLevel}</div>
-          </div>
-          <div className="saas-card p-5">
-            <div className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">{isBn ? "প্রতিষ্ঠান" : "Institution"}</div>
-            <div className="mt-1.5 text-sm font-bold">{data.profile.institution}</div>
-          </div>
-          <div className="saas-card p-5">
-            <div className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">{isBn ? "সেবা এলাকা" : "Service Area"}</div>
-            <div className="mt-1.5 text-sm font-bold">{data.profile.serviceArea}</div>
-          </div>
-          <div className="saas-card p-5">
-            <div className="text-xs font-semibold uppercase text-[var(--color-text-muted)]">{isBn ? "যাচাই" : "Verification"}</div>
-            <div className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-bold text-[var(--color-success)]">
-              <ShieldCheck className="h-4 w-4" />
-              {data.profile.verificationStatus} ({data.profile.reliabilityScore}%)
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Scribe Analytics Section */}
-      <section id="analytics" className="grid scroll-mt-24 gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-5">
-          <DonutRingChart
-            title={isBn ? "নির্ভরযোগ্যতা স্কোর" : "Reliability Score"}
-            centerValue={`${data?.profile?.reliabilityScore ?? 0}%`}
-            centerLabel={isBn ? "স্কোর" : "Score"}
-            segments={[
-              { label: isBn ? "নির্ভরযোগ্য" : "Reliable", value: data?.profile?.reliabilityScore ?? 0, color: "var(--color-success)" },
-              { label: isBn ? "বাকি" : "Remaining", value: Math.max(0, 100 - (data?.profile?.reliabilityScore ?? 0)), color: "var(--color-bg-elevated)" },
-            ]}
-          />
-        </div>
-        <div className="lg:col-span-7">
-          <StatusBarChart
-            title={isBn ? "আমন্ত্রণের অবস্থা" : "Invitation Status Breakdown"}
-            data={[
-              { label: isBn ? "মোট" : "Total", value: (data?.assignments ?? []).length, color: "var(--color-brand-primary)" },
-              { label: isBn ? "অপেক্ষমাণ" : "Pending", value: (data?.assignments ?? []).filter((a) => a.status === "NOMINATED").length, color: "var(--color-warning)" },
-              { label: isBn ? "গৃহীত" : "Accepted", value: (data?.assignments ?? []).filter((a) => a.status === "ACCEPTED" || a.status === "APPROVED").length, color: "var(--color-success)" },
-              { label: isBn ? "প্রত্যাহার" : "Withdrawn", value: (data?.assignments ?? []).filter((a) => a.status === "WITHDRAWN").length, color: "var(--color-danger)" },
-            ]}
-          />
-        </div>
-      </section>
-
-      <section id="invitations" className="scroll-mt-24 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="flex items-center gap-2 text-base font-bold">
-            <Users className="h-4 w-4 text-[var(--color-brand-primary)]" />
-            <span>{isBn ? "আমন্ত্রণ" : "Invitations"}</span>
-          </h2>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[var(--color-text-muted)]" />
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={isBn ? "পরীক্ষা বা কেন্দ্র খুঁজুন..." : "Search exam or centre..."} className="input-field py-1.5 pl-8 text-xs" />
-            </div>
-            {(["ALL", "NOMINATED", "ACCEPTED", "WITHDRAWN"] as const).map((st) => (
-              <button
-                key={st}
-                type="button"
-                onClick={() => setStatusFilter(st)}
-                className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
-                  statusFilter === st ? "bg-[var(--color-brand-primary)] text-[var(--color-brand-primary-text)]" : "border border-[var(--color-border-strong)] bg-[var(--color-surface)] text-[var(--color-text-secondary)]"
-                }`}
-              >
-                {st === "ALL" ? "All" : st}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {(data?.assignments ?? []).filter((a) => {
-          const q = query.trim().toLowerCase();
-          const okQ = !q || a.examName.toLowerCase().includes(q) || a.subject.toLowerCase().includes(q) || a.centreName.toLowerCase().includes(q);
-          return okQ && (statusFilter === "ALL" || a.status === statusFilter);
-        }).length === 0 ? (
-          <div className="saas-card p-10 text-center text-sm text-[var(--color-text-muted)]">
-            {isBn ? "কোনো আমন্ত্রণ পাওয়া যায়নি।" : "No matching invitations."}
-          </div>
-        ) : (
-          <div className="grid gap-4 md:grid-cols-2">
-            {(data?.assignments ?? [])
-              .filter((a) => {
-                const q = query.trim().toLowerCase();
-                const okQ = !q || a.examName.toLowerCase().includes(q) || a.subject.toLowerCase().includes(q) || a.centreName.toLowerCase().includes(q);
-                return okQ && (statusFilter === "ALL" || a.status === statusFilter);
-              })
-              .map((a) => (
-              <div key={a.matchId} className="saas-card p-6">
-                <div className="flex items-center justify-between gap-2">
-                  <span className={`status-badge ${a.slotType === "PRIMARY" ? "status-success" : "status-warning"}`}>
-                    {a.slotType}
-                  </span>
-                  <span className="text-xs font-semibold text-[var(--color-text-muted)]">{a.status}</span>
-                </div>
-                <h3 className="mt-2.5 text-lg font-bold">{a.examName}</h3>
-                <p className="text-sm text-[var(--color-text-secondary)]">
-                  {a.subject} • {a.centreName}
-                </p>
-                <div className="mt-2 text-xs text-[var(--color-text-muted)]">
-                  {a.durationMinutes}m + {a.extraTimeMinutes}m extra • Supervisor: {a.chaperoneName}
-                </div>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <span className={`status-badge ${a.safeguardingCleared ? "status-success" : "status-warning"}`}>
-                    {a.safeguardingCleared ? "Guardian Consent Cleared" : "Consent Pending"}
-                  </span>
-                  <span className="status-badge border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] text-[var(--color-text-secondary)]">
-                    Authority: {a.authorityDecision}
-                  </span>
-                </div>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {a.status === "NOMINATED" && (
-                    <button type="button" onClick={() => void act(`/api/v1/matches/${a.matchId}/accept`, undefined, "Assignment accepted.")} className="btn-primary px-4 py-1.5 text-xs">
-                      <CheckCircle2 className="h-3.5 w-3.5" /> {isBn ? "আমন্ত্রণ গ্রহণ করুন" : "Accept Invitation"}
-                    </button>
-                  )}
-                  {a.status !== "WITHDRAWN" && a.status !== "REJECTED" && (
-                    <button
-                      type="button"
-                      onClick={() => void act(`/api/v1/matches/${a.matchId}/withdraw`, { reason: "Unavailable (scribe portal)" }, "Withdrawn & backup promotion checked.")}
-                      className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-4 py-1.5 text-xs font-semibold text-[var(--color-danger)]"
-                    >
-                      {isBn ? "প্রত্যাখ্যান / প্রত্যাহার" : "Decline / Withdraw"}
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
+      <div className="space-y-6">
+        {user.role !== "SCRIBE" && user.role !== "ADMIN" && (
+          <div className="saas-card flex flex-wrap items-center justify-between gap-3 border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] p-4 text-sm">
+            <span>{isBn ? "এটি শ্রুতিলিপিকারদের ড্যাশবোর্ড।" : "This is the scribe workspace."}</span>
+            <Link href={user.role === "EXAMINEE" ? "/examinee" : "/authority"} className="btn-primary px-4 py-1.5 text-xs">
+              {isBn ? "আমার ড্যাশবোর্ড" : "My Dashboard"}
+            </Link>
           </div>
         )}
-      </section>
 
-      <RoleFeatureGrid isBn={isBn} role="SCRIBE" />
+        {/* Single Clean 4-Card KPI Row (no duplicate rows) */}
+        <section className="grid grid-cols-2 gap-4 lg:grid-cols-4" aria-label={isBn ? "সারসংক্ষেপ" : "Summary"}>
+          <div className="saas-card p-5">
+            <div className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">{isBn ? "যোগ্যতা" : "Level"}</div>
+            <div className="mt-2 text-2xl font-bold text-[var(--color-brand-primary)]">
+              {data?.profile ? `Class ${data.profile.gradeLevel}` : "—"}
+            </div>
+          </div>
+          <div className="saas-card p-5">
+            <div className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">{isBn ? "আমন্ত্রণ" : "Invitations"}</div>
+            <div className="mt-2 text-2xl font-bold">{assignments.length}</div>
+          </div>
+          <div className="saas-card p-5">
+            <div className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">{isBn ? "গৃহীত" : "Accepted"}</div>
+            <div className="mt-2 text-2xl font-bold text-[var(--color-success)]">{acceptedCount}</div>
+          </div>
+          <div className="saas-card p-5">
+            <div className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">{isBn ? "নির্ভরযোগ্যতা" : "Reliability"}</div>
+            <div className="mt-2 text-2xl font-bold text-[var(--color-brand-primary)]">
+              {data?.profile ? `${data.profile.reliabilityScore}%` : "—"}
+            </div>
+          </div>
+        </section>
+
+        {/* OVERVIEW TAB */}
+        {tab === "overview" && (
+          <div className="space-y-6">
+            {data?.profile ? (
+              <section className="saas-card flex flex-wrap items-center justify-between gap-4 p-5">
+                <div className="flex flex-wrap items-center gap-6 text-sm">
+                  <div>
+                    <div className="text-[11px] font-semibold uppercase text-[var(--color-text-muted)]">{isBn ? "প্রতিষ্ঠান" : "Institution"}</div>
+                    <div className="mt-0.5 font-semibold">{data.profile.institution}</div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] font-semibold uppercase text-[var(--color-text-muted)]">{isBn ? "ভাষা" : "Languages"}</div>
+                    <div className="mt-0.5 font-semibold">{data.profile.languages}</div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] font-semibold uppercase text-[var(--color-text-muted)]">{isBn ? "যাচাই" : "Status"}</div>
+                    <div className="mt-0.5 inline-flex items-center gap-1.5 font-semibold text-[var(--color-success)]">
+                      <ShieldCheck className="h-4 w-4" />
+                      {data.profile.verificationStatus}
+                    </div>
+                  </div>
+                </div>
+                <Link href="/support" className="btn-secondary px-4 py-2 text-xs">
+                  <CalendarClock className="h-3.5 w-3.5" />
+                  <span>{isBn ? "সময়সূচি" : "Availability"}</span>
+                </Link>
+              </section>
+            ) : (
+              <section className="saas-card p-8 text-center">
+                <Users className="mx-auto h-9 w-9 text-[var(--color-brand-primary)]" aria-hidden="true" />
+                <h2 className="mt-3 text-lg font-bold">{isBn ? "শ্রুতিলিপিকার প্রোফাইল নেই" : "No scribe profile found"}</h2>
+                <Link href="/support" className="btn-primary mt-5">{isBn ? "সময়সূচি ও সহায়তা" : "Availability & support"}</Link>
+              </section>
+            )}
+
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-bold">{isBn ? "সাম্প্রতিক আমন্ত্রণ" : "Recent Invitations"}</h2>
+                <button type="button" onClick={() => setTab("invitations")} className="text-link text-xs">
+                  {isBn ? "সব দেখুন →" : "View all →"}
+                </button>
+              </div>
+              {assignments.length === 0 ? (
+                <div className="saas-card p-8 text-center text-sm text-[var(--color-text-muted)]">
+                  {isBn ? "কোনো আমন্ত্রণ নেই।" : "No invitations yet."}
+                </div>
+              ) : (
+                <div className="grid gap-4 md:grid-cols-2">
+                  {assignments.slice(0, 4).map((a) => (
+                    <div key={a.matchId} className="saas-card flex flex-col justify-between gap-4 p-5">
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className={`status-badge ${a.slotType === "PRIMARY" ? "status-success" : "status-warning"}`}>
+                            {a.slotType}
+                          </span>
+                          <span className="text-xs font-semibold text-[var(--color-text-muted)]">{a.status}</span>
+                        </div>
+                        <h3 className="mt-2.5 text-base font-bold">{a.subject}</h3>
+                        <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">{a.centreName}</p>
+                        <div className="mt-2 text-xs text-[var(--color-text-muted)]">
+                          {a.durationMinutes}m + {a.extraTimeMinutes}m extra
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {a.status === "NOMINATED" && (
+                          <button type="button" onClick={() => void act(`/api/v1/matches/${a.matchId}/accept`, undefined, "Assignment accepted.")} className="btn-primary px-3.5 py-1.5 text-xs">
+                            <CheckCircle2 className="h-3.5 w-3.5" /> {isBn ? "গ্রহণ করুন" : "Accept"}
+                          </button>
+                        )}
+                        {a.status !== "WITHDRAWN" && a.status !== "REJECTED" && (
+                          <button
+                            type="button"
+                            onClick={() => void act(`/api/v1/matches/${a.matchId}/withdraw`, { reason: "Unavailable (scribe portal)" }, "Withdrawn & backup promotion checked.")}
+                            className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-3.5 py-1.5 text-xs font-semibold text-[var(--color-danger)]"
+                          >
+                            {isBn ? "প্রত্যাহার" : "Withdraw"}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+        )}
+
+        {/* ANALYTICS TAB */}
+        {tab === "analytics" && (
+          <section className="grid gap-6 lg:grid-cols-12">
+            <div className="lg:col-span-5">
+              <DonutRingChart
+                title={isBn ? "নির্ভরযোগ্যতা স্কোর" : "Reliability Score"}
+                centerValue={`${data?.profile?.reliabilityScore ?? 0}%`}
+                centerLabel={isBn ? "স্কোর" : "Score"}
+                segments={[
+                  { label: isBn ? "নির্ভরযোগ্য" : "Reliable", value: data?.profile?.reliabilityScore ?? 0, color: "var(--color-success)" },
+                  { label: isBn ? "বাকি" : "Remaining", value: Math.max(0, 100 - (data?.profile?.reliabilityScore ?? 0)), color: "var(--color-bg-elevated)" },
+                ]}
+              />
+            </div>
+            <div className="lg:col-span-7">
+              <StatusBarChart
+                title={isBn ? "আমন্ত্রণের অবস্থা" : "Invitation Status"}
+                data={[
+                  { label: isBn ? "মোট" : "Total", value: assignments.length, color: "var(--color-brand-primary)" },
+                  { label: isBn ? "অপেক্ষমাণ" : "Pending", value: pendingCount, color: "var(--color-warning)" },
+                  { label: isBn ? "গৃহীত" : "Accepted", value: acceptedCount, color: "var(--color-success)" },
+                  { label: isBn ? "প্রত্যাহার" : "Withdrawn", value: withdrawnCount, color: "var(--color-danger)" },
+                ]}
+              />
+            </div>
+          </section>
+        )}
+
+        {/* INVITATIONS TAB */}
+        {tab === "invitations" && (
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="relative w-full max-w-sm">
+                <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[var(--color-text-muted)]" />
+                <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={isBn ? "পরীক্ষা বা কেন্দ্র খুঁজুন..." : "Search exam or centre..."} className="input-field py-1.5 pl-8 text-xs" />
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(["ALL", "NOMINATED", "ACCEPTED", "WITHDRAWN"] as const).map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setStatusFilter(st)}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                      statusFilter === st ? "bg-[var(--color-brand-primary)] text-[var(--color-brand-primary-text)]" : "border border-[var(--color-border-strong)] bg-[var(--color-surface)] text-[var(--color-text-secondary)]"
+                    }`}
+                  >
+                    {st === "ALL" ? "All" : st}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {filteredAssignments.length === 0 ? (
+              <div className="saas-card p-10 text-center text-sm text-[var(--color-text-muted)]">
+                {isBn ? "কোনো আমন্ত্রণ পাওয়া যায়নি।" : "No matching invitations."}
+              </div>
+            ) : (
+              <div className="grid gap-4 md:grid-cols-2">
+                {filteredAssignments.map((a) => (
+                  <div key={a.matchId} className="saas-card p-5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={`status-badge ${a.slotType === "PRIMARY" ? "status-success" : "status-warning"}`}>
+                        {a.slotType}
+                      </span>
+                      <span className="text-xs font-semibold text-[var(--color-text-muted)]">{a.status}</span>
+                    </div>
+                    <h3 className="mt-2.5 text-base font-bold">{a.examName}</h3>
+                    <p className="text-xs text-[var(--color-text-secondary)]">
+                      {a.subject} • {a.centreName}
+                    </p>
+                    <div className="mt-2 text-xs text-[var(--color-text-muted)]">
+                      {a.durationMinutes}m + {a.extraTimeMinutes}m extra
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <span className={`status-badge ${a.safeguardingCleared ? "status-success" : "status-warning"}`}>
+                        {a.safeguardingCleared ? "Consent Cleared" : "Consent Pending"}
+                      </span>
+                      <span className="status-badge border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] text-[var(--color-text-secondary)]">
+                        {a.authorityDecision}
+                      </span>
+                    </div>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {a.status === "NOMINATED" && (
+                        <button type="button" onClick={() => void act(`/api/v1/matches/${a.matchId}/accept`, undefined, "Assignment accepted.")} className="btn-primary px-3.5 py-1.5 text-xs">
+                          <CheckCircle2 className="h-3.5 w-3.5" /> {isBn ? "গ্রহণ করুন" : "Accept"}
+                        </button>
+                      )}
+                      {a.status !== "WITHDRAWN" && a.status !== "REJECTED" && (
+                        <button
+                          type="button"
+                          onClick={() => void act(`/api/v1/matches/${a.matchId}/withdraw`, { reason: "Unavailable (scribe portal)" }, "Withdrawn & backup promotion checked.")}
+                          className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-3.5 py-1.5 text-xs font-semibold text-[var(--color-danger)]"
+                        >
+                          {isBn ? "প্রত্যাহার" : "Withdraw"}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
       </div>
     </DashboardShell>
+  );
+}
+
+export default function ScribePortalPage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-center text-sm">Loading scribe workspace…</div>}>
+      <ScribePortalContent />
+    </Suspense>
   );
 }

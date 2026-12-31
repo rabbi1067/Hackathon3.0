@@ -2,9 +2,11 @@
 
 import { usePathname } from "next/navigation";
 import React from "react";
+import { useApp } from "@/shared/components/AppContext";
 
 export function MainContainer({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { user } = useApp();
   const isDashboard =
     pathname.startsWith("/examinee") ||
     pathname.startsWith("/scribe") ||
@@ -12,7 +14,8 @@ export function MainContainer({ children }: { children: React.ReactNode }) {
     pathname.startsWith("/profile") ||
     pathname.startsWith("/settings") ||
     pathname.startsWith("/support") ||
-    pathname.startsWith("/docs");
+    pathname.startsWith("/docs") ||
+    (pathname.startsWith("/features") && !!user);
 
   return (
     <main
