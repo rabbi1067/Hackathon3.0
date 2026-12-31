@@ -168,6 +168,10 @@ export default function FeaturesPage() {
 
   /* Centre accessibility profiles (synthetic demo data) */
   const [centreNeed, setCentreNeed] = useState<string>("all");
+  const [centreQuery, setCentreQuery] = useState<string>("");
+  const [simLevel, setSimLevel] = useState<"SSC" | "JSC" | "HSC">("SSC");
+  const [simDuration, setSimDuration] = useState<number>(180);
+  const simExtraMinutes = Math.max(10, Math.round((simDuration / 60) * 15));
 
   const nav = [
     ["compatibility", t("বিষয় ও গতি ম্যাচিং", "Subject & speed matching")],
@@ -186,29 +190,27 @@ export default function FeaturesPage() {
   ] as const;
 
   const content = (
-    <div className="space-y-8 py-2 sm:py-4">
+    <div className="space-y-6 py-2 sm:py-3">
       <header className="space-y-3">
-        <span className="status-badge status-warning">{t("ইন্টারেক্টিভ সিন্থেটিক প্রিভিউ", "Interactive synthetic preview")}</span>
-        {!user && <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">{t("নতুন সুবিধাগুলো দেখুন", "Explore the new features")}</h1>}
-        <p className="max-w-2xl text-sm leading-relaxed text-[var(--color-text-secondary)]">
-          {t("প্রতিটি সুবিধা এখানে হাতে-কলমে পরীক্ষা করা যাবে। চূড়ান্ত সিদ্ধান্ত সবসময় নীতিমালা ইঞ্জিন ও পরীক্ষা কর্তৃপক্ষের — AI কখনো যোগ্যতা ঠিক করে না।",
-             "Try every feature hands-on. Final decisions always come from the policy engine and the exam authority — AI never decides eligibility.")}
-        </p>
-        <nav aria-label={t("সুবিধার তালিকা", "Feature list")} className="flex flex-wrap gap-2 pt-1">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="status-badge status-warning">{t("সিন্থেটিক প্রিভিউ", "Interactive preview")}</span>
+          <button type="button" onClick={() => setPalette(true)} className="btn-secondary min-h-9 px-3 py-1 text-xs">
+            Ctrl+K
+          </button>
+        </div>
+        {!user && <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">{t("সহায়ক টুলস", "Tools & Features")}</h1>}
+        <nav aria-label={t("সুবিধার তালিকা", "Feature list")} className="flex flex-wrap gap-1.5">
           {nav.map(([id, label]) => (
             <a
               key={id}
               href={`#${id}`}
               onClick={() => setActiveHash(id)}
               aria-current={activeHash === id ? "true" : undefined}
-              className={`${activeHash === id ? "btn-primary" : "btn-secondary"} min-h-10 px-3.5 py-1.5 text-xs`}
+              className={`${activeHash === id ? "btn-primary" : "btn-secondary"} min-h-9 px-3 py-1.5 text-xs`}
             >
               {label}
             </a>
           ))}
-          <button type="button" onClick={() => setPalette(true)} className="btn-secondary min-h-10 px-3.5 py-1.5 text-xs">
-            Ctrl+K
-          </button>
         </nav>
       </header>
 
@@ -377,15 +379,70 @@ export default function FeaturesPage() {
         </Section>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-2">
-        <Section id="policy" icon={BarChart3} title={t("নীতিমালা সিমুলেটর", "Policy impact simulator")}>
-          <label className="text-xs font-semibold">{t("SSC শ্রুতিলেখকের সর্বোচ্চ শ্রেণি", "SSC scribe maximum class")} — {maxGrade}
-            <input type="range" min={6} max={12} value={maxGrade} onChange={(e) => setMaxGrade(Number(e.target.value))} className="mt-3 w-full" />
-          </label>
-          <p className="mt-4 text-sm" role="status">
-            {t(`ডেমো পুলে যোগ্য শ্রুতিলেখক: ${eligible} জন। বর্তমান নীতিমালা: সর্বোচ্চ শ্রেণি ৮। [সিন্থেটিক ডেমো]`,
-               `Eligible scribes in demo pool: ${eligible}. Current policy: maximum Class 8. [Synthetic demo]`)}
-          </p>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Section id="policy" icon={BarChart3} title={t("নীতিমালা সিমুলেটর", "Policy simulator")}>
+          <div className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="text-xs font-semibold">
+                {t("পরীক্ষার স্তর", "Exam level")}
+                <select
+                  value={simLevel}
+                  onChange={(e) => {
+                    const lv = e.target.value as "SSC" | "JSC" | "HSC";
+                    setSimLevel(lv);
+                    setMaxGrade(lv === "JSC" ? 6 : lv === "HSC" ? 10 : 8);
+                  }}
+                  className="input-field mt-1 min-h-10 text-xs"
+                >
+                  <option value="JSC">JSC (baseline Class 6)</option>
+                  <option value="SSC">SSC (official Class 8)</option>
+                  <option value="HSC">HSC (configurable Class 10)</option>
+                </select>
+              </label>
+              <label className="text-xs font-semibold">
+                {t("পরীক্ষার সময়", "Duration")} — {simDuration} min
+                <input
+                  type="range"
+                  min={30}
+                  max={240}
+                  step={15}
+                  value={simDuration}
+                  onChange={(e) => setSimDuration(Number(e.target.value))}
+                  className="mt-2.5 w-full"
+                />
+              </label>
+            </div>
+            <label className="block text-xs font-semibold">
+              {t("সর্বোচ্চ শ্রুতিলেখক শ্রেণি", "Max scribe class")} — Class {maxGrade}
+              <input type="range" min={6} max={12} value={maxGrade} onChange={(e) => setMaxGrade(Number(e.target.value))} className="mt-2 w-full" />
+            </label>
+            <div className="grid grid-cols-3 gap-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-3 text-center">
+              <div>
+                <div className="text-[10px] font-semibold uppercase text-[var(--color-text-muted)]">{t("যোগ্য পুল", "Eligible")}</div>
+                <div className="mt-0.5 text-lg font-bold text-[var(--color-brand-primary)]">{eligible} / {DEMO_POOL.length}</div>
+              </div>
+              <div>
+                <div className="text-[10px] font-semibold uppercase text-[var(--color-text-muted)]">{t("অতিরিক্ত সময়", "Extra time")}</div>
+                <div className="mt-0.5 text-lg font-bold text-[var(--color-success)]">+{simExtraMinutes}m</div>
+              </div>
+              <div>
+                <div className="text-[10px] font-semibold uppercase text-[var(--color-text-muted)]">{t("মোট সময়", "Total")}</div>
+                <div className="mt-0.5 text-lg font-bold">{simDuration + simExtraMinutes}m</div>
+              </div>
+            </div>
+            <div className="space-y-1">
+              <div className="flex justify-between text-[11px] font-medium text-[var(--color-text-muted)]">
+                <span>{simLevel} pool coverage</span>
+                <span>{Math.round((eligible / DEMO_POOL.length) * 100)}%</span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-[var(--color-bg-elevated)]">
+                <div className="h-full rounded-full bg-[var(--color-brand-primary)] transition-all" style={{ width: `${Math.round((eligible / DEMO_POOL.length) * 100)}%` }} />
+              </div>
+            </div>
+            <p className="text-[11px] text-[var(--color-text-muted)]">
+              {t("সিন্থেটিক পুল • 15 min/hr, সর্বনিম্ন 10 min।", "Synthetic pool • 15 min/hr rule, minimum 10 min.")}
+            </p>
+          </div>
         </Section>
 
         <Section id="analytics" icon={BarChart3} title={t("চাহিদা ও জোগান", "Supply–demand analytics")}>
@@ -403,89 +460,117 @@ export default function FeaturesPage() {
         </Section>
       </div>
 
-      <Section id="notice" icon={ClipboardList} title={t("নোটিশ পাঠক (প্রোটোটাইপ)", "Notice reader (prototype)")}>
-        <p className="text-sm text-[var(--color-text-secondary)]">
-          {t("[ডেমো] ছবি এই ব্রাউজারেই থাকে — আপলোড বা সংরক্ষণ হয় না, OCR-ও হয় না। নোটিশের লেখা নিজে লিখে/বসিয়ে শুনুন।",
-             "[Demo] The image stays in this browser — never uploaded or stored, and no OCR is performed. Type or paste the notice text to hear it read aloud.")}
-        </p>
-        <label className="mt-4 block text-xs font-semibold">
-          {t("নোটিশের ছবি (ঐচ্ছিক, শুধু দেখার জন্য)", "Notice image (optional, view only)")}
-          <input
-            type="file"
-            accept="image/*"
-            className="input-field mt-1.5 min-h-12"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (noticeImg) URL.revokeObjectURL(noticeImg);
-              setNoticeImg(file ? URL.createObjectURL(file) : "");
-            }}
-          />
-        </label>
-        {noticeImg && (
-          <NextImage unoptimized width={640} height={360} src={noticeImg} /* local object URL preview, never uploaded */ alt={t("আপনার বেছে নেওয়া নোটিশের ছবি", "Your selected notice image")} className="mt-3 max-h-64 w-auto object-contain rounded-xl border border-[var(--color-border)]" />
-        )}
-        <label className="mt-4 block text-xs font-semibold">
-          {t("নোটিশের লেখা", "Notice text")}
-          <textarea
-            className="input-field mt-1.5 min-h-24"
-            value={noticeText}
-            onChange={(e) => setNoticeText(e.target.value)}
-            placeholder={t("যেমন: আগামীকাল সকাল ১০টায় SSC গণিত পরীক্ষা…", "e.g. SSC Math exam tomorrow at 10am…")}
-          />
-        </label>
-        <div className="mt-3 flex flex-wrap gap-3">
-          <button type="button" className="btn-primary min-h-12 px-5" disabled={!noticeText.trim()} onClick={readNotice}>
-            <Volume2 className="h-4 w-4" aria-hidden="true" /> {t("শুনুন", "Read aloud")}
-          </button>
-          <button type="button" className="btn-secondary min-h-12 px-5" onClick={clearNotice}>
-            {t("সব মুছুন", "Clear all")}
-          </button>
+      <Section id="notice" icon={ClipboardList} title={t("নোটিশ পাঠক", "Notice reader")}>
+        <div className="grid gap-5 lg:grid-cols-12">
+          <div className="space-y-3 lg:col-span-5">
+            <label className="block text-xs font-semibold">
+              {t("ছবি প্রিভিউ (শুধু ব্রাউজারে)", "Image preview (local only)")}
+              <input
+                type="file"
+                accept="image/*"
+                className="input-field mt-1.5 min-h-10 text-xs"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (noticeImg) URL.revokeObjectURL(noticeImg);
+                  setNoticeImg(file ? URL.createObjectURL(file) : "");
+                }}
+              />
+            </label>
+            {noticeImg ? (
+              <NextImage unoptimized width={640} height={360} src={noticeImg} alt={t("নোটিশের ছবি", "Selected notice image")} className="max-h-48 w-full rounded-xl border border-[var(--color-border)] object-contain bg-[var(--color-bg-elevated)] p-2" />
+            ) : (
+              <div className="flex h-36 items-center justify-center rounded-xl border border-dashed border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] text-xs text-[var(--color-text-muted)]">
+                {t("কোনো ছবি আপলোড হয় না (OCR নেই)", "Local preview only — never uploaded")}
+              </div>
+            )}
+          </div>
+          <div className="flex flex-col justify-between gap-3 lg:col-span-7">
+            <label className="block text-xs font-semibold">
+              {t("নোটিশের লেখা", "Notice text")}
+              <textarea
+                className="input-field mt-1.5 min-h-36 text-sm"
+                value={noticeText}
+                onChange={(e) => setNoticeText(e.target.value)}
+                placeholder={t("যেমন: আগামীকাল সকাল ১০টায় SSC গণিত পরীক্ষা…", "Paste or type exam notice text…")}
+              />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn-primary min-h-10 px-4 text-xs" disabled={!noticeText.trim()} onClick={readNotice}>
+                <Volume2 className="h-4 w-4" aria-hidden="true" /> {t("শুনুন", "Read aloud")}
+              </button>
+              <button type="button" className="btn-secondary min-h-10 px-4 text-xs" onClick={clearNotice}>
+                {t("মুছুন", "Clear")}
+              </button>
+            </div>
+          </div>
         </div>
       </Section>
 
-      <Section id="centres" icon={Gauge} title={t("কেন্দ্রের সুবিধা (সিন্থেটিক ডেমো)", "Centre accessibility profiles (synthetic demo)")}>
-        <div className="flex flex-wrap gap-2" role="group" aria-label={t("সুবিধা অনুযায়ী ছাঁকুন", "Filter by facility")}>
-          {[
-            ["all", t("সব কেন্দ্র", "All centres")],
-            ["ramp", t("র‍্যাম্প", "Ramp")],
-            ["lift", t("লিফট", "Lift")],
-            ["quiet", t("নিরিবিলি কক্ষ", "Quiet room")],
-            ["largePrint", t("বড় হরফ", "Large print")],
-          ].map(([k, label]) => (
-            <button
-              key={k}
-              type="button"
-              aria-pressed={centreNeed === k}
-              onClick={() => setCentreNeed(k)}
-              className={`${centreNeed === k ? "btn-primary" : "btn-secondary"} min-h-12 px-4 text-sm`}
-            >
-              {label}
-            </button>
-          ))}
+      <Section id="centres" icon={Gauge} title={t("কেন্দ্রের সুবিধা", "Centre access")}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <input
+            value={centreQuery}
+            onChange={(e) => setCentreQuery(e.target.value)}
+            placeholder={t("কেন্দ্র বা এলাকা খুঁজুন...", "Search centre or area...")}
+            className="input-field max-w-xs min-h-10 text-xs"
+          />
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("সুবিধা অনুযায়ী ছাঁকুন", "Filter by facility")}>
+            {[
+              ["all", t("সব", "All")],
+              ["ramp", t("র‍্যাম্প", "Ramp")],
+              ["lift", t("লিফট", "Lift")],
+              ["quiet", t("নিরিবিলি কক্ষ", "Quiet room")],
+              ["largePrint", t("বড় হরফ", "Large print")],
+            ].map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={centreNeed === k}
+                onClick={() => setCentreNeed(k)}
+                className={`${centreNeed === k ? "btn-primary" : "btn-secondary"} min-h-9 rounded-full px-3 text-xs`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
-        <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+        <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {[
-            { name: t("মিরপুর কেন্দ্র (ডেমো)", "Mirpur Centre (demo)"), ramp: true, lift: false, quiet: true, largePrint: true },
-            { name: t("উত্তরা কেন্দ্র (ডেমো)", "Uttara Centre (demo)"), ramp: true, lift: true, quiet: false, largePrint: true },
-            { name: t("ধানমন্ডি কেন্দ্র (ডেমো)", "Dhanmondi Centre (demo)"), ramp: false, lift: true, quiet: true, largePrint: false },
+            { name: t("মিরপুর সরকারি উচ্চ বিদ্যালয় কেন্দ্র", "Mirpur Govt High School Centre"), area: "Mirpur, Dhaka", seats: 24, ramp: true, lift: false, quiet: true, largePrint: true },
+            { name: t("উত্তরা মডেল কলেজ কেন্দ্র", "Uttara Model College Centre"), area: "Uttara, Dhaka", seats: 30, ramp: true, lift: true, quiet: false, largePrint: true },
+            { name: t("ধানমন্ডি গার্লস স্কুল কেন্দ্র", "Dhanmondi Girls School Centre"), area: "Dhanmondi, Dhaka", seats: 18, ramp: false, lift: true, quiet: true, largePrint: false },
           ]
-            .filter((c) => centreNeed === "all" || c[centreNeed as "ramp" | "lift" | "quiet" | "largePrint"])
+            .filter((c) => {
+              const q = centreQuery.trim().toLowerCase();
+              const okQ = !q || c.name.toLowerCase().includes(q) || c.area.toLowerCase().includes(q);
+              const okF = centreNeed === "all" || c[centreNeed as "ramp" | "lift" | "quiet" | "largePrint"];
+              return okQ && okF;
+            })
             .map((c) => (
-              <li key={c.name} className="rounded-xl border border-[var(--color-border)] p-4">
-                <strong className="text-sm">{c.name}</strong>
-                <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
-                  {[
-                    c.ramp && t("র‍্যাম্প", "Ramp"),
-                    c.lift && t("লিফট", "Lift"),
-                    c.quiet && t("নিরিবিলি কক্ষ", "Quiet room"),
-                    c.largePrint && t("বড় হরফ", "Large print"),
-                  ].filter(Boolean).join(" · ")}
-                </p>
+              <li key={c.name} className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <strong className="text-sm">{c.name}</strong>
+                    <p className="text-[11px] text-[var(--color-text-muted)]">{c.area} • {c.seats} {t("আসন", "seats")}</p>
+                  </div>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-1.5 text-[10px] font-semibold">
+                  {([
+                    ["ramp", t("র‍্যাম্প", "Ramp"), c.ramp],
+                    ["lift", t("লিফট", "Lift"), c.lift],
+                    ["quiet", t("নিরিবিলি কক্ষ", "Quiet room"), c.quiet],
+                    ["largePrint", t("বড় হরফ", "Large print"), c.largePrint],
+                  ] as const).map(([key, label, ok]) => (
+                    <span key={key} className={`status-badge ${ok ? "status-success" : "border-[var(--color-border)] text-[var(--color-text-muted)] opacity-60"}`}>
+                      {ok ? "✓" : "—"} {label}
+                    </span>
+                  ))}
+                </div>
               </li>
             ))}
         </ul>
-        <p className="mt-3 text-xs text-[var(--color-text-muted)]">
-          {t("[সিন্থেটিক ডেমো] আসল কেন্দ্রের তথ্য বোর্ড যাচাইয়ের পর যোগ হবে।", "[Synthetic demo] Real centre data arrives after board verification.")}
+        <p className="mt-3 text-[11px] text-[var(--color-text-muted)]">
+          {t("সিন্থেটিক নমুনা ডেটা — চূড়ান্ত তথ্য বোর্ড যাচাইয়ের পর।", "Synthetic sample centres — official verification required.")}
         </p>
       </Section>
     </div>

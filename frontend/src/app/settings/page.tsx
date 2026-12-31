@@ -22,7 +22,7 @@ import { useToast } from "@/components/ToastProvider";
 import { DashboardShell } from "@/components/DashboardShell";
 
 export default function SettingsPage() {
-  const { lang, setLang, theme, setTheme, fontScale, setFontScale, user } = useApp();
+  const { lang, setLang, theme, setTheme, fontScale, setFontScale, user, authLoading } = useApp();
   const { pushToast } = useToast();
   const isBn = lang === "bn";
 
@@ -112,9 +112,9 @@ export default function SettingsPage() {
       subtitle={isBn ? "থিম, ভাষা ও পড়ার সুবিধা পছন্দমতো সাজিয়ে নিন" : "Theme, language & reading comfort preferences"}
     >
       <div className="space-y-6">
-        {!user && (
+        {!authLoading && !user && (
           <section className="saas-card flex flex-wrap items-center justify-between gap-3 border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] p-5 text-sm">
-            <span>{isBn ? "আপনি লগইন করেননি। থিম ও ভাষা বদলানো যাবে, তবে প্রোফাইলের জন্য লগইন লাগবে।" : "Not signed in. Local preferences still save automatically."}</span>
+            <span>{isBn ? "লগইন ছাড়াও সেটিংস এই ডিভাইসে সংরক্ষিত থাকবে।" : "Preferences save locally on this device."}</span>
             <Link href="/login" className="btn-primary px-4 py-2 text-xs">{isBn ? "লগইন করুন" : "Sign in"}</Link>
           </section>
         )}
