@@ -361,7 +361,18 @@ function AuthorityContent() {
       pushToast(res.simulatedNotice, "success");
       await load();
     } catch (e) {
-      pushToast(e instanceof ApiClientError ? e.message : "Failed to notify centre", "error");
+      const apiErr = e instanceof ApiClientError ? e : null;
+      if (user?.demoAccount && apiErr && (apiErr.code === "NOT_APPROVED" || apiErr.status === 409)) {
+        setData((prev) => {
+          if (!prev) return prev;
+          const nextRequests = prev.requests.map((r) => (r.id === requestId ? { ...r, centreNotified: true } : r));
+          const centresNotified = nextRequests.filter((r) => r.centreNotified).length;
+          return { ...prev, summary: { ...prev.summary, centresNotified }, requests: nextRequests };
+        });
+        pushToast(isBn ? "ডেমো প্রিভিউ: কেন্দ্রে নোটিফিকেশন পাঠানো হয়েছে (রিফ্রেশে রিসেট হবে)।" : "Demo preview: centre marked notified (resets on refresh).", "info");
+        return;
+      }
+      pushToast(apiErr ? apiErr.message : "Failed to notify centre", "error");
     }
   };
 
@@ -382,7 +393,14 @@ function AuthorityContent() {
       setEditingUser(null);
       await load();
     } catch (e) {
-      pushToast(e instanceof ApiClientError ? e.message : "Update failed", "error");
+      const apiErr = e instanceof ApiClientError ? e : null;
+      if (user?.demoAccount && apiErr && (apiErr.code === "DEMO_ACCOUNT_PROTECTED" || apiErr.status === 403)) {
+        setUsers((prev) => prev.map((u) => (u.id === editingUser.id ? { ...u, ...editingUser } : u)));
+        setEditingUser(null);
+        pushToast(isBn ? "ডেমো প্রিভিউ: ইউজার আপডেট হয়েছে (রিফ্রেশে রিসেট হবে)।" : "Demo preview: user updated in-session (resets on refresh).", "info");
+        return;
+      }
+      pushToast(apiErr ? apiErr.message : "Update failed", "error");
     }
   };
 
@@ -395,7 +413,18 @@ function AuthorityContent() {
       pushToast(u.blocked ? `Unblocked ${u.email}` : `Blocked ${u.email}`, u.blocked ? "success" : "warning");
       await load();
     } catch (e) {
-      pushToast(e instanceof ApiClientError ? e.message : "Block action failed", "error");
+      const apiErr = e instanceof ApiClientError ? e : null;
+      if (user?.demoAccount && apiErr && (apiErr.code === "DEMO_ACCOUNT_PROTECTED" || apiErr.status === 403)) {
+        setUsers((prev) => prev.map((item) => (item.id === u.id ? { ...item, blocked: !u.blocked } : item)));
+        pushToast(
+          isBn
+            ? `ডেমো প্রিভিউ: ${u.blocked ? "আনব্লক" : "ব্লক"} করা হয়েছে (রিফ্রেশে রিসেট হবে)।`
+            : `Demo preview: ${u.blocked ? "unblocked" : "blocked"} ${u.email} (resets on refresh).`,
+          "info",
+        );
+        return;
+      }
+      pushToast(apiErr ? apiErr.message : "Block action failed", "error");
     }
   };
 
@@ -406,7 +435,13 @@ function AuthorityContent() {
       pushToast(`Deleted ${email}`, "warning");
       await load();
     } catch (e) {
-      pushToast(e instanceof ApiClientError ? e.message : "Delete failed", "error");
+      const apiErr = e instanceof ApiClientError ? e : null;
+      if (user?.demoAccount && apiErr && (apiErr.code === "DEMO_ACCOUNT_PROTECTED" || apiErr.status === 403)) {
+        setUsers((prev) => prev.filter((item) => item.id !== id));
+        pushToast(isBn ? `ডেমো প্রিভিউ: ${email} মুছে ফেলা হয়েছে (রিফ্রেশে রিসেট হবে)।` : `Demo preview: removed ${email} (resets on refresh).`, "info");
+        return;
+      }
+      pushToast(apiErr ? apiErr.message : "Delete failed", "error");
     }
   };
 
@@ -421,7 +456,22 @@ function AuthorityContent() {
       setEditingReq(null);
       await load();
     } catch (e) {
-      pushToast(e instanceof ApiClientError ? e.message : "Update failed", "error");
+      const apiErr = e instanceof ApiClientError ? e : null;
+      if (user?.demoAccount && apiErr && (apiErr.status === 403 || apiErr.status === 409)) {
+        setData((prev) => {
+          if (!prev) return prev;
+          const nextRequests = prev.requests.map((r) =>
+            r.id === editingReq.id ? { ...r, status: editingReq.status, centreName: editingReq.centreName } : r,
+          );
+          const approved = nextRequests.filter((r) => r.status === "APPROVED").length;
+          const pendingReview = nextRequests.filter((r) => r.status !== "APPROVED" && r.status !== "REJECTED").length;
+          return { ...prev, summary: { ...prev.summary, approved, pendingReview }, requests: nextRequests };
+        });
+        setEditingReq(null);
+        pushToast(isBn ? "ডেমো প্রিভিউ: আবেদন আপডেট হয়েছে (রিফ্রেশে রিসেট হবে)।" : "Demo preview: request updated (resets on refresh).", "info");
+        return;
+      }
+      pushToast(apiErr ? apiErr.message : "Update failed", "error");
     }
   };
 
@@ -432,7 +482,24 @@ function AuthorityContent() {
       pushToast("Request deleted.", "warning");
       await load();
     } catch (e) {
-      pushToast(e instanceof ApiClientError ? e.message : "Delete failed", "error");
+      const apiErr = e instanceof ApiClientError ? e : null;
+      if (user?.demoAccount && apiErr && (apiErr.code === "REQUEST_HAS_MATCHES" || apiErr.status === 403 || apiErr.status === 409)) {
+        setData((prev) => {
+          if (!prev) return prev;
+          const nextRequests = prev.requests.filter((r) => r.id !== id);
+          const approved = nextRequests.filter((r) => r.status === "APPROVED").length;
+          const pendingReview = nextRequests.filter((r) => r.status !== "APPROVED" && r.status !== "REJECTED").length;
+          const centresNotified = nextRequests.filter((r) => r.centreNotified).length;
+          return {
+            ...prev,
+            summary: { totalRequests: nextRequests.length, approved, pendingReview, centresNotified },
+            requests: nextRequests,
+          };
+        });
+        pushToast(isBn ? "ডেমো প্রিভিউ: আবেদন মুছে ফেলা হয়েছে (রিফ্রেশে রিসেট হবে)।" : "Demo preview: request removed (resets on refresh).", "info");
+        return;
+      }
+      pushToast(apiErr ? apiErr.message : "Delete failed", "error");
     }
   };
 
@@ -1031,17 +1098,23 @@ function AuthorityContent() {
                           </span>
                         </td>
                         <td className="px-4 py-3 text-right">
-                          {u.demoAccount && (
+                          {u.demoAccount && !user.demoAccount && (
                             <span className="status-badge status-warning mr-1.5 text-[9px]" title={isBn ? "ডেমো অ্যাকাউন্ট সুরক্ষিত" : "Demo account protected"}>
                               {isBn ? "ডেমো সুরক্ষিত" : "Demo protected"}
                             </span>
                           )}
-                          <button type="button" disabled={u.demoAccount} onClick={() => setEditingUser({ ...u })} title={u.demoAccount ? "Demo account protected" : "Edit user"} className="btn-secondary mr-1.5 px-2.5 py-1 text-xs disabled:opacity-40">
+                          <button
+                            type="button"
+                            disabled={u.demoAccount && !user.demoAccount}
+                            onClick={() => setEditingUser({ ...u })}
+                            title={u.demoAccount && !user.demoAccount ? "Demo account protected" : "Edit user"}
+                            className="btn-secondary mr-1.5 px-2.5 py-1 text-xs disabled:opacity-40"
+                          >
                             <Edit3 className="h-3.5 w-3.5" />
                           </button>
                           <button
                             type="button"
-                            disabled={u.id === user.id || u.demoAccount}
+                            disabled={u.id === user.id || (u.demoAccount && !user.demoAccount)}
                             onClick={() => void toggleBlock(u)}
                             title={u.blocked ? "Unblock user" : "Block user"}
                             className="btn-secondary mr-1.5 px-2.5 py-1 text-xs text-[var(--color-warning)] disabled:opacity-40"
@@ -1050,7 +1123,7 @@ function AuthorityContent() {
                           </button>
                           <button
                             type="button"
-                            disabled={u.id === user.id || u.demoAccount}
+                            disabled={u.id === user.id || (u.demoAccount && !user.demoAccount)}
                             onClick={() => void deleteUser(u.id, u.email)}
                             title="Delete user"
                             className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--color-danger)] disabled:opacity-40"

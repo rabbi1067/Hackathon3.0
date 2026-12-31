@@ -148,7 +148,26 @@ function ScribePortalContent() {
       pushToast(msg ?? (isBn ? "আপডেট হয়েছে।" : "Updated successfully."), "success");
       await load();
     } catch (e) {
-      pushToast(e instanceof ApiClientError ? e.message : "Action failed", "error");
+      const apiErr = e instanceof ApiClientError ? e : null;
+      if (user?.demoAccount && apiErr && (apiErr.status === 409 || apiErr.status === 403)) {
+        const nextStatus = path.endsWith("/accept") ? "ACCEPTED" : "WITHDRAWN";
+        setData((prev) =>
+          prev
+            ? {
+                ...prev,
+                assignments: prev.assignments.map((a) => (a.matchId === matchId ? { ...a, status: nextStatus } : a)),
+              }
+            : prev,
+        );
+        pushToast(
+          isBn
+            ? `ডেমো প্রিভিউ: ${nextStatus} আপডেট হয়েছে (রিফ্রেশে আগের অবস্থায় ফিরবে)।`
+            : `Demo preview: marked ${nextStatus} (resets on refresh).`,
+          "info",
+        );
+        return;
+      }
+      pushToast(apiErr ? apiErr.message : "Action failed", "error");
     } finally {
       setBusyId(null);
     }
