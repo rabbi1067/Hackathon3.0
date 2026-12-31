@@ -26,6 +26,12 @@ export const metadata: Metadata = {
   title: "ShrutiSathi (শ্রুতিসাথী) — Accessible Exam & Scribe Coordination",
   description:
     "Policy-aware accessible examination support and scribe coordination platform for Bangladesh. Domain B — UN SDG 10, Target 10.2.",
+  openGraph: {
+    title: "ShrutiSathi (শ্রুতিসাথী)",
+    description:
+      "Policy-aware accessible examination support and scribe coordination. Domain B — UN SDG 10.2.",
+    type: "website",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
