@@ -1,8 +1,9 @@
 "use client";
 
-import { useParams } from "next/navigation";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Printer } from "lucide-react";
+import { ArrowLeft, Printer } from "lucide-react";
 import { apiRequest } from "@/shared/lib/api";
 
 interface PreviewDto {
@@ -36,6 +37,7 @@ interface PreviewDto {
 
 export default function PrintApplicationPage() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const [data, setData] = useState<PreviewDto | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,15 +48,31 @@ export default function PrintApplicationPage() {
       .catch(() => setError("Please sign in as the examinee or authority to preview this draft."));
   }, [params?.id]);
 
-  if (error) return <div className="glass-card mx-auto max-w-xl p-8 text-center text-sm text-red-300">{error}</div>;
+  if (error) {
+    return (
+      <div className="saas-card mx-auto my-12 max-w-xl p-8 text-center text-sm">
+        <p className="text-[var(--color-danger)]">{error}</p>
+        <Link href="/login" className="btn-primary mt-4 inline-flex text-xs">Sign in</Link>
+      </div>
+    );
+  }
   if (!data) return <div className="py-12 text-center text-sm">Loading printable Bangla draft...</div>;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <div className="flex items-center justify-between no-print">
-        <span className="rounded-full bg-amber-400/15 px-3 py-1 text-xs font-bold text-amber-300">
-          DRAFT ONLY — Not an official approval certificate
-        </span>
+    <div className="mx-auto max-w-3xl space-y-4 px-4 py-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 no-print">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => router.back()}
+            className="btn-secondary px-3 py-1.5 text-xs"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" /> Back to Dashboard
+          </button>
+          <span className="status-badge status-warning text-[11px]">
+            DRAFT ONLY — Not official approval
+          </span>
+        </div>
         <button type="button" onClick={() => window.print()} className="btn-primary text-xs">
           <Printer className="h-4 w-4" /> Print / Save PDF
         </button>

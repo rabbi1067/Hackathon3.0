@@ -7,6 +7,7 @@ import {
   CalendarClock,
   CheckCircle2,
   Clock,
+  Copy,
   FileText,
   Plus,
   RefreshCw,
@@ -14,6 +15,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Users,
+  X,
   XCircle,
 } from "lucide-react";
 import { useApp } from "@/shared/components/AppContext";
@@ -24,6 +26,7 @@ import { DashboardSkeleton } from "@/components/Skeleton";
 import { DonutRingChart, HorizontalMeterList, StatusBarChart } from "@/components/AnalyticsCharts";
 import { cleanDisplayName } from "@/components/RoleHome";
 import { apiRequest, ApiClientError } from "@/shared/lib/api";
+import { useFocusTrap } from "@/shared/lib/useFocusTrap";
 
 interface ScribeMatchDto {
   id: string;
@@ -134,6 +137,7 @@ function ExamineePortalContent() {
   const [scribeFilter, setScribeFilter] = useState<"ALL" | "ELIGIBLE" | "INELIGIBLE" | "ASSIGNED">("ALL");
   const [evidenceType, setEvidenceType] = useState("DISABILITY_CERTIFICATE");
   const [evidenceBusy, setEvidenceBusy] = useState(false);
+  const createModalRef = useFocusTrap<HTMLFormElement>(showCreate, () => setShowCreate(false));
 
   const [form, setForm] = useState({
     examStartsAt: (() => {
@@ -411,9 +415,39 @@ function ExamineePortalContent() {
         </section>
       )}
 
-      {/* Collapsible New Request Form */}
+      {/* New Request Popup Modal */}
       {showCreate && (
-        <form onSubmit={handleCreate} className="saas-card grid gap-4 p-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowCreate(false);
+          }}
+        >
+          <form
+            ref={createModalRef}
+            onSubmit={handleCreate}
+            role="dialog"
+            aria-modal="true"
+            aria-label={isBn ? "নতুন আবেদন" : "New Exam Request"}
+            className="saas-card max-h-[90vh] w-full max-w-2xl overflow-y-auto p-6 shadow-2xl"
+          >
+            <div className="mb-4 flex items-center justify-between border-b border-[var(--color-border)] pb-3">
+              <div>
+                <h2 className="text-lg font-bold">{isBn ? "নতুন পরীক্ষার আবেদন" : "New Exam Support Request"}</h2>
+                <p className="text-xs text-[var(--color-text-muted)]">
+                  {isBn ? "তথ্য দিয়ে সংরক্ষণ করুন — নীতিমালা অনুযায়ী অতিরিক্ত সময় হিসাব হবে।" : "Policy engine computes eligibility & extra time automatically."}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCreate(false)}
+                aria-label="Close"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--color-border-strong)] hover:border-[var(--color-brand-primary)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
           <label className="text-xs font-semibold">
             {isBn ? "পরীক্ষার স্তর" : "Exam Level"}
             <select value={form.examLevel} onChange={(e) => setForm({ ...form, examLevel: e.target.value })} className="input-field mt-1">
@@ -461,7 +495,7 @@ function ExamineePortalContent() {
               <option value="Bangla + English">{isBn ? "বাংলা + English" : "Bangla + English"}</option>
             </select>
           </label>
-          <label className="text-xs font-semibold sm:col-span-2 lg:col-span-3">
+          <label className="text-xs font-semibold sm:col-span-2">
             {isBn ? "প্রয়োজনীয় সুবিধা (accommodations)" : "Required accommodations"}
             <textarea
               rows={2}
@@ -471,11 +505,13 @@ function ExamineePortalContent() {
               className="input-field mt-1"
             />
           </label>
-          <div className="flex gap-2 sm:col-span-2 lg:col-span-3">
-            <button type="submit" className="btn-primary">{isBn ? "সংরক্ষণ করুন" : "Save Request"}</button>
-            <button type="button" onClick={() => setShowCreate(false)} className="btn-secondary">{isBn ? "বাতিল" : "Cancel"}</button>
-          </div>
-        </form>
+            </div>
+            <div className="mt-5 flex justify-end gap-2 border-t border-[var(--color-border)] pt-4">
+              <button type="button" onClick={() => setShowCreate(false)} className="btn-secondary">{isBn ? "বাতিল" : "Cancel"}</button>
+              <button type="submit" className="btn-primary">{isBn ? "সংরক্ষণ করুন" : "Save Request"}</button>
+            </div>
+          </form>
+        </div>
       )}
 
       {!detail && requests.length > 0 && <DashboardSkeleton />}
@@ -523,30 +559,7 @@ function ExamineePortalContent() {
             </div>
           </section>
 
-          {/* Clean Progressive-Disclosure Tabs */}
-          <div role="tablist" aria-label="Dashboard sections" className="flex gap-1 border-b border-[var(--color-border)]">
-            {([
-              { id: "overview", bn: "ওভারভিউ", en: "Overview" },
-              { id: "analytics", bn: "অ্যানালিটিক্স", en: "Analytics" },
-              { id: "scribes", bn: `শ্রুতিলিপিকার (${candidates.length})`, en: `Find Scribes (${candidates.length})` },
-              { id: "checklist", bn: `প্রস্তুতি (${completedTasks}/${totalTasks})`, en: `Checklist (${completedTasks}/${totalTasks})` },
-            ] as const).map((t) => (
-              <button
-                key={t.id}
-                role="tab"
-                type="button"
-                aria-selected={tab === t.id}
-                onClick={() => setTab(t.id)}
-                className={`border-b-2 px-4 py-3 text-sm font-semibold transition ${
-                  tab === t.id
-                    ? "border-[var(--color-brand-primary)] text-[var(--color-brand-primary)]"
-                    : "border-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]"
-                }`}
-              >
-                {isBn ? t.bn : t.en}
-              </button>
-            ))}
-          </div>
+          {/* Navigation is cleanly handled by the left sidebar (zero duplicate in-page tab bar). */}
 
           {/* TAB: ANALYTICS */}
           {tab === "analytics" && (
@@ -617,11 +630,35 @@ function ExamineePortalContent() {
               </section>
 
               {sosResult && (
-                <div className="saas-card flex flex-wrap items-center justify-between gap-3 border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] p-4 text-sm">
-                  <span>{sosResult.publicSummary}</span>
-                  <Link href={sosResult.sosUrl.replace(/^https?:\/\/[^/]+/, "")} className="font-bold text-[var(--color-brand-primary)] underline">
-                    Open SOS →
-                  </Link>
+                <div className="saas-card flex flex-wrap items-center justify-between gap-3 border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] p-4 text-xs">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="font-bold text-[var(--color-text-primary)]">{sosResult.publicSummary}</div>
+                    <code className="block truncate font-mono text-[11px] text-[var(--color-text-secondary)]">
+                      {sosResult.sosUrl}
+                    </code>
+                  </div>
+                  <div className="flex shrink-0 gap-2">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(sosResult.sosUrl);
+                          pushToast(isBn ? "SOS লিংক কপি হয়েছে।" : "SOS link copied.", "success");
+                        } catch {
+                          pushToast(isBn ? "কপি করা যায়নি।" : "Could not copy link.", "error");
+                        }
+                      }}
+                      className="btn-secondary px-3 py-1.5 text-xs"
+                    >
+                      <Copy className="h-3.5 w-3.5" /> {isBn ? "কপি" : "Copy"}
+                    </button>
+                    <Link
+                      href={sosResult.sosUrl.replace(/^https?:\/\/[^/]+/, "")}
+                      className="btn-primary px-3 py-1.5 text-xs"
+                    >
+                      {isBn ? "SOS খুলুন →" : "Open SOS →"}
+                    </Link>
+                  </div>
                 </div>
               )}
 
