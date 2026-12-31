@@ -88,23 +88,23 @@ export function Navbar() {
     aria-label={t("মোবাইল নেভিগেশন","Mobile navigation")}
     className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-[var(--color-border)] bg-[var(--color-surface)]/95 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_24px_-8px_rgba(0,0,0,0.18)] backdrop-blur-md lg:hidden no-print"
   >
-    <Link href="/" className={`flex min-h-12 min-w-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${pathname==="/"?"text-[var(--color-brand-primary)]":"text-[var(--color-text-muted)]"}`}>
+    <Link href="/" className={`flex min-h-12 min-w-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${pathname==="/"?"text-[var(--color-brand-primary)]":"text-[var(--color-text-muted)]"}`}>
       <span className={`flex h-7 w-11 items-center justify-center rounded-full ${pathname==="/"?"bg-[var(--color-success-bg)]":""}`}><HomeIcon className="h-[18px] w-[18px]"/></span>
       <span>{t("হোম","Home")}</span>
     </Link>
-    <Link href="/#policy-simulator" className="flex min-h-12 min-w-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-[var(--color-text-muted)]">
+    <Link href="/#policy-simulator" className="flex min-h-12 min-w-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-[var(--color-text-muted)]">
       <span className="flex h-7 w-11 items-center justify-center rounded-full"><ShieldCheck className="h-[18px] w-[18px]"/></span>
       <span>{t("যোগ্যতা","Check")}</span>
     </Link>
-    <Link href="/features" className={`flex min-h-12 min-w-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${pathname==="/features"?"text-[var(--color-brand-primary)]":"text-[var(--color-text-muted)]"}`}>
+    <Link href="/features" className={`flex min-h-12 min-w-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${pathname==="/features"?"text-[var(--color-brand-primary)]":"text-[var(--color-text-muted)]"}`}>
       <span className={`flex h-7 w-11 items-center justify-center rounded-full ${pathname==="/features"?"bg-[var(--color-success-bg)]":""}`}><Sparkles className="h-[18px] w-[18px]"/></span>
       <span>{t("টুলস","Tools")}</span>
     </Link>
-    <button type="button" onClick={openHelpAssistant} className="flex min-h-12 min-w-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-[var(--color-text-muted)]">
+    <button type="button" onClick={openHelpAssistant} className="flex min-h-12 min-w-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-[var(--color-text-muted)]">
       <span className="flex h-7 w-11 items-center justify-center rounded-full"><MessageSquareText className="h-[18px] w-[18px]"/></span>
       <span>{t("হেল্প","Help")}</span>
     </button>
-    <Link href={user?dashboard:"/login"} className={`flex min-h-12 min-w-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${pathname==="/login"?"text-[var(--color-brand-primary)]":"text-[var(--color-text-muted)]"}`}>
+    <Link href={user?dashboard:"/login"} className={`flex min-h-12 min-w-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${pathname==="/login"?"text-[var(--color-brand-primary)]":"text-[var(--color-text-muted)]"}`}>
       <span className={`flex h-7 w-11 items-center justify-center rounded-full ${pathname==="/login"?"bg-[var(--color-success-bg)]":""}`}>{user?<LayoutDashboard className="h-[18px] w-[18px]"/>:<LogIn className="h-[18px] w-[18px]"/>}</span>
       <span>{user?t("পোর্টাল","Portal"):t("লগইন","Sign in")}</span>
     </Link>
