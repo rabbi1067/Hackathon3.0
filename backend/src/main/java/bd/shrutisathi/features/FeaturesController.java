@@ -89,7 +89,7 @@ public class FeaturesController {
     public record QrPassRequest(@NotNull UUID requestId) {}
 
     @PostMapping("/qr-pass")
-    @PreAuthorize("hasAnyRole('AUTHORITY','ADMIN')")
+    @PreAuthorize("hasAnyRole('AUTHORITY','ADMIN','SUPER_ADMIN')")
     @org.springframework.transaction.annotation.Transactional
     public Map<String, Object> qrPass(@Valid @RequestBody QrPassRequest req) throws Exception {
         var exam = requests.lockRequest(req.requestId()).orElseThrow(() ->
@@ -117,7 +117,7 @@ public class FeaturesController {
     }
 
     @GetMapping("/analytics/supply-demand")
-    @PreAuthorize("hasAnyRole('AUTHORITY','ADMIN')")
+    @PreAuthorize("hasAnyRole('AUTHORITY','ADMIN','SUPER_ADMIN')")
     public Map<String, Object> analytics(@RequestParam(defaultValue = "8") int maxGrade) {
         maxGrade = Math.max(1, Math.min(maxGrade, 8));
         Map<String, Long> byArea = eligiblePool(maxGrade).stream()
@@ -127,7 +127,7 @@ public class FeaturesController {
     }
 
     @GetMapping("/policy-diff")
-    @PreAuthorize("hasAnyRole('AUTHORITY','ADMIN')")
+    @PreAuthorize("hasAnyRole('AUTHORITY','ADMIN','SUPER_ADMIN')")
     public Map<String, Object> policyDiff(@RequestParam int fromMaxGrade, @RequestParam int toMaxGrade) {
         int clampedFrom = Math.max(1, Math.min(fromMaxGrade, 16));
         int clampedTo = Math.max(1, Math.min(toMaxGrade, 16));
@@ -164,7 +164,7 @@ public class FeaturesController {
     }
 
     @GetMapping("/audit/verify")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     public Map<String, Object> verifyAudit() {
         return audit.verifyLedger();
     }

@@ -91,7 +91,7 @@ interface AdminUserDto {
   id: string;
   fullName: string;
   email: string;
-  role: "EXAMINEE" | "SCRIBE" | "AUTHORITY" | "ADMIN";
+  role: "EXAMINEE" | "SCRIBE" | "AUTHORITY" | "ADMIN" | "SUPER_ADMIN";
   verified: boolean;
   blocked: boolean;
   phoneMasked: string;
@@ -150,7 +150,8 @@ function AuthorityContent() {
   const { lang, user, authLoading } = useApp();
   const { pushToast } = useToast();
   const isBn = lang === "bn";
-  const isAdmin = user?.role === "ADMIN";
+  const isAdmin = user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
+  const isSuperAdmin = user?.role === "SUPER_ADMIN";
   const rawView = searchParams?.get("view") ?? "overview";
   const view = isAdmin || ["overview", "analytics", "review", "activity"].includes(rawView) ? rawView : "overview";
 
@@ -232,7 +233,7 @@ function AuthorityContent() {
 
   const load = useCallback(async () => {
     try {
-      if (user?.role === "ADMIN") {
+      if (user?.role === "ADMIN" || user?.role === "SUPER_ADMIN") {
         const [dashRes, usersRes, logsRes, sosRes, storiesRes] = await Promise.allSettled([
           apiRequest<AuthorityDashboardDto>("/api/v1/authority/dashboard"),
           apiRequest<AdminUserDto[]>("/api/v1/admin/users"),
@@ -267,7 +268,7 @@ function AuthorityContent() {
   }, [user?.role, pushToast]);
 
   useEffect(() => {
-    if (user && (user.role === "AUTHORITY" || user.role === "ADMIN")) void load();
+    if (user && (user.role === "AUTHORITY" || user.role === "ADMIN" || user.role === "SUPER_ADMIN")) void load();
     else if (!authLoading) setLoading(false);
   }, [user, authLoading, load]);
 
@@ -501,7 +502,7 @@ function AuthorityContent() {
     return <DashboardShell title={isBn ? currentTitle.bn : currentTitle.en}><DashboardSkeleton /></DashboardShell>;
   }
 
-  if (!user || (user.role !== "AUTHORITY" && user.role !== "ADMIN")) {
+  if (!user || (user.role !== "AUTHORITY" && user.role !== "ADMIN" && user.role !== "SUPER_ADMIN")) {
     return (
       <DashboardShell title={isBn ? "কর্তৃপক্ষ কনসোল" : "Executive Console"}>
         <div className="saas-card mx-auto max-w-md p-10 text-center">
@@ -546,7 +547,7 @@ function AuthorityContent() {
 
   const examineeCount = users.filter((u) => u.role === "EXAMINEE").length;
   const scribeCount = users.filter((u) => u.role === "SCRIBE").length;
-  const staffCount = users.filter((u) => u.role === "AUTHORITY" || u.role === "ADMIN").length;
+  const staffCount = users.filter((u) => u.role === "AUTHORITY" || u.role === "ADMIN" || u.role === "SUPER_ADMIN").length;
   const blockedCount = users.filter((u) => u.blocked).length;
   const verifiedUsersCount = users.filter((u) => u.verified).length;
 
@@ -606,7 +607,7 @@ function AuthorityContent() {
     if (!matchesQ) return false;
     if (userFilter === "EXAMINEE") return u.role === "EXAMINEE";
     if (userFilter === "SCRIBE") return u.role === "SCRIBE";
-    if (userFilter === "STAFF") return u.role === "AUTHORITY" || u.role === "ADMIN";
+    if (userFilter === "STAFF") return u.role === "AUTHORITY" || u.role === "ADMIN" || u.role === "SUPER_ADMIN";
     if (userFilter === "BLOCKED") return u.blocked;
     return true;
   });
@@ -701,7 +702,7 @@ function AuthorityContent() {
                 <section className="saas-card min-w-0 p-6 lg:col-span-5">
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-base font-bold">{isBn ? "দ্রুত কাজ" : "Quick Actions"}</h2>
-                    <span className="status-badge status-success">{isAdmin ? "Admin" : "Authority"}</span>
+                    <span className="status-badge status-success">{isSuperAdmin ? "Super Admin" : isAdmin ? "Admin" : "Authority"}</span>
                   </div>
                   <div className="mt-4 grid grid-cols-2 gap-3">
                     <Link href="/authority?view=review" className="flex items-center gap-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-3.5 transition hover:border-[var(--color-brand-primary)]">
@@ -1071,34 +1072,26 @@ function AuthorityContent() {
                         <td className="px-4 py-3 text-xs text-[var(--color-text-secondary)]">
                           {u.email}
                         </td>
-                        <td className="px-4 py-3">
-                          <select
-                            aria-label={`Role for ${u.email}`}
-                            value={u.role}
-                            disabled={u.id === user.id || u.demoAccount}
-                            onChange={(e) => void changeUserRole(u, e.target.value as AdminUserDto["role"])}
-                            className="rounded-lg border border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text-primary)] outline-none transition focus:border-[var(--color-brand-primary)] disabled:opacity-55"
-                          >
-                            <option value="EXAMINEE">EXAMINEE</option>
-                            <option value="SCRIBE">SCRIBE</option>
-                            <option value="AUTHORITY">AUTHORITY</option>
-                            <option value="ADMIN">ADMIN</option>
-                          </select>
-                        </td>
+                        <td className="px-4 py-3"><span className="status-badge status-success">{u.role === "SUPER_ADMIN" ? "Super Admin" : u.role}</span></td>
                         <td className="px-4 py-3">
                           <span className={`status-badge ${u.blocked ? "status-danger" : u.verified ? "status-success" : "status-warning"}`}>
                             {u.blocked ? "Blocked" : u.verified ? "Active" : "Pending"}
                           </span>
                         </td>
                         <td className="px-4 py-3 text-right">
-                          {u.demoAccount && (
+                          {u.role === "SUPER_ADMIN" && !isSuperAdmin && (
+                            <span className="status-badge status-warning mr-1.5 text-[9px]" title="Super Admin accounts are protected">
+                              Super Admin protected
+                            </span>
+                          )}
+                          {u.demoAccount && !user.demoAccount && (
                             <span className="status-badge status-warning mr-1.5 text-[9px]" title={isBn ? "ডেমো অ্যাকাউন্ট সুরক্ষিত" : "Demo account protected"}>
                               {isBn ? "ডেমো সুরক্ষিত" : "Demo protected"}
                             </span>
                           )}
                           <button
                             type="button"
-                            disabled={u.demoAccount}
+                            disabled={(u.demoAccount && !user.demoAccount) || (u.role === "SUPER_ADMIN" && !isSuperAdmin)}
                             onClick={() => setEditingUser({ ...u })}
                             title={u.demoAccount ? "Demo account protected" : "Edit user"}
                             className="btn-secondary mr-1.5 px-2.5 py-1 text-xs disabled:opacity-40"
@@ -1107,7 +1100,7 @@ function AuthorityContent() {
                           </button>
                           <button
                             type="button"
-                            disabled={u.id === user.id || u.demoAccount}
+                            disabled={u.id === user.id || (u.demoAccount && !user.demoAccount) || (u.role === "SUPER_ADMIN" && !isSuperAdmin)}
                             onClick={() => void toggleBlock(u)}
                             title={u.blocked ? "Unblock user" : "Block user"}
                             className="btn-secondary mr-1.5 px-2.5 py-1 text-xs text-[var(--color-warning)] disabled:opacity-40"
@@ -1116,7 +1109,7 @@ function AuthorityContent() {
                           </button>
                           <button
                             type="button"
-                            disabled={u.id === user.id || u.demoAccount}
+                            disabled={u.id === user.id || (u.demoAccount && !user.demoAccount) || (u.role === "SUPER_ADMIN" && !isSuperAdmin)}
                             onClick={() => void deleteUser(u.id, u.email)}
                             title="Delete user"
                             className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--color-danger)] disabled:opacity-40"
@@ -1817,6 +1810,7 @@ function AuthorityContent() {
                 <option value="SCRIBE">SCRIBE</option>
                 <option value="AUTHORITY">AUTHORITY</option>
                 <option value="ADMIN">ADMIN</option>
+                {isSuperAdmin && <option value="SUPER_ADMIN">Super Admin</option>}
               </select>
             </label>
             <label className="flex items-center gap-2 text-xs font-semibold">

@@ -217,10 +217,19 @@ export function HelpAssistantWidget() {
       )}
 
       {/* Desktop: Crisp Bottom-Right Floating Pill & Compact Drawer */}
-      <div className="fixed bottom-6 right-6 z-40 hidden lg:block no-print">
+      {open && (
+        <button
+          type="button"
+          aria-label={isBn ? "সহকারী বন্ধ করুন" : "Close assistant"}
+          className="fixed inset-0 z-40 hidden cursor-default bg-black/30 lg:block no-print"
+          onClick={() => setOpen(false)}
+        />
+      )}
+      <div className="fixed bottom-6 right-6 z-50 hidden lg:block no-print">
         {open && (
           <section
             role="dialog"
+            aria-modal="true"
             aria-label={isBn ? "শ্রুতিসাথী হেল্প অ্যাসিস্ট্যান্ট" : "ShrutiSathi Help Assistant"}
             className="mb-3 flex h-[440px] w-[360px] flex-col overflow-hidden rounded-2xl border border-[var(--color-border-strong)] bg-[var(--color-surface)] shadow-2xl"
           >

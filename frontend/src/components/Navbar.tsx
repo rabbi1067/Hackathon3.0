@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import NextImage from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Home as HomeIcon, LayoutDashboard, LogIn, Moon, Sun, Accessibility, LogOut, MessageSquareText, ShieldCheck, Sparkles, Square, Volume2 } from "lucide-react";
@@ -161,7 +162,12 @@ export function Navbar() {
         <button onClick={()=>setLang(bn?"en":"bn")} className="tool font-semibold">{bn?"EN":"বাং"}</button>
         <button className="tool" aria-label={theme==="dark"?t("দিন","Light"):t("রাত","Dark")} onClick={()=>setTheme(theme==="dark"?"light":"dark")}>{theme==="dark"?<Sun/>:<Moon/>}</button>
         <button className="tool hidden sm:inline-flex" aria-expanded={panel==="access"} aria-label={t("সহায়ক সেটিংস","Accessibility")} onClick={()=>open(panel==="access"?"":"access")}><Accessibility/></button>
-        <Link href={user?dashboard:"/login"} className="btn-primary hidden sm:inline-flex">{user?t("ড্যাশবোর্ড","Dashboard"):t("লগইন","Sign in")}</Link>
+        <Link href={user?dashboard:"/login"} className="btn-primary hidden sm:inline-flex">
+          {user && (user.avatarUrl
+            ? <NextImage unoptimized src={user.avatarUrl} alt="" width={24} height={24} className="h-6 w-6 rounded-full object-cover" />
+            : <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20 text-[11px] font-bold">{(user.fullName?.[0] ?? user.email?.[0] ?? "U").toUpperCase()}</span>)}
+          {user?t("ড্যাশবোর্ড","Dashboard"):t("লগইন","Sign in")}
+        </Link>
         {user&&<button className="tool hidden sm:inline-flex" aria-label={t("লগআউট","Log out")} onClick={async()=>{await logout();pushToast(t("লগআউট সফল হয়েছে।","Logged out successfully."),"success");router.push("/")}}><LogOut/></button>}
       </div>
     </div>

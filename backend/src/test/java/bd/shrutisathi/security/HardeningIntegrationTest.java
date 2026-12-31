@@ -54,7 +54,7 @@ class HardeningIntegrationTest {
         MvcResult result = mockMvc.perform(post("/api/v1/auth/login")
                         .with(req -> { req.setRemoteAddr(ip); return req; })
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}"))
+                        .content(CaptchaTestSupport.loginJson(mockMvc, email, password)))
                 .andExpect(status().isOk())
                 .andReturn();
         return (MockHttpSession) result.getRequest().getSession(false);
@@ -310,7 +310,8 @@ class HardeningIntegrationTest {
     @Test
     void registeredAccountCanEditProfileAndBeModerated() throws Exception {
         String handle = "test" + UUID.randomUUID().toString().substring(0,12);
-        var payload = Map.of("handle",handle,"name","Example","password","Example#2026","role","EXAMINEE");
+        var captcha = CaptchaTestSupport.solve(mockMvc);
+        var payload = Map.of("handle",handle,"name","Example","password","Example#2026","role","EXAMINEE","captchaToken",captcha.token(),"captchaAnswer",captcha.answer());
         mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(payload))).andExpect(status().isCreated());
         var member = loginAs(handle+"@shrutisathi.demo","Example#2026");

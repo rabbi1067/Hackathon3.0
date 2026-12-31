@@ -130,7 +130,7 @@ export default function SettingsPage() {
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="truncate font-bold">{user.fullName}</span>
-                  <span className="status-badge status-success text-[10px]">{user.role}</span>
+                  <span className="status-badge status-success text-[10px]">{user.role === "SUPER_ADMIN" ? "Super Admin" : user.role}</span>
                 </div>
                 <div className="mt-0.5 flex items-center gap-1 text-xs text-[var(--color-text-muted)]">
                   <Lock className="h-3 w-3" />

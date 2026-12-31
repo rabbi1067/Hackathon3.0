@@ -127,7 +127,7 @@ export default function HomePage() {
             <span>{t("পরীক্ষায় সহায়তা", "Exam support")}</span>
           </div>
 
-          <h1 className="text-4xl font-extrabold leading-[1.32] tracking-tight text-[var(--color-text-primary)] sm:text-5xl lg:text-[3.4rem]">
+          <h1 className="text-3xl font-extrabold leading-[1.32] tracking-tight text-[var(--color-text-primary)] sm:text-5xl lg:text-[3.4rem]">
             {t("আপনার কথা,", "Your words,")}
             <br />
             <span className="text-[var(--color-brand-primary)]">

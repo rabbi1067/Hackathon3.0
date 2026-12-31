@@ -285,7 +285,7 @@ export function LiveNoticeBoard() {
   const { lang, user } = useApp();
   const { pushToast } = useToast();
   const isBn = lang === "bn";
-  const isAdmin = user?.role === "ADMIN";
+  const isAdmin = user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
   const t = (bn: string, en: string) => (isBn ? bn : en);
 
   const [notices, setNotices] = useState<NoticeItem[]>([]);
@@ -546,7 +546,7 @@ export function LiveCentreDirectory() {
   const { lang, user } = useApp();
   const { pushToast } = useToast();
   const isBn = lang === "bn";
-  const isAdmin = user?.role === "ADMIN";
+  const isAdmin = user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
   const t = (bn: string, en: string) => (isBn ? bn : en);
 
   const [centres, setCentres] = useState<CentreItem[]>([]);

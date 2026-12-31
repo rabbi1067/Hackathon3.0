@@ -17,6 +17,17 @@ spring:
     name: shrutisathi-backend
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:local}
+  mail:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USER:}
+    password: ${SMTP_PASS:}
+    properties:
+      mail:
+        smtp:
+          auth: ${SMTP_AUTH:true}
+          starttls:
+            enable: ${SMTP_STARTTLS:true}
   jpa:
     open-in-view: false
     properties:
@@ -48,7 +59,14 @@ app:
   cookie-secure: ${APP_COOKIE_SECURE:false}
   demo-mode: ${APP_DEMO_MODE:true}
   public-base-url: ${APP_PUBLIC_BASE_URL:http://localhost:3000}
+  google:
+    client-id: ${GOOGLE_CLIENT_ID:}
+    client-secret: ${GOOGLE_CLIENT_SECRET:}
+    redirect-uri: ${GOOGLE_REDIRECT_URI:https://shrutisathi.abidhasan27.me/api/v1/auth/google/callback}
+  mail:
+    from: ${SMTP_FROM:}
   security:
+    captcha-secret: ${APP_CAPTCHA_SECRET:}
     # Only enable behind a trusted reverse proxy that strips/overwrites
     # X-Forwarded-For; otherwise clients could spoof IPs past rate limits.
     trust-forwarded-headers: ${APP_TRUST_FORWARDED_HEADERS:false}

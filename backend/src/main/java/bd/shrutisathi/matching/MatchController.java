@@ -51,7 +51,7 @@ public class MatchController {
         User actor = CurrentUserResolver.require(userRepository);
         ScribeMatch m = matchRepository.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "MATCH_NOT_FOUND", "Match not found."));
-        boolean isAdmin = actor.getRole() == bd.shrutisathi.users.UserRole.ADMIN;
+        boolean isAdmin = actor.getRole().hasAdminAccess();
         if (!isAdmin && !actor.getId().equals(m.getRequest().getExaminee().getId())
                 && !actor.getId().equals(m.getScribe().getId())) {
             throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Only participants can request consent.");

@@ -92,6 +92,7 @@ public class AdminController {
         User admin = CurrentUserResolver.require(userRepository);
         User target = userRepository.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User not found."));
+        requireSuperAdminProtection(admin, target, request, "UPDATE");
         requireNotDemoAccount(target);
         if (admin.getId().equals(id) && dto.role() != null && !"ADMIN".equalsIgnoreCase(dto.role().trim())) {
             throw new ApiException(HttpStatus.CONFLICT, "CANNOT_DEMOTE_SELF", "You cannot change your own role.");
@@ -118,9 +119,15 @@ public class AdminController {
         }
         if (dto.role() != null && !dto.role().isBlank()) {
             try {
-                target.setRole(UserRole.valueOf(dto.role().trim().toUpperCase()));
+                UserRole nextRole = UserRole.valueOf(dto.role().trim().toUpperCase());
+                if (nextRole == UserRole.SUPER_ADMIN && admin.getRole() != UserRole.SUPER_ADMIN) {
+                    throw new ApiException(HttpStatus.FORBIDDEN, "SUPER_ADMIN_ROLE_PROTECTED",
+                            "Only a Super Admin can assign the Super Admin role.");
+                }
+                target.setRole(nextRole);
             } catch (IllegalArgumentException e) {
-                throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ROLE", "Role must be EXAMINEE, SCRIBE, AUTHORITY, or ADMIN.");
+                throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ROLE",
+                        "Role must be EXAMINEE, SCRIBE, AUTHORITY, ADMIN, or SUPER_ADMIN.");
             }
         }
         if (dto.verified() != null) {
@@ -143,6 +150,7 @@ public class AdminController {
         }
         User target = userRepository.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User not found."));
+        requireSuperAdminProtection(admin, target, request, "BLOCK");
         requireNotDemoAccount(target);
         if (body.get("blocked") == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "BLOCK_STATE_REQUIRED", "Specify the blocked state.");
@@ -158,18 +166,29 @@ public class AdminController {
 
     @DeleteMapping("/users/{id}")
     @Transactional
-    public Map<String, Object> deleteUser(@PathVariable UUID id) {
+    public Map<String, Object> deleteUser(@PathVariable UUID id, HttpServletRequest request) {
         User admin = CurrentUserResolver.require(userRepository);
         if (admin.getId().equals(id)) {
             throw new ApiException(HttpStatus.CONFLICT, "CANNOT_DELETE_SELF", "Super Admin cannot delete the currently signed-in account.");
         }
         User target = userRepository.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User not found."));
+        requireSuperAdminProtection(admin, target, request, "DELETE");
         requireNotDemoAccount(target);
         String email = target.getEmail();
         userRepository.delete(target);
         auditService.record(admin, "ADMIN_USER_DELETED", "User", id.toString(), "Deleted account " + email);
         return Map.of("deleted", true, "id", id);
+    }
+
+    private void requireSuperAdminProtection(User actor, User target, HttpServletRequest request, String operation) {
+        if (target.getRole() == UserRole.SUPER_ADMIN && actor.getRole() != UserRole.SUPER_ADMIN) {
+            auditService.recordIndependent(actor, "SUPER_ADMIN_ADMIN_MUTATION_DENIED", "User",
+                    target.getId().toString(), "Denied ADMIN " + operation + " against Super Admin account",
+                    clientIpResolver.resolve(request));
+            throw new ApiException(HttpStatus.FORBIDDEN, "SUPER_ADMIN_PROTECTED",
+                    "Only a Super Admin can modify a Super Admin account.");
+        }
     }
 
     @PatchMapping("/requests/{id}")

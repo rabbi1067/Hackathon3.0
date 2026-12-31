@@ -69,7 +69,7 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
   const fontRef = useRef<HTMLDivElement>(null);
 
   const isBn = lang === "bn";
-  const isStaff = user?.role === "AUTHORITY" || user?.role === "ADMIN";
+  const isStaff = user?.role === "AUTHORITY" || user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
   const linkClass = (active: boolean) =>
     `flex min-h-9 items-center gap-2.5 rounded-xl px-3 py-1.5 text-[13px] font-semibold transition-colors ${
       active
@@ -82,7 +82,7 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
       ? { href: "/scribe", bn: "আমার ড্যাশবোর্ড (শ্রুতিলিপিকার)", en: "My Dashboard (Scribe)" }
       : user?.role === "AUTHORITY"
         ? { href: "/authority?view=overview", bn: "আমার ড্যাশবোর্ড (কর্তৃপক্ষ)", en: "My Dashboard (Authority)" }
-        : user?.role === "ADMIN"
+        : user?.role === "ADMIN" || user?.role === "SUPER_ADMIN"
           ? { href: "/authority?view=overview", bn: "আমার ড্যাশবোর্ড (অ্যাডমিন)", en: "My Dashboard (Admin)" }
           : { href: "/examinee", bn: "আমার ড্যাশবোর্ড (পরীক্ষার্থী)", en: "My Dashboard (Examinee)" };
   const navLink = (href: string, label: string, Icon: typeof Home, active: boolean) => (
@@ -201,7 +201,7 @@ function DashboardShellInner({ title, subtitle, readAloudText, children }: Dashb
                 </>
               )}
               {sectionLabel("অ্যাকাউন্ট", "Account")}
-              {ACCOUNT_SIDEBAR.filter((item) => !((user.role === "EXAMINEE" || user.role === "SCRIBE" || user.role === "ADMIN") && item.href === "/support")).map((item) =>
+              {ACCOUNT_SIDEBAR.filter((item) => !((user.role === "EXAMINEE" || user.role === "SCRIBE" || user.role === "ADMIN" || user.role === "SUPER_ADMIN") && item.href === "/support")).map((item) =>
                 navLink(item.href, isBn ? item.bn : item.en, item.icon, pathname === item.href),
               )}
             </>

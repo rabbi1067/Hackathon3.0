@@ -43,7 +43,7 @@ public class SupportController {
     @GetMapping("/reports")
     public List<Map<String,Object>> inbox() {
         var user = CurrentUserResolver.require(users);
-        var rows = user.getRole() == UserRole.ADMIN ? reports.findAllByOrderByCreatedDesc()
+        var rows = user.getRole().hasAdminAccess() ? reports.findAllByOrderByCreatedDesc()
                 : reports.findByReporterOrderByCreatedDesc(user.getId());
         return rows.stream().map(r -> Map.<String,Object>of("id",r.id,"category",r.category,
                 "description",r.description,"status",r.status,"created",r.created)).toList();

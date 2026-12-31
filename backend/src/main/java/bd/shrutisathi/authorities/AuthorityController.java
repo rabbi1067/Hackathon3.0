@@ -56,7 +56,7 @@ public class AuthorityController {
     @GetMapping("/dashboard")
     public Map<String, Object> dashboard(@RequestParam(defaultValue = "false") boolean blind) {
         User currentUser = CurrentUserResolver.require(userRepository);
-        boolean isAdmin = currentUser.getRole() == UserRole.ADMIN;
+        boolean isAdmin = currentUser.getRole().hasAdminAccess();
         List<ExaminationRequest> all = requestRepository.findAllByOrderByCreatedAtDesc();
         long approved = all.stream().filter(r -> "APPROVED".equals(r.getStatus())).count();
         long pending = all.stream().filter(r -> !"APPROVED".equals(r.getStatus()) && !"REJECTED".equals(r.getStatus())).count();

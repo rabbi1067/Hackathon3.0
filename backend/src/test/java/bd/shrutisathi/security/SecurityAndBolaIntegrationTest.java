@@ -47,7 +47,7 @@ class SecurityAndBolaIntegrationTest {
         var result = mockMvc.perform(post("/api/v1/auth/login")
                         .with(req -> { req.setRemoteAddr(ip); return req; })
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}"))
+                        .content(CaptchaTestSupport.loginJson(mockMvc, email, password)))
                 .andExpect(status().isOk())
                 .andReturn();
         return (MockHttpSession) result.getRequest().getSession(false);

@@ -63,15 +63,17 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/actuator/health/**", "/actuator/health", "/actuator/info").permitAll()
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/logout", "/api/v1/auth/forgot-password").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/auth/session", "/api/v1/public/**").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/logout",
+                        "/api/v1/auth/forgot-password", "/api/v1/auth/verify-otp", "/api/v1/auth/resend-otp").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/auth/session", "/api/v1/auth/captcha",
+                        "/api/v1/auth/google/start", "/api/v1/auth/google/callback", "/api/v1/public/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/public/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/policies/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/policies/simulate").permitAll()
                 .requestMatchers("/api/v1/sos/**").permitAll()
                 .requestMatchers("/api/v1/guardian-consents/token/**").permitAll()
-                .requestMatchers("/api/v1/authority/**").hasAnyRole("AUTHORITY", "ADMIN")
-                .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                .requestMatchers("/api/v1/authority/**").hasAnyRole("AUTHORITY", "ADMIN", "SUPER_ADMIN")
+                .requestMatchers("/api/v1/admin/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
                 .requestMatchers("/api/v1/**").authenticated()
                 .anyRequest().denyAll()
             );

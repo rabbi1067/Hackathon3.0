@@ -21,11 +21,11 @@ import java.util.Map;
  * Email remains strictly immutable.
  */
 @RestController
-@RequestMapping("/api/v1/users/profile")
+@RequestMapping("/api/v1/users")
 public class ProfileController {
 
-    private static final int MAX_AVATAR_BYTES = 5 * 1024 * 1024; // 5 MB decoded image
-    private static final int MAX_AVATAR_DATA_URL_LENGTH = 7_200_000; // ~5 MB base64 image + header
+    private static final int MAX_AVATAR_BYTES = 200 * 1024;
+    private static final int MAX_AVATAR_DATA_URL_LENGTH = 280_000;
 
     private final UserRepository userRepository;
     private final AuditService auditService;
@@ -40,14 +40,15 @@ public class ProfileController {
 
     public record UpdateProfileDto(@NotBlank @Size(min = 2, max = 120) String fullName, @Size(max = 32) String phoneMasked) {}
     public record UpdateAvatarDto(@NotBlank String dataUrl) {}
+    public record SetAvatarDto(@NotBlank @Size(max = 280_000) String avatarUrl) {}
 
-    @GetMapping
+    @GetMapping("/profile")
     public Map<String, Object> getProfile() {
         User user = CurrentUserResolver.require(userRepository);
         return toDto(user);
     }
 
-    @PatchMapping
+    @PatchMapping("/profile")
     @Transactional
     public Map<String, Object> updateProfile(@Valid @RequestBody UpdateProfileDto dto, HttpServletRequest request) {
         User user = CurrentUserResolver.require(userRepository);
@@ -62,7 +63,7 @@ public class ProfileController {
         return toDto(user);
     }
 
-    @PostMapping("/avatar")
+    @PostMapping("/profile/avatar")
     @Transactional
     public Map<String, Object> uploadAvatar(@Valid @RequestBody UpdateAvatarDto dto, HttpServletRequest request) {
         User user = CurrentUserResolver.require(userRepository);
@@ -73,7 +74,7 @@ public class ProfileController {
                 || url.startsWith("data:image/webp;base64,");
         if (!validMime || url.length() > MAX_AVATAR_DATA_URL_LENGTH || !validImage(url)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_AVATAR",
-                    "Profile photo must be a PNG, JPEG, or WebP image under 5 MB.");
+                    "Profile photo must be a PNG, JPEG, or WebP image under 200 KB.");
         }
         user.setAvatarUrl(url);
         user = userRepository.save(user);
@@ -82,7 +83,24 @@ public class ProfileController {
         return toDto(user);
     }
 
-    @DeleteMapping("/avatar")
+    @PatchMapping("/me/avatar")
+    @Transactional
+    public Map<String, Object> setAvatar(@Valid @RequestBody SetAvatarDto dto, HttpServletRequest request) {
+        User user = CurrentUserResolver.require(userRepository);
+        requireNotDemoAccount(user);
+        String avatarUrl = dto.avatarUrl().trim();
+        if (!validAvatarUrl(avatarUrl)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_AVATAR",
+                    "Profile photo must be an HTTPS URL or a PNG, JPEG, or WebP image under 200 KB.");
+        }
+        user.setAvatarUrl(avatarUrl);
+        user = userRepository.save(user);
+        auditService.record(user, "PROFILE_AVATAR_UPDATED", "User", user.getId().toString(),
+                "Updated own profile photo", clientIpResolver.resolve(request));
+        return toDto(user);
+    }
+
+    @DeleteMapping("/profile/avatar")
     @Transactional
     public Map<String, Object> removeAvatar(HttpServletRequest request) {
         User user = CurrentUserResolver.require(userRepository);
@@ -129,4 +147,15 @@ public class ProfileController {
             return false;
         }
     }
-}
+
+        private static boolean validAvatarUrl(String value) {
+            if (value.startsWith("data:")) return value.length() <= MAX_AVATAR_DATA_URL_LENGTH && validImage(value);
+            if (value.length() > 2048 || !value.startsWith("https://")) return false;
+            try {
+                java.net.URI uri = java.net.URI.create(value);
+                return uri.getHost() != null && uri.getUserInfo() == null;
+            } catch (IllegalArgumentException malformed) {
+                return false;
+            }
+        }
+    }

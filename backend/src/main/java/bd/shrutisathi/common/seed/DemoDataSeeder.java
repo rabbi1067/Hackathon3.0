@@ -124,6 +124,8 @@ public class DemoDataSeeder implements CommandLineRunner {
                 "+8801900-003001", UserRole.AUTHORITY);
         User admin = seedDemoUser("সিস্টেম অ্যাডমিন (Demo Admin)", "admin@shrutisathi.demo", demoPw,
                 "+8801900-004001", UserRole.ADMIN);
+        seedDemoUser("সুপার অ্যাডমিন (Demo Super Admin)", "superadmin@shrutisathi.demo", demoPw,
+                "+8801900-004002", UserRole.SUPER_ADMIN);
 
         // 3. Seed scribe profiles (synthetic), once per scribe user
         if (scribeProfileRepository.findByUserId(scribe1.getId()).isEmpty()) scribeProfileRepository.save(new ScribeProfile(

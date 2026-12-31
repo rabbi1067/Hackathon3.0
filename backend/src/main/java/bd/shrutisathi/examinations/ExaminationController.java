@@ -83,7 +83,7 @@ public class ExaminationController {
     @GetMapping
     public List<Map<String, Object>> list() {
         User actor = CurrentUserResolver.require(userRepository);
-        List<ExaminationRequest> items = (actor.getRole() == UserRole.AUTHORITY || actor.getRole() == UserRole.ADMIN)
+        List<ExaminationRequest> items = actor.getRole().hasAuthorityAccess()
                 ? requestRepository.findAllByOrderByCreatedAtDesc()
                 : requestRepository.findByExamineeIdOrderByCreatedAtDesc(actor.getId());
         return items.stream().map(this::toRequestSummary).toList();
@@ -93,7 +93,7 @@ public class ExaminationController {
     @ResponseStatus(HttpStatus.CREATED)
     public Map<String, Object> create(@Valid @RequestBody CreateExamRequestDto dto) {
         User actor = CurrentUserResolver.require(userRepository);
-        if (actor.getRole() != UserRole.EXAMINEE && actor.getRole() != UserRole.ADMIN) {
+        if (actor.getRole() != UserRole.EXAMINEE && !actor.getRole().hasAdminAccess()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Only examinees can create exam support requests.");
         }
 

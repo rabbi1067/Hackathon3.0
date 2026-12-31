@@ -392,7 +392,7 @@ function ExamineePortalContent() {
         </button>
       </div>
 
-      {user.role !== "EXAMINEE" && user.role !== "ADMIN" && (
+      {user.role !== "EXAMINEE" && user.role !== "ADMIN" && user.role !== "SUPER_ADMIN" && (
         <div className="saas-card flex flex-wrap items-center justify-between gap-3 border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] p-4 text-sm">
           <span>{isBn ? "এটি পরীক্ষার্থীদের ড্যাশবোর্ড। আপনার নিজের ড্যাশবোর্ড আলাদা।" : "This is the examinee dashboard. Your own dashboard is separate."}</span>
           <Link href={user.role === "SCRIBE" ? "/scribe" : "/authority"} className="btn-primary px-4 py-1.5 text-xs">
